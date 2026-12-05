@@ -1,14 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import navigation from '../../src/i18n/locales/navigation';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import { expectNaturalTextReflow } from '../support/addAction';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
+import { editViaMenu } from '../support/itemMenu';
 import { resumeLegacyMemoryAttempt } from '../support/legacyMemoryDraft';
 import { addComposerMedia } from '../support/mediaIntake';
 import {
@@ -17,13 +18,12 @@ import {
   showComposerDate,
   showMemoryDetails,
 } from '../support/memoryDiary';
+import { fulfillNoOccasionSources } from '../support/occasionSources';
 import {
   fulfillEmptyMomentPlaces,
   fulfillUnconfiguredPhotoSources,
 } from '../support/photoSources';
 import { fulfillDefaultProductContext } from '../support/productContext';
-import { fulfillNoOccasionSources } from '../support/occasionSources';
-import { editViaMenu } from '../support/itemMenu';
 
 // Exercise the production App and its actual router, queries, uploads and modal
 // adapter. Only HTTP transport is replaced; no alternative proof UI is mounted.
@@ -191,6 +191,15 @@ async function installProductApi(page: Page, scenario: Scenario = {}) {
         createdAt: NOW,
         updatedAt: NOW,
         version: 1,
+      });
+    // The Wir overview hosts the create choice: its own reads stay quiet.
+    if (path.endsWith('/dashboard/preferences')) return json({ items: [] });
+    if (path.endsWith('/recaps'))
+      return json({
+        canCompose: false,
+        editions: [],
+        periods: [],
+        hasMore: false,
       });
     if (path.endsWith('/dashboard'))
       return json({
@@ -363,30 +372,35 @@ async function signIn(page: Page, destination = ORIGIN) {
 }
 
 async function openMemory(page: Page) {
-  // Momente offers moments; the Wir overview offers every create task (#2063).
-  await page
-    .getByRole('button', { name: de.story.addMoment, exact: true })
-    .or(
-      page.getByRole('button', {
-        name: navigation.quickCreateTitle,
-        exact: true,
-      }),
-    )
-    .click();
-  const target = page.getByRole('link', {
-    name: composer.diaryEntry,
+  // Momente's plus opens the moment editor directly; the Wir overview offers
+  // every create task, a Moment among them (#2063).
+  const plus = page.getByRole('link', {
+    name: de.story.addMoment,
     exact: true,
   });
-  await target.evaluate(async (node) => {
-    const sheet = node.closest('dialog');
-    if (sheet)
-      await Promise.all(
-        sheet.getAnimations().map((animation) => animation.finished),
-      );
+  const wir = page.getByRole('button', {
+    name: navigation.quickCreateTitle,
+    exact: true,
   });
-  await target.click();
+  await plus.or(wir).first().waitFor();
+  if (await plus.isVisible()) await plus.click();
+  else {
+    await wir.click();
+    const target = page.getByRole('link', {
+      name: navigation.quickCreateMoment,
+      exact: true,
+    });
+    await target.evaluate(async (node) => {
+      const sheet = node.closest('dialog');
+      if (sheet)
+        await Promise.all(
+          sheet.getAnimations().map((animation) => animation.finished),
+        );
+    });
+    await target.click();
+  }
   await expect(
-    page.getByRole('heading', { name: de.memory.heading, exact: true }),
+    page.getByRole('heading', { name: momentEditor.heading, exact: true }),
   ).toBeVisible();
   await expect(page.locator('input:focus, textarea:focus')).toHaveCount(0);
 }
@@ -396,7 +410,7 @@ async function fillMemory(page: Page, withPhoto = false) {
   await page
     .getByLabel(de.memory.titleLabelOptional, { exact: true })
     .fill(TITLE);
-  await page.getByLabel(de.memory.bodyLabel, { exact: true }).fill(BODY);
+  await page.getByLabel(momentEditor.bodyLabel, { exact: true }).fill(BODY);
   if (withPhoto) {
     await addComposerMedia(page, {
       name: 'river.jpg',
@@ -436,7 +450,9 @@ async function expectNoOverflow(page: Page) {
 
 test.use({ viewport: { width: 390, height: 844 }, locale: 'de-DE' });
 
-test('Moment choice cancellation and Browser Back return to its trigger', async ({
+// Momente's plus is a direct link now; the modal choice of create tasks
+// remains on the Wir overview.
+test('Create choice cancellation and Browser Back return to its trigger', async ({
   page,
 }, testInfo) => {
   const historySteps: unknown[] = [];
@@ -454,9 +470,9 @@ test('Moment choice cancellation and Browser Back return to its trigger', async 
     );
   };
   const api = await installProductApi(page);
-  await signIn(page);
+  await signIn(page, '/today');
   const trigger = page.getByRole('button', {
-    name: de.story.addMoment,
+    name: navigation.quickCreateTitle,
     exact: true,
   });
   await recordHistory('before open');
@@ -485,20 +501,20 @@ test('Moment choice cancellation and Browser Back return to its trigger', async 
   });
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  await expect(page).toHaveURL(/\/story\?/);
+  await expect(page).toHaveURL(/\/today$/);
   expect(await page.evaluate(() => history.state)).toEqual(originHistory);
   expect(api.unexpected).toEqual([]);
 });
 
-test('Moment choice native modality prevents background focus and activation', async ({
+test('Create choice native modality prevents background focus and activation', async ({
   page,
 }, testInfo) => {
   await installProductApi(page);
-  await signIn(page);
+  await signIn(page, '/today');
   const originUrl = page.url();
   const backgroundMore = page.locator('.mobile-bottom-nav a[href="/more"]');
   await page
-    .getByRole('button', { name: de.story.addMoment, exact: true })
+    .getByRole('button', { name: navigation.quickCreateTitle, exact: true })
     .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -516,8 +532,11 @@ test('Moment choice native modality prevents background focus and activation', a
     // receive focus behind the modal when traversal returns to the page.
     expect(focus.inside || !focus.documentFocused).toBe(true);
   }
+  // Traversal may end in browser chrome; start the background attempt from
+  // a control inside the modal so only modality can keep focus there.
+  await dialog.getByRole('link').first().focus();
   await page
-    .locator('.story-task-filter-trigger')
+    .locator('.mobile-bottom-nav a[href="/story"]')
     .evaluate((element) => (element as HTMLElement).focus());
   expect(
     await dialog.evaluate((element) =>
@@ -566,7 +585,7 @@ test('content and photo save opens the confirmed canonical Memory and returns to
   await signIn(page);
   await openMemory(page);
   await fillMemory(page, true);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY}$`));
   await expect(
     page.getByRole('heading', { name: TITLE, exact: true }),
@@ -604,7 +623,7 @@ test('photo-only Quick Create saves a Memory without text and returns to its sco
   await signIn(page);
   await openMemory(page);
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue('');
   await expect(
     page.getByLabel(de.memory.titleLabelOptional, { exact: true }),
@@ -623,14 +642,10 @@ test('photo-only Quick Create saves a Memory without text and returns to its sco
       request.method() === 'POST' &&
       new URL(request.url()).pathname === `/api/v1/spaces/${SPACE}/memories`,
   );
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   expect((await createRequest).postDataJSON()).toEqual(
-    expect.objectContaining({
-      title: expect.stringContaining(
-        memoryProduct.createFallbackTitle.split('{{date}}')[0],
-      ),
-      body: '',
-    }),
+    // A photo-only moment stays untitled; no made-up title is sent.
+    expect.objectContaining({ title: '', body: '' }),
   );
   await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY}$`));
   const savedPhoto = page.locator('.media-gallery-thumb-content');
@@ -657,7 +672,7 @@ test('a pending submission retains its draft and cannot create twice or exit', a
   await signIn(page);
   await openMemory(page);
   await fillMemory(page);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   try {
     await expect.poll(() => api.createRequests).toBe(1);
     await expect(
@@ -674,7 +689,7 @@ test('a pending submission retains its draft and cannot create twice or exit', a
       page.getByLabel(de.memory.titleLabelOptional, { exact: true }),
     ).toHaveValue(TITLE);
     await expect(
-      page.getByLabel(de.memory.bodyLabel, { exact: true }),
+      page.getByLabel(momentEditor.bodyLabel, { exact: true }),
     ).toHaveValue(BODY);
     expect(api.createRequests).toBe(1);
   } finally {
@@ -825,7 +840,7 @@ test('failed photo binding retries only binding and never creates a second Memor
     page.getByLabel(de.memory.titleLabelOptional, { exact: true }),
   ).toHaveValue(TITLE);
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(BODY);
   expect(api.createRequests).toBe(1);
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -852,7 +867,7 @@ test('unknown create outcome retains content and blocks blind resubmission', asy
   await signIn(page, '/today');
   await openMemory(page);
   await fillMemory(page);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(
     page.getByRole('heading', { name: taskBoundary.uncertainTitle }),
   ).toBeVisible();
@@ -860,10 +875,10 @@ test('unknown create outcome retains content and blocks blind resubmission', asy
     page.getByLabel(de.memory.titleLabelOptional, { exact: true }),
   ).toHaveValue(TITLE);
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(BODY);
   await expect(
-    page.getByRole('button', { name: de.memory.save, exact: true }),
+    page.getByRole('button', { name: de.common.save, exact: true }),
   ).toBeDisabled();
   expect(api.createRequests).toBe(1);
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -901,7 +916,7 @@ test('an unknown create outcome is verified with the same identity and opens the
   await signIn(page);
   await openMemory(page);
   await fillMemory(page);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(
     page.getByRole('heading', { name: taskBoundary.uncertainTitle }),
   ).toBeVisible();
@@ -981,7 +996,7 @@ test('a verified unknown create continues photo association against the same Mem
   await signIn(page);
   await openMemory(page);
   await fillMemory(page, true);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(
     page.getByRole('heading', { name: taskBoundary.uncertainTitle }),
   ).toBeVisible();
@@ -1004,7 +1019,7 @@ test('confirmed create is still a success when a subsequent Timeline refresh fai
   await signIn(page);
   await openMemory(page);
   await fillMemory(page);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY}$`));
   await expect(
     page.getByRole('status').filter({ hasText: composer.saved }),
@@ -1020,16 +1035,16 @@ test('a refused create keeps editable input for a deliberate retry', async ({
   await signIn(page);
   await openMemory(page);
   await fillMemory(page);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(BODY);
   await expect(
     page.getByLabel(de.memory.titleLabelOptional, { exact: true }),
   ).toBeEditable();
   scenario.create = 'success';
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY}$`));
   expect(api.createRequests).toBe(2);
 });
@@ -1053,7 +1068,7 @@ test('dirty reload uses beforeunload and cancellation keeps authored content', a
     page.getByLabel(de.memory.titleLabelOptional, { exact: true }),
   ).toHaveValue(TITLE);
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(BODY);
 });
 
@@ -1176,11 +1191,11 @@ test('failed uploads retain authored content and can retry before the first crea
     page.getByRole('button', { name: new RegExp(de.memory.photoFailed) }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: de.memory.save, exact: true }),
+    page.getByRole('button', { name: de.common.save, exact: true }),
   ).toBeDisabled();
   expect(api.createRequests).toBe(0);
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(BODY);
   await page
     .getByRole('button', { name: new RegExp(de.memory.photoFailed) })
@@ -1194,7 +1209,7 @@ test('failed uploads retain authored content and can retry before the first crea
   await expect(
     page.getByRole('button', { name: new RegExp(de.memory.photoReady) }),
   ).toBeVisible();
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY}$`));
   expect(api.uploadRequests).toBe(2);
   expect(api.createRequests).toBe(1);
@@ -1209,7 +1224,7 @@ test('offline before submit keeps an editable draft without a network create', a
   await openMemory(page);
   await fillMemory(page);
   await context.setOffline(true);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(
     page.getByText(taskBoundary.offline, { exact: true }),
   ).toBeVisible();
@@ -1217,11 +1232,11 @@ test('offline before submit keeps an editable draft without a network create', a
     page.getByLabel(de.memory.titleLabelOptional, { exact: true }),
   ).toBeEditable();
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(BODY);
   expect(api.createRequests).toBe(0);
   await context.setOffline(false);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY}$`));
   expect(api.createRequests).toBe(1);
 });
@@ -1303,12 +1318,12 @@ test('an unsupported date stays editable and never starts a network save', async
     page.getByLabel(de.memory.titleLabelOptional, { exact: true }),
   ).toBeEditable();
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(BODY);
   expect(api.createRequests).toBe(0);
   await date.fill('2025-09-16');
   await closeComposerDate(page);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY}$`));
   expect(api.createRequests).toBe(1);
 });
@@ -1329,14 +1344,14 @@ test('edit header Back and Browser Back keep the selected Memory origin', async 
     await editViaMenu(page, de.common.edit);
     await expect(
       page.getByRole('heading', {
-        name: memoryProduct.editHeading,
+        name: momentEditor.editHeading,
         exact: true,
         level: 1,
       }),
     ).toBeVisible();
     if (exit === 'header')
       await page
-        .getByRole('link', { name: de.common.back, exact: true })
+        .getByRole('button', { name: de.common.close, exact: true })
         .click();
     else await page.goBack();
     await expect(
@@ -1371,12 +1386,14 @@ test('leaving the Memory editor reuses the detail entry so Back returns to the o
   await editViaMenu(page, de.common.edit);
   await expect(
     page.getByRole('heading', {
-      name: memoryProduct.editHeading,
+      name: momentEditor.editHeading,
       exact: true,
       level: 1,
     }),
   ).toBeVisible();
-  await page.getByRole('link', { name: de.common.back, exact: true }).click();
+  await page
+    .getByRole('button', { name: de.common.close, exact: true })
+    .click();
   await expect(detailHeading).toBeVisible();
   // The editor closed into the existing detail entry instead of a copy of it.
   expect(await page.evaluate(() => window.history.state?.idx)).toBe(
@@ -1424,27 +1441,19 @@ test('large text and a short Compact viewport keep task actions reachable', asyn
   await expect(diaryOptions).not.toBeVisible();
   await page.setViewportSize({ width: 320, height: 480 });
   await page
-    .getByRole('button', { name: de.story.addMoment, exact: true })
+    .getByRole('link', { name: de.story.addMoment, exact: true })
     .click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: momentEditor.heading, exact: true }),
+  ).toBeVisible();
   await expectNoOverflow(page);
-  const sheetSizes = await sheet.evaluate((element) => ({
-    width: element.clientWidth,
-    scroll: element.scrollWidth,
-  }));
-  expect(sheetSizes.scroll).toBeLessThanOrEqual(sheetSizes.width + 1);
-  const bounds = await sheet.boundingBox();
-  expect(bounds?.height).toBeLessThanOrEqual(480);
-  expect(bounds?.width).toBeLessThanOrEqual(320);
-  await sheet
-    .getByRole('link', { name: composer.diaryEntry, exact: true })
-    .click();
   await expectReadableComposerHeader(page);
   await expectNaturalTextReflow(
     page
-      .getByRole('button', { name: composer.addPhotos, exact: true })
-      .locator('.media-intake-label'),
+      .locator('.composer-tool-row')
+      .getByRole('button', { name: composer.photo, exact: true })
+      .locator('span')
+      .last(),
     2,
   );
   await fillMemory(page);
@@ -1501,7 +1510,7 @@ test('large text and a short Compact viewport keep task actions reachable', asyn
     body: JSON.stringify({ labels: readableLabels, dateSpace }, null, 2),
     contentType: 'application/json',
   });
-  const save = page.getByRole('button', { name: de.memory.save, exact: true });
+  const save = page.getByRole('button', { name: de.common.save, exact: true });
   await save.scrollIntoViewIfNeeded();
   await expect(save).toBeInViewport();
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -1532,29 +1541,21 @@ for (const width of [320, 360, 390, 430, 1280]) {
       });
       await page.keyboard.press('Escape');
       await page
-        .getByRole('button', { name: de.story.addMoment, exact: true })
+        .getByRole('link', { name: de.story.addMoment, exact: true })
         .click();
-      const choices = page.getByRole('dialog', { name: de.story.addMoment });
-      await expect(choices).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: momentEditor.heading, exact: true }),
+      ).toBeVisible();
       await page.screenshot({
         path: testInfo.outputPath(
           `f2-quick-create-${width}-${colorScheme}.png`,
         ),
       });
-      await choices
-        .getByRole('link', {
-          name: composer.diaryEntry,
-          exact: true,
-        })
-        .click();
-      await expect(
-        page.getByRole('heading', { name: de.memory.heading, exact: true }),
-      ).toBeVisible();
       await expect(page.locator('input:focus, textarea:focus')).toHaveCount(0);
       await fillMemory(page, true);
       await expectNoOverflow(page);
       const save = page.getByRole('button', {
-        name: de.memory.save,
+        name: de.common.save,
         exact: true,
       });
       await save.scrollIntoViewIfNeeded();

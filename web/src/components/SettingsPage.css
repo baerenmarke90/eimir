@@ -23,8 +23,10 @@
   text-decoration: none;
 }
 
-.settings-back-link:hover {
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .settings-back-link:hover {
+    color: var(--color-text);
+  }
 }
 
 .settings-back-link:focus-visible {

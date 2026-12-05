@@ -70,9 +70,11 @@
     background var(--duration-feedback) var(--easing-standard);
 }
 
-.partner-avatar-waiting:hover:not(:disabled) {
-  transform: scale(1.06);
-  background: var(--color-discovery-surface);
+@media (hover: hover) and (pointer: fine) {
+  .partner-avatar-waiting:hover:not(:disabled) {
+    transform: scale(1.06);
+    background: var(--color-discovery-surface);
+  }
 }
 
 .partner-avatar-waiting:disabled {
@@ -267,7 +269,9 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
-  transition: scale var(--duration-feedback) var(--easing-standard);
+  transition:
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
 span.partner-avatar-slot {

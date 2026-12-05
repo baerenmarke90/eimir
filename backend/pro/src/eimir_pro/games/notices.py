@@ -37,17 +37,22 @@ class _Notices:
     targets: frozenset[EngagementTarget] | None
 
 
+# A turn and the reminder that the game is about to end.
+_COUPLE_GAME_NOTICES = frozenset(
+    {NotificationKind.COUPLE_GAME_TURN, NotificationKind.COUPLE_GAME_EXPIRING}
+)
+
 _SURFACE_NOTICES: dict[GameNoticeSurface, _Notices] = {
     GameNoticeSurface.WHO_OF_US: _Notices(
-        frozenset({NotificationKind.COUPLE_GAME_TURN}),
+        _COUPLE_GAME_NOTICES,
         frozenset({EngagementTarget.WHO_OF_US_GAME}),
     ),
     GameNoticeSurface.WISH_DETECTIVE: _Notices(
-        frozenset({NotificationKind.COUPLE_GAME_TURN}),
+        _COUPLE_GAME_NOTICES,
         frozenset({EngagementTarget.WISH_DETECTIVE_GAME}),
     ),
     GameNoticeSurface.OUR_MOMENTS: _Notices(
-        frozenset({NotificationKind.COUPLE_GAME_TURN}),
+        _COUPLE_GAME_NOTICES,
         frozenset({EngagementTarget.OUR_MOMENTS_GAME}),
     ),
     GameNoticeSurface.PICTURE_PING_PONG: _Notices(

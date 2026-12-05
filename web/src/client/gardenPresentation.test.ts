@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fallingLeaves,
   gardenSeason,
   lanternsLit,
   reunionPhase,
@@ -46,13 +45,5 @@ describe('gardenPresentation', () => {
     expect(
       reunionPhase({ reunionOn: day('2026-11-16'), reunionToday: true }),
     ).toBe('today');
-  });
-
-  it('lets a deterministic handful of leaves fall across the width', () => {
-    const leaves = fallingLeaves(340);
-    expect(leaves).toHaveLength(8);
-    expect(fallingLeaves(340)).toEqual(leaves);
-    expect(fallingLeaves(680)).toHaveLength(16);
-    expect(leaves.every((leaf) => leaf.x >= 0 && leaf.x <= 330)).toBe(true);
   });
 });

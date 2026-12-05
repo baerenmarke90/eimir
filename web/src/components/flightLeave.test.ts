@@ -14,7 +14,6 @@ import {
 } from '../motion/__fixtures__/fakeAnimation';
 import { startGestureFlight } from './gestureFlight';
 import { startPartnerArrival } from './partnerArrival';
-import { startPromptFlight } from './promptFlight';
 import { startSendFlight } from './sendFlight';
 import { playDistanceHop } from './wirDistanceHop';
 
@@ -65,7 +64,6 @@ beforeEach(() => {
       </span>
     </div>
     <span class="wir-bridge-line"><svg></svg></span>
-    <span data-prompt>Line</span>
     <span data-source><svg></svg></span>`;
   surface.append(panel);
   document.body.append(surface);
@@ -92,7 +90,7 @@ const FLIGHTS: Record<string, () => unknown> = {
   'the partner arrival': () =>
     startPartnerArrival(
       {
-        avatar: at('[data-partner]'),
+        origin: at('[data-partner]'),
         badge: at('[data-badge]'),
         items: [
           { kind: 'vibe', slot: () => at('[data-flight-slot="vibe"]') },
@@ -104,7 +102,7 @@ const FLIGHTS: Record<string, () => unknown> = {
   'a single arrival that settles in place': () =>
     startPartnerArrival(
       {
-        avatar: at('[data-partner]'),
+        origin: at('[data-partner]'),
         badge: at('[data-badge]'),
         items: [
           { kind: 'energy', slot: () => at('[data-flight-slot="energy"]') },
@@ -123,8 +121,6 @@ const FLIGHTS: Record<string, () => unknown> = {
       ],
       at('[data-own]'),
     ),
-  'the prompt flight': () =>
-    startPromptFlight(at('[data-prompt]'), at('[data-own]')),
   'the gesture flight': () =>
     startGestureFlight({
       kind: 'KISS',
@@ -198,15 +194,4 @@ it('ends the send flight while the server confirmed it already', async () => {
   await Promise.resolve();
   expect(layer()).toBeNull();
   await done;
-});
-
-it('ends the ring in which the prompt line landed', async () => {
-  FLIGHTS['the prompt flight']();
-  for (const animation of animations) animation.finish();
-  await new Promise((resolve) => setTimeout(resolve));
-  expect(layer()).not.toBeNull();
-  panel.setAttribute('hidden', '');
-  await Promise.resolve();
-  expect(layer()).toBeNull();
-  expect(document.querySelector('[data-flight-source]')).toBeNull();
 });

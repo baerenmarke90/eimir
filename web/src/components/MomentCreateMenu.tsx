@@ -1,41 +1,30 @@
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  appRoutePath,
   COLLECTION_CREATE_ROUTE,
-  HEART_MOMENT_CREATE_ROUTE,
   MEMORY_CREATE_ROUTE,
-  MILESTONE_CREATE_ROUTE,
   PLAN_CREATE_ROUTE,
   WISH_CREATE_ROUTE,
 } from '../client/routes';
+import { useTaskOrigin } from '../client/taskOrigin';
+import { useTranslation } from '../i18n';
+import { AddActionLink } from './AddAction';
 import {
   ContextualCreateMenu,
   type ContextualCreateTarget,
 } from './ContextualCreateMenu';
 
-const targets = [
-  {
-    to: MEMORY_CREATE_ROUTE,
-    labelKey: 'composer.diaryEntry',
-    icon: 'erinnerungen',
-  },
-  {
-    to: HEART_MOMENT_CREATE_ROUTE,
-    labelKey: 'story.kind.heartMoment',
-    icon: 'denken',
-  },
-  {
-    to: MILESTONE_CREATE_ROUTE,
-    labelKey: 'story.kind.milestone',
-    icon: 'meilensteine',
-  },
-] as const satisfies readonly ContextualCreateTarget[];
-
 /**
  * Wir is the overview, so its create button offers every create task, not
- * only moments (#2063, Product Owner 2026-11-19). Each target opens the same
- * existing create page as its own area does.
+ * only moments (#2063, Product Owner 2026-11-19). A moment is one entry: its
+ * kind follows what is added in the editor.
  */
 const everythingTargets = [
-  ...targets,
+  {
+    to: MEMORY_CREATE_ROUTE,
+    labelKey: 'navigation.quickCreateMoment',
+    icon: 'erinnerungen',
+  },
   {
     to: PLAN_CREATE_ROUTE,
     labelKey: 'navigation.quickCreatePlan',
@@ -53,7 +42,7 @@ const everythingTargets = [
   },
 ] as const satisfies readonly ContextualCreateTarget[];
 
-/** A bounded local entry into the existing moment capture tasks. */
+/** Opens the one moment editor, or on Wir the choice of every create task. */
 export function MomentCreateMenu({
   floating = false,
   everything = false,
@@ -65,12 +54,43 @@ export function MomentCreateMenu({
   /** Also offer Plan, Wish and List (the Wir overview). */
   everything?: boolean;
 }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { captureOrigin } = useTaskOrigin();
+  const { pathname } = useLocation();
+  // The same menu also sits in the shell's top bar; only Wir offers games.
+  const onWir = pathname.replace(/\/$/, '') === appRoutePath('today');
+  if (everything)
+    return (
+      <ContextualCreateMenu
+        labelKey="navigation.quickCreateTitle"
+        targets={everythingTargets}
+        taskItemKey={taskItemKey}
+        floating={floating}
+        offerGames={onWir}
+      />
+    );
   return (
-    <ContextualCreateMenu
-      labelKey={everything ? 'navigation.quickCreateTitle' : 'story.addMoment'}
-      targets={everything ? everythingTargets : targets}
-      taskItemKey={taskItemKey}
+    <AddActionLink
+      to={MEMORY_CREATE_ROUTE}
+      label={t('story.addMoment')}
       floating={floating}
+      data-task-item-key={taskItemKey}
+      onClick={(event) => {
+        if (
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        const taskOriginKey = captureOrigin({ selectedKey: taskItemKey });
+        void navigate(MEMORY_CREATE_ROUTE, {
+          state: taskOriginKey ? { taskOriginKey } : undefined,
+        });
+      }}
     />
   );
 }

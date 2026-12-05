@@ -5,6 +5,13 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
+from eimir_pro.couple_games import service as game_service
+from eimir_pro.couple_games.models import CoupleGameKind
+from eimir_pro.demo_examples import SELECTION_DATE_IDEA_ID, SELECTION_TITLE
+from eimir_pro.garden import service as garden_service
+from eimir_pro.garden.models import GardenPlant
+from eimir_pro.heart_hunt.models import HeartHuntRound
+from eimir_pro.picture_ping_pong import service as picture_service
 from eimir_pro.presence import service as presence_service
 from eimir_pro.presence.models import SharingLevel
 from sqlalchemy import func, select
@@ -25,9 +32,12 @@ from eimir.demo.feature_examples import (
 )
 from eimir.identity.models import Account
 from eimir.memories.models import Memory
+from eimir.places.models import Place
 from eimir.plans.models import Plan
+from eimir.recaps.models import RecapEdition
 from eimir.relationship import profile as relationship_profile
 from eimir.shared_notes.models import SharedNote
+from eimir.wish_selections import service as selection_service
 from eimir.wishes import date_proposals
 from eimir.wishes.models import Wish
 from tests.conftest import requires_database
@@ -145,6 +155,81 @@ def _assert_examples(session: Session, result) -> None:  # type: ignore[no-untyp
     assert sum(note.pinned for note in notes.values()) == 2
     assert any(note.wir_title_only for note in notes.values())
     assert any("• " in note.payload.body for note in notes.values())
+
+    _assert_pro_examples(session, result)
+
+
+def _assert_pro_examples(session: Session, result) -> None:  # type: ignore[no-untyped-def]
+    """Every Pro couple feature has something to show, and each open turn is Lea's."""
+    lea = AuthorizationContext(account_id=result.lea_id, space_id=result.space_id)
+
+    # The map: the plan in Hamburg and enough positioned places around it.
+    hamburg = next(
+        plan
+        for plan in session.scalars(select(Plan).where(Plan.space_id == result.space_id))
+        if plan.payload.title == MULTI_DAY_PLAN_TITLE
+    )
+    assert hamburg.place_id is not None
+    positioned = session.scalars(
+        select(Place).where(Place.space_id == result.space_id, Place.has_coordinates.is_(True))
+    ).all()
+    assert len(positioned) >= 6
+
+    # Who of us: Alex answered his round, Lea's answers are open.
+    game = game_service.get_game(session, lea, CoupleGameKind.WHO_OF_US)
+    assert game is not None and game.waiting_on_id == result.lea_id
+    assert game.payload.who_of_us is not None
+    assert len(game.payload.who_of_us.answers[result.alex_id]) == len(
+        game.payload.who_of_us.question_ids
+    )
+
+    # The garden has weeks of shared days, and today's seed waits for Lea.
+    assert garden_service.shared_days(session, result.space_id) >= 15
+    waiting = session.scalars(
+        select(GardenPlant).where(
+            GardenPlant.space_id == result.space_id,
+            GardenPlant.receiver_id == result.lea_id,
+            GardenPlant.planted_at.is_(None),
+        )
+    ).all()
+    assert len(waiting) == 1
+    assert any(
+        plant.stage > 0
+        for plant in session.scalars(
+            select(GardenPlant).where(GardenPlant.space_id == result.space_id)
+        )
+    )
+
+    # Herzversteck: Alex hid a heart in a photo for Lea.
+    rounds = session.scalars(
+        select(HeartHuntRound).where(HeartHuntRound.space_id == result.space_id)
+    ).all()
+    assert [(r.hider_id, r.seeker_id) for r in rounds] == [(result.alex_id, result.lea_id)]
+    assert rounds[0].attachment_id is not None
+
+    # Picture ping-pong: three turns drawn, Lea draws next.
+    picture = picture_service.get_picture(session, lea)
+    assert picture is not None
+    assert (picture.turns_done, picture.drawer_id) == (3, result.lea_id)
+
+    # A shared decision round with Wishes and a date idea; Alex has chosen.
+    selection = selection_service.get_selection(session, lea)
+    assert selection.round is not None
+    assert selection.round.payload.title == SELECTION_TITLE
+    assert len(selection.candidates) == 2
+    assert [idea.date_idea_id for idea in selection.date_idea_candidates] == [
+        SELECTION_DATE_IDEA_ID
+    ]
+    assert selection.own is None
+
+    # Recaps: last month's and last year's editions exist.
+    kinds = {
+        edition.kind
+        for edition in session.scalars(
+            select(RecapEdition).where(RecapEdition.space_id == result.space_id)
+        )
+    }
+    assert kinds == {"MONTH", "YEAR"}
 
 
 def test_canonical_demo_shows_recent_features_across_ensure_and_reset(session: Session) -> None:

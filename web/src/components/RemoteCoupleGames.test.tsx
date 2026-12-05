@@ -192,4 +192,167 @@ describe('RemoteWishDetectiveView (#2048)', () => {
     fireEvent.click(submit);
     expect(guess).toHaveBeenCalledWith('Camping by the sea');
   });
+
+  it('lets the wish giver judge a near-miss guess', () => {
+    const judge = vi.fn(async () => ({ ok: true as const }));
+    const round = {
+      round: 0,
+      giverId: 'lea',
+      guesserId: 'alex',
+      phase: 'JUDGE',
+      wish: { wishId: 'w1', title: 'New headphones' },
+      skipsLeft: 3,
+      clues: ['music', 'quiet', 'travel'],
+      guess: 'Headphones',
+    };
+    const game = {
+      id: 'g1',
+      status: 'OPEN',
+      startedBy: 'lea',
+      endedBy: null,
+      turnAccountId: 'lea',
+      roundsTotal: 2,
+      roundsPlayed: 0,
+      current: round,
+      revealed: [],
+      scores: [],
+      updatedAt: new Date(),
+    };
+    const remote = {
+      ...base,
+      state: { game, readiness: null },
+      view: {
+        phase: 'judge',
+        game,
+        round,
+        wish: round.wish,
+        guess: round.guess,
+        lastRevealed: null,
+      },
+      missingWishes: null,
+      judge,
+    } as unknown as RemoteWishDetectiveGame;
+    render(
+      <RemoteWishDetectiveView
+        game={remote}
+        people={people}
+        onNewGame={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', {
+        name: fill(games.remote.wishDetective.judgeTitle, { name: 'Alex' }),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('Headphones')).toBeTruthy();
+    expect(
+      screen.getByText(
+        fill(games.remote.wishDetective.yourWish, { title: 'New headphones' }),
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: games.wishDetective.judgeCounts }),
+    );
+    expect(judge).toHaveBeenCalledWith(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: games.wishDetective.judgeMiss }),
+    );
+    expect(judge).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('Time limit of a two-phone game (#2483)', () => {
+  const round = {
+    round: 2,
+    giverId: 'alex',
+    guesserId: 'lea',
+    phase: 'GUESS',
+    wish: null,
+    skipsLeft: 3,
+    clues: ['sea', 'tent', 'stars'],
+  };
+  function wishGame(
+    game: Record<string, unknown>,
+    view: Record<string, unknown>,
+  ) {
+    const full = {
+      id: 'g1',
+      startedBy: 'lea',
+      turnAccountId: 'lea',
+      roundsTotal: 4,
+      roundsPlayed: 1,
+      current: round,
+      revealed: [],
+      scores: [],
+      updatedAt: new Date(),
+      ...game,
+    };
+    return {
+      ...base,
+      state: { game: full, readiness: null },
+      view: { ...view, game: full },
+      missingWishes: null,
+      start: vi.fn(),
+      skipWish: vi.fn(),
+      submitClues: vi.fn(),
+      guess: vi.fn(),
+      pass: vi.fn(),
+    } as unknown as RemoteWishDetectiveGame;
+  }
+  const guessing = {
+    phase: 'guess',
+    round,
+    clues: round.clues,
+    lastRevealed: null,
+  };
+
+  it('says on the last day when an untouched game ends', () => {
+    const expiresAt = new Date(Date.now() + 5 * 3_600_000);
+    render(
+      <RemoteWishDetectiveView
+        game={wishGame({ status: 'OPEN', endedBy: null, expiresAt }, guessing)}
+        people={people}
+        onNewGame={vi.fn()}
+      />,
+    );
+    // Inside the turn card, right under its heading, not beside "end game".
+    const note = document.querySelector(
+      '.remote-game-card .remote-game-time-limit',
+    );
+    expect(note?.previousElementSibling?.tagName).toBe('H2');
+  });
+
+  it('stays quiet while more than a day is left', () => {
+    const expiresAt = new Date(Date.now() + 40 * 3_600_000);
+    render(
+      <RemoteWishDetectiveView
+        game={wishGame({ status: 'OPEN', endedBy: null, expiresAt }, guessing)}
+        people={people}
+        onNewGame={vi.fn()}
+      />,
+    );
+    expect(document.querySelector('.remote-game-time-limit')).toBeNull();
+  });
+
+  it('shows an expired game calmly, never as ended by a partner', () => {
+    const onNewGame = vi.fn();
+    render(
+      <RemoteWishDetectiveView
+        game={wishGame(
+          { status: 'ENDED', endedBy: 'alex', expiredAt: new Date() },
+          { phase: 'ended' },
+        )}
+        people={people}
+        onNewGame={onNewGame}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: games.remote.expired }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(fill(games.remote.endedByPartner, { name: 'Alex' })),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: games.remote.newGame }));
+    expect(onNewGame).toHaveBeenCalledTimes(1);
+  });
 });

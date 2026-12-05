@@ -42,6 +42,7 @@ from eimir.core import clock
 from eimir.domain.experiences import ExperienceKind
 from eimir.heart_moments import media as heart_media
 from eimir.heart_moments.models import HeartEmotion, HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
@@ -197,14 +198,43 @@ class StoryYearPhoto(ApiModel):
     has_thumbnail: bool
 
 
+class StoryMonthCount(ApiModel):
+    """How many entries one calendar month of the diary holds."""
+
+    month: str = Field(pattern=r"^\d{4}-\d{2}$", description="Calendar month, YYYY-MM.")
+    count: int = Field(ge=1)
+
+
+class StoryMonthIndex(ApiModel):
+    """The whole diary at a glance, for jumping to a month that is not loaded yet.
+
+    Sent on the first page only. `months` lists every month with entries,
+    newest first; `chapters` lists every chapter whose start marker belongs
+    to this timeline, newest start first.
+    """
+
+    months: list[StoryMonthCount]
+    chapters: list[ChapterPeriodSummary]
+
+
 class StoryPage(ApiModel):
     items: list[StoryItem]
     next_cursor: str | None
     has_more: bool
     available_years: list[int] = Field(default_factory=list)
+    hidden_during_game: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            'How many Moments an open "Was war zuerst?" game keeps out of the Timeline '
+            "until it is revealed (#2483). Only the number; the Moments themselves are left "
+            "out of every Memory surface. 0 without an open game."
+        ),
+    )
     year_photos: list[StoryYearPhoto] = Field(default_factory=list)
     chapter_markers: list[ChapterTimelineMarker] = Field(default_factory=list)
     chapter_periods: list[ChapterPeriodSummary] = Field(default_factory=list)
+    month_index: StoryMonthIndex | None = None
 
 
 class DiscoverLeadContext(ApiModel):
@@ -232,7 +262,7 @@ class StoryViewReceipt(ApiModel):
     "/spaces/{spaceId}/story-views",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="recordStoryView",
-    responses=problem_responses(401, 404, 422),
+    responses=problem_responses(401, 404, 409, 422),
 )
 def record_story_view(
     receipt: StoryViewReceipt,
@@ -486,6 +516,8 @@ def get_story_timeline(
     timeline; it never appears in their partner's (#1021).
     """
     kinds_tuple = tuple(type or ())
+    # The Moments an open game hides (#2483), read once for every part of the page.
+    hidden = concealment.hidden_memory_ids(session, authorization)
     page = service.read_timeline(
         session,
         authorization,
@@ -495,14 +527,16 @@ def get_story_timeline(
         cursor=cursor,
         limit=limit,
         include_chapters=include_chapters,
+        hidden=hidden,
     )
     available_years = service.read_available_years(
         session,
         authorization,
         kinds=kinds_tuple,
         include_chapters=include_chapters,
+        hidden=hidden,
     )
-    items = project_story_items(session, authorization, page.items)
+    items = project_story_items(session, authorization, page.items, hidden)
     periods: list[ChapterPeriodSummary] = []
     if include_chapters and not kinds_tuple:
         dates = [entry.effective_date for entry in page.items] + [
@@ -532,11 +566,17 @@ def get_story_timeline(
                         end_on=chapter.end_on,
                     )
                 )
+    month_index = (
+        _read_month_index(session, authorization, kinds=kinds_tuple, year=year)
+        if include_chapters and cursor is None
+        else None
+    )
     return StoryPage(
         items=items,
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         available_years=available_years,
+        month_index=month_index,
         year_photos=[
             StoryYearPhoto(
                 year=photo_year,
@@ -546,7 +586,7 @@ def get_story_timeline(
                 has_thumbnail=photo.has_thumbnail,
             )
             for photo_year, photo in (
-                year_photos.year_photos(session, authorization).items()
+                year_photos.year_photos(session, authorization, hidden).items()
                 if include_year_photos
                 else ()
             )
@@ -555,7 +595,44 @@ def get_story_timeline(
         chapter_markers=project_chapter_markers(
             session, authorization, page.chapter_markers, page.items, items
         ),
+        hidden_during_game=len(hidden),
     )
+
+
+def _read_month_index(
+    session: DbSession,
+    authorization: Authorization,
+    *,
+    kinds: tuple[StoryKind, ...],
+    year: int | None,
+) -> StoryMonthIndex:
+    """Month counts and chapter starts of the whole filtered diary."""
+    months = [
+        StoryMonthCount(month=month, count=count)
+        for month, count in service.read_month_counts(
+            session, authorization, kinds=kinds, year=year
+        )
+    ]
+    chapters: list[ChapterPeriodSummary] = []
+    if not kinds:
+        statement = readable(Chapter, authorization).where(Chapter.start_on.is_not(None))
+        if year is not None:
+            # Same window as the start markers: a chapter that began in an
+            # earlier year has no start in this timeline to jump to.
+            statement = statement.where(
+                Chapter.start_on >= date(year, 1, 1), Chapter.start_on <= date(year, 12, 31)
+            )
+        for chapter in session.scalars(statement.order_by(Chapter.start_on.desc(), Chapter.id)):
+            if chapter.start_on is not None:
+                chapters.append(
+                    ChapterPeriodSummary(
+                        id=chapter.id,
+                        title=chapter.payload.title,
+                        start_on=chapter.start_on,
+                        end_on=chapter.end_on,
+                    )
+                )
+    return StoryMonthIndex(months=months, chapters=chapters)
 
 
 def project_chapter_markers(
@@ -600,6 +677,7 @@ def project_story_items(
     session: DbSession,
     authorization: Authorization,
     items: list[StoryRow],
+    hidden: frozenset[UUID] | None = None,
 ) -> list[StoryItem]:
     """Project one page into DTOs in batches rather than row by row.
 
@@ -616,7 +694,15 @@ def project_story_items(
     for item in items:
         ids_by_kind[item.kind].append(item.id)
 
-    memories = _load(session, authorization, Memory, ids_by_kind[StoryKind.MEMORY])
+    # A last guard for every caller: a Moment an open game hides is no card (#2483).
+    if hidden is None:
+        hidden = concealment.hidden_memory_ids(session, authorization)
+    memories = _load(
+        session,
+        authorization,
+        Memory,
+        [memory_id for memory_id in ids_by_kind[StoryKind.MEMORY] if memory_id not in hidden],
+    )
     heart_moments = _load(session, authorization, HeartMoment, ids_by_kind[StoryKind.HEART_MOMENT])
     milestones = _load(session, authorization, Milestone, ids_by_kind[StoryKind.MILESTONE])
 

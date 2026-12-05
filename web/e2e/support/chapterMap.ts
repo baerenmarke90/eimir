@@ -248,21 +248,25 @@ export async function installChapterMap(
         return route.fulfill({
           json: {
             items: chapters.flatMap((chapter) =>
-              chapterEntries(chapter)
-                .filter(({ kind }) => kind === 'MEMORY')
-                .map((entry) => ({
-                  memoryId: entry.momentId,
-                  title: entry.title,
-                  happenedOn: entry.happenedOn,
-                  happenedUntil: entry.happenedUntil,
-                  placeId: entry.placeId,
-                  placeName: entry.placeName,
-                  latitude: entry.latitude,
-                  longitude: entry.longitude,
-                  previewAttachmentId: entry.photo?.attachmentId ?? null,
-                  previewIsSensitive: false,
-                  previewHasThumbnail: true,
-                })),
+              chapterEntries(chapter).map((entry) => ({
+                kind: entry.kind,
+                momentId: entry.momentId,
+                memoryId: entry.momentId,
+                title: entry.title,
+                happenedOn: entry.happenedOn,
+                happenedUntil: entry.happenedUntil,
+                placeId: entry.placeId,
+                placeName: entry.placeName,
+                latitude: entry.latitude,
+                longitude: entry.longitude,
+                previewAttachmentId:
+                  entry.kind === 'MEMORY'
+                    ? (entry.photo?.attachmentId ?? null)
+                    : null,
+                previewIsSensitive: false,
+                previewHasThumbnail: true,
+                photo: entry.kind === 'HEART_MOMENT' ? entry.photo : null,
+              })),
             ),
             nextCursor: null,
           },

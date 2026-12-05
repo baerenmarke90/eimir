@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import en from '../../src/i18n/locales/en.json' with { type: 'json' };
 import language from '../../src/i18n/locales/languageSettings';
 import profileIdentity from '../../src/i18n/locales/profileIdentity';
@@ -259,7 +260,7 @@ test('an automatic device-language change preserves the real memory draft, focus
   await signIn(page);
   await page.goto('/story/memories/new');
   const body = page.getByRole('textbox', {
-    name: de.memory.bodyLabel,
+    name: momentEditor.bodyLabel,
     exact: true,
   });
   const authored = 'Unser eigener Text remains exactly as we wrote it.';
@@ -284,7 +285,7 @@ test('an automatic device-language change preserves the real memory draft, focus
     window.dispatchEvent(new Event('languagechange'));
   });
   const translatedBody = page.getByRole('textbox', {
-    name: en.memory.bodyLabel,
+    name: en.momentEditor.bodyLabel,
     exact: true,
   });
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');

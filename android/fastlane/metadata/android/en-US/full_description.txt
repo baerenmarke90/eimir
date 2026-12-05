@@ -1,0 +1,43 @@
+eimir. is a private app for couples. You keep memories, write a shared diary, collect wishes and plan together. Your space belongs to the two of you only: no feed, no followers, no ads.
+
+<b>Us</b>
+Your starting point shows how long you have been together, today's mood and battery level and a moment from your story.
+
+<b>Moments</b>
+• Memories, feelings and milestones with photos, text and place
+• A diary by month, with chapters such as "Our summer"
+• Your story with a countdown to the next anniversary, birthday or plan
+• An overview of each of your years
+
+<b>Planning</b>
+• Collect wishes and turn them into plans
+• Keep occasions, birthdays and important days in view
+• "What shall we do?" helps when you cannot agree
+
+<b>Lists and notes</b>
+• Shared shopping, packing and to-do lists
+• Shared notes
+• Private notes and gift ideas that only their author sees
+
+<b>eimir. Pro</b>
+• Monthly and yearly recaps as a short film
+• A map with the places of your memories
+• Games for two and a shared garden
+• 200 date ideas and a daily quote
+• Share distance and location, one-time messages
+• Memory worlds and more designs
+• Photos from Immich or Google Photos
+• Plans in your shared calendar, via CalDAV or Google
+• Short videos and 50 GB instead of 5 GB of storage
+
+One Pro subscription covers your shared space. It costs €7.99 a month or €59.99 a year; the prices in the Google Play purchase dialog apply. The subscription renews automatically until you cancel it in Google Play. Pro then stays active until the end of the paid period. When Pro ends, your memories, photos and finished recaps stay readable.
+
+<b>Privacy</b>
+• We store your content and photos encrypted, and the connection uses TLS. This is not end-to-end encryption.
+• The app contains no ads and no tracking or analytics libraries. We do not sell data.
+• You can get a copy of your data at any time, free of charge. You delete your account yourself in the app.
+
+<b>Also in the browser</b>
+At app.eimir.de you use the same account on a computer or an iPhone. You invite your partner with a link or a code.
+
+eimir. is currently available in German and English.

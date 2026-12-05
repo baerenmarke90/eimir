@@ -1,0 +1,1044 @@
+{
+  "_comment": "Garden sprite sheets (generated, see docs/product/design/references/garden-cozy-rework/ART.md). Each sheet lists its sprites in reading order with a world size: h = height or w = width in world units. Textures are stored at 1.5 px per world unit.",
+  "texelsPerUnit": 1.5,
+  "sheets": {
+    "s1-plants": [
+      [
+        "seed",
+        {
+          "h": 11
+        }
+      ],
+      [
+        "sprout",
+        {
+          "h": 26
+        }
+      ],
+      [
+        "poppy-2",
+        {
+          "h": 79
+        }
+      ],
+      [
+        "poppy-3",
+        {
+          "h": 101
+        }
+      ],
+      [
+        "bellflower-2",
+        {
+          "h": 82
+        }
+      ],
+      [
+        "bellflower-3",
+        {
+          "h": 101
+        }
+      ],
+      [
+        "starflower-2",
+        {
+          "h": 79
+        }
+      ],
+      [
+        "starflower-3",
+        {
+          "h": 98
+        }
+      ]
+    ],
+    "s2-plants": [
+      [
+        "sunflower-2",
+        {
+          "h": 125
+        }
+      ],
+      [
+        "sunflower-3",
+        {
+          "h": 154
+        }
+      ],
+      [
+        "tulip-0",
+        {
+          "h": 18
+        }
+      ],
+      [
+        "tulip-1",
+        {
+          "h": 31
+        }
+      ],
+      [
+        "tulip-2",
+        {
+          "h": 72
+        }
+      ],
+      [
+        "tulip-3",
+        {
+          "h": 84
+        }
+      ],
+      [
+        "moonflower-2",
+        {
+          "h": 91
+        }
+      ],
+      [
+        "moonflower-3",
+        {
+          "h": 108
+        }
+      ]
+    ],
+    "s3-plants": [
+      [
+        "strawberry-1",
+        {
+          "h": 29
+        }
+      ],
+      [
+        "strawberry-2",
+        {
+          "w": 62
+        }
+      ],
+      [
+        "strawberry-3",
+        {
+          "w": 65
+        }
+      ],
+      [
+        "lily-1",
+        {
+          "w": 41
+        }
+      ],
+      [
+        "lily-2",
+        {
+          "w": 43
+        }
+      ],
+      [
+        "lily-3",
+        {
+          "w": 48
+        }
+      ],
+      [
+        "parcel",
+        {
+          "h": 26
+        }
+      ],
+      [
+        "sprout-b",
+        {
+          "h": 34
+        }
+      ]
+    ],
+    "s4-features": [
+      [
+        "unused-bench",
+        {
+          "w": 92
+        }
+      ],
+      [
+        "birdhouse",
+        {
+          "h": 118
+        }
+      ],
+      [
+        "tree-young",
+        {
+          "h": 200
+        }
+      ],
+      [
+        "tree-grown",
+        {
+          "h": 300
+        }
+      ],
+      [
+        "swing",
+        {
+          "h": 120
+        }
+      ],
+      [
+        "rose-arch",
+        {
+          "h": 150
+        }
+      ],
+      [
+        "gate",
+        {
+          "w": 64
+        }
+      ],
+      [
+        "lantern",
+        {
+          "h": 104
+        }
+      ]
+    ],
+    "s5-ground": [
+      [
+        "pond",
+        {
+          "w": 250
+        }
+      ],
+      [
+        "stream",
+        {
+          "w": 300
+        }
+      ],
+      [
+        "stone-1",
+        {
+          "w": 34
+        }
+      ],
+      [
+        "stone-2",
+        {
+          "w": 30
+        }
+      ],
+      [
+        "stone-3",
+        {
+          "w": 24
+        }
+      ],
+      [
+        "tuft-1",
+        {
+          "h": 22
+        }
+      ],
+      [
+        "tuft-2",
+        {
+          "h": 18
+        }
+      ],
+      [
+        "field-stone",
+        {
+          "w": 24
+        }
+      ]
+    ],
+    "s6-island": [
+      [
+        "island",
+        {
+          "w": 1100
+        }
+      ]
+    ],
+    "s7-hills": [
+      [
+        "hills",
+        {
+          "w": 2200,
+          "tex": 0.6
+        }
+      ]
+    ],
+    "s8-animals": [
+      [
+        "snail-move",
+        {
+          "h": 19
+        }
+      ],
+      [
+        "snail-hide",
+        {
+          "h": 14
+        }
+      ],
+      [
+        "rabbit-sit",
+        {
+          "h": 49
+        }
+      ],
+      [
+        "rabbit-hop",
+        {
+          "h": 38
+        }
+      ],
+      [
+        "hedgehog-walk",
+        {
+          "h": 32
+        }
+      ],
+      [
+        "hedgehog-curl",
+        {
+          "h": 28
+        }
+      ],
+      [
+        "squirrel-sit",
+        {
+          "h": 46
+        }
+      ],
+      [
+        "squirrel-run",
+        {
+          "h": 32
+        }
+      ]
+    ],
+    "s9-animals": [
+      [
+        "duck-swim",
+        {
+          "h": 29
+        }
+      ],
+      [
+        "duck-dabble",
+        {
+          "h": 35
+        }
+      ],
+      [
+        "duck-quack",
+        {
+          "h": 30
+        }
+      ],
+      [
+        "deer-stand",
+        {
+          "h": 125
+        }
+      ],
+      [
+        "deer-leap",
+        {
+          "h": 93
+        }
+      ],
+      [
+        "rabbit-land",
+        {
+          "h": 38
+        }
+      ],
+      [
+        "hedgehog-walk-2",
+        {
+          "h": 32
+        }
+      ],
+      [
+        "snail-move-2",
+        {
+          "h": 17
+        }
+      ]
+    ],
+    "s10-sky": [
+      [
+        "bird-up",
+        {
+          "h": 30
+        }
+      ],
+      [
+        "bird-down",
+        {
+          "h": 22
+        }
+      ],
+      [
+        "ladybug",
+        {
+          "h": 20
+        }
+      ],
+      [
+        "bee",
+        {
+          "h": 20
+        }
+      ],
+      [
+        "balloon",
+        {
+          "h": 64
+        }
+      ],
+      [
+        "plane",
+        {
+          "w": 66
+        }
+      ],
+      [
+        "butterfly",
+        {
+          "w": 22
+        }
+      ],
+      [
+        "cloud",
+        {
+          "w": 170
+        }
+      ]
+    ],
+    "s13-fx": [
+      [
+        "pollen",
+        {
+          "w": 7
+        }
+      ],
+      [
+        "sparkle",
+        {
+          "w": 14
+        }
+      ],
+      [
+        "unused-1",
+        {
+          "w": 8
+        }
+      ],
+      [
+        "unused-2",
+        {
+          "w": 8
+        }
+      ],
+      [
+        "unused-3",
+        {
+          "w": 8
+        }
+      ],
+      [
+        "unused-4",
+        {
+          "w": 8
+        }
+      ],
+      [
+        "unused-5",
+        {
+          "w": 8
+        }
+      ],
+      [
+        "unused-6",
+        {
+          "w": 8
+        }
+      ]
+    ],
+    "s14-light": [
+      [
+        "sun",
+        {
+          "w": 110
+        }
+      ],
+      [
+        "moon",
+        {
+          "w": 64
+        }
+      ],
+      [
+        "star",
+        {
+          "w": 10
+        }
+      ],
+      [
+        "firefly",
+        {
+          "w": 16
+        }
+      ],
+      [
+        "glow",
+        {
+          "w": 220
+        }
+      ],
+      [
+        "rainbow",
+        {
+          "w": 640
+        }
+      ],
+      [
+        "ray",
+        {
+          "h": 420
+        }
+      ],
+      [
+        "rain",
+        {
+          "h": 16
+        }
+      ]
+    ],
+    "s15-fx-solid": [
+      [
+        "droplet",
+        {
+          "h": 8
+        }
+      ],
+      [
+        "splash",
+        {
+          "w": 30
+        }
+      ],
+      [
+        "petal",
+        {
+          "w": 10
+        }
+      ],
+      [
+        "leaf",
+        {
+          "w": 12
+        }
+      ],
+      [
+        "snowflake",
+        {
+          "w": 9
+        }
+      ],
+      [
+        "puff",
+        {
+          "w": 28
+        }
+      ]
+    ],
+    "s16-story": [
+      [
+        "owl",
+        {
+          "h": 52
+        }
+      ],
+      [
+        "fox",
+        {
+          "h": 76
+        }
+      ],
+      [
+        "duckling",
+        {
+          "h": 16
+        }
+      ],
+      [
+        "heart-bush",
+        {
+          "h": 50
+        }
+      ],
+      [
+        "lantern-flower",
+        {
+          "h": 70
+        }
+      ],
+      [
+        "memory-stone",
+        {
+          "h": 36
+        }
+      ]
+    ],
+    "s17-finds": [
+      [
+        "find-feather",
+        {
+          "w": 20
+        }
+      ],
+      [
+        "find-hazelnut",
+        {
+          "w": 13
+        }
+      ],
+      [
+        "find-snailShell",
+        {
+          "w": 15
+        }
+      ],
+      [
+        "find-shinyPebble",
+        {
+          "w": 14
+        }
+      ],
+      [
+        "find-clover",
+        {
+          "h": 16
+        }
+      ],
+      [
+        "find-acorn",
+        {
+          "h": 16
+        }
+      ],
+      [
+        "find-pineCone",
+        {
+          "h": 17
+        }
+      ],
+      [
+        "find-heartLeaf",
+        {
+          "w": 15
+        }
+      ]
+    ],
+    "s18-moments": [
+      [
+        "two-sitting",
+        {
+          "w": 80
+        }
+      ],
+      [
+        "two-standing",
+        {
+          "h": 70
+        }
+      ],
+      [
+        "string-lights",
+        {
+          "w": 300
+        }
+      ],
+      [
+        "bunting",
+        {
+          "w": 300
+        }
+      ],
+      [
+        "note-folded",
+        {
+          "w": 30
+        }
+      ],
+      [
+        "fish",
+        {
+          "w": 30
+        }
+      ]
+    ],
+    "s20-island-winter": [
+      [
+        "island-winter",
+        {
+          "w": 1100
+        }
+      ]
+    ],
+    "s21-island-autumn": [
+      [
+        "island-autumn",
+        {
+          "w": 1100
+        }
+      ]
+    ],
+    "s22-island-spring": [
+      [
+        "island-spring",
+        {
+          "w": 1100
+        }
+      ]
+    ],
+    "s23-hills-winter": [
+      [
+        "hills-winter",
+        {
+          "w": 2200,
+          "tex": 0.6
+        }
+      ]
+    ],
+    "s24-hills-autumn": [
+      [
+        "hills-autumn",
+        {
+          "w": 2200,
+          "tex": 0.6
+        }
+      ]
+    ],
+    "s25-trees": [
+      [
+        "tree-young-autumn",
+        {
+          "h": 200
+        }
+      ],
+      [
+        "tree-young-winter",
+        {
+          "h": 200
+        }
+      ],
+      [
+        "tree-young-spring",
+        {
+          "h": 200
+        }
+      ],
+      [
+        "tree-grown-autumn",
+        {
+          "h": 300
+        }
+      ],
+      [
+        "tree-grown-winter",
+        {
+          "h": 300
+        }
+      ],
+      [
+        "tree-grown-spring",
+        {
+          "h": 300
+        }
+      ]
+    ],
+    "s26-couple": [
+      [
+        "couple-walk-a",
+        {
+          "h": 64
+        }
+      ],
+      [
+        "couple-walk-b",
+        {
+          "h": 64
+        }
+      ],
+      [
+        "couple-sit",
+        {
+          "h": 50
+        }
+      ],
+      [
+        "couple-swing",
+        {
+          "h": 118
+        }
+      ],
+      [
+        "couple-dance-a",
+        {
+          "h": 64
+        }
+      ],
+      [
+        "couple-dance-b",
+        {
+          "h": 72
+        }
+      ],
+      [
+        "couple-lie",
+        {
+          "w": 84
+        }
+      ],
+      [
+        "heart",
+        {
+          "w": 11
+        }
+      ]
+    ],
+    "s28-couple-rest": [
+      [
+        "couple-stand",
+        {
+          "h": 62
+        }
+      ],
+      [
+        "couple-crouch",
+        {
+          "h": 46
+        }
+      ],
+      [
+        "couple-hug",
+        {
+          "h": 62
+        }
+      ]
+    ]
+  },
+  "black": ["s13-fx", "s14-light"],
+  "ui": {
+    "s11-ui": [
+      [
+        "shelf",
+        {
+          "w": 720
+        }
+      ],
+      [
+        "basket",
+        {
+          "w": 200
+        }
+      ],
+      [
+        "packet",
+        {
+          "h": 200
+        }
+      ],
+      [
+        "can",
+        {
+          "w": 220
+        }
+      ],
+      [
+        "can-pour",
+        {
+          "w": 220
+        }
+      ],
+      [
+        "bouquet",
+        {
+          "h": 200
+        }
+      ],
+      [
+        "book",
+        {
+          "h": 200
+        }
+      ],
+      [
+        "note",
+        {
+          "w": 520
+        }
+      ]
+    ],
+    "s12-ui": [
+      [
+        "plaque",
+        {
+          "w": 640
+        }
+      ],
+      [
+        "pebble",
+        {
+          "w": 120
+        }
+      ],
+      [
+        "pebble-pressed",
+        {
+          "w": 120
+        }
+      ],
+      [
+        "leaf-button",
+        {
+          "w": 720
+        }
+      ],
+      [
+        "leaf-button-pressed",
+        {
+          "w": 720
+        }
+      ],
+      [
+        "panel",
+        {
+          "w": 520
+        }
+      ],
+      [
+        "tag",
+        {
+          "w": 240
+        }
+      ],
+      [
+        "drop",
+        {
+          "h": 96
+        }
+      ]
+    ],
+    "s19-book": [
+      [
+        "book-cover",
+        {
+          "w": 720
+        }
+      ],
+      [
+        "book-ribbon",
+        {
+          "w": 560
+        }
+      ],
+      [
+        "book-card",
+        {
+          "h": 240
+        }
+      ],
+      [
+        "book-medallion",
+        {
+          "w": 160
+        }
+      ],
+      [
+        "book-stamp",
+        {
+          "w": 140
+        }
+      ],
+      [
+        "book-seal",
+        {
+          "w": 96
+        }
+      ]
+    ],
+    "s27-shelf-signs": [
+      [
+        "shelf-sign-1",
+        {
+          "w": 320
+        }
+      ],
+      [
+        "shelf-sign-2",
+        {
+          "w": 320
+        }
+      ],
+      [
+        "shelf-sign-3",
+        {
+          "w": 320
+        }
+      ]
+    ]
+  },
+  "icons": [
+    "poppy-3",
+    "bellflower-3",
+    "starflower-3",
+    "sunflower-3",
+    "tulip-3",
+    "moonflower-3",
+    "strawberry-3",
+    "lily-3",
+    "parcel",
+    "sprout",
+    "snail-move",
+    "rabbit-sit",
+    "hedgehog-walk",
+    "duck-swim",
+    "squirrel-sit",
+    "deer-stand",
+    "owl",
+    "fox",
+    "duckling",
+    "heart-bush",
+    "lantern-flower",
+    "memory-stone",
+    "find-feather",
+    "find-hazelnut",
+    "find-snailShell",
+    "find-shinyPebble",
+    "find-clover",
+    "find-acorn",
+    "find-pineCone",
+    "find-heartLeaf",
+    "bird-up",
+    "ladybug",
+    "bee",
+    "balloon",
+    "stone-1",
+    "pond",
+    "tree-young",
+    "birdhouse",
+    "rose-arch",
+    "swing",
+    "stream",
+    "tuft-2",
+    "tuft-1",
+    "note-folded"
+  ]
+}

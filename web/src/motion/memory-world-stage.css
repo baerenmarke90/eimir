@@ -1,0 +1,78 @@
+/*
+ * The motion layer's part of the memory worlds' stage (#2283 quality
+ * overhaul, `WorldStage.tsx`):
+ *
+ * - Enter (4.1): once per world and session the scene fades up from the
+ *   page and its lights come up (a dusk veil lifts), on the `fade` identity
+ *   of `useEnter`, so a kept tab or a remount never replays it (M3, M4).
+ * - Ambient (4.5, M8): the painting drifts by a few pixels like a slow
+ *   camera, only while the stage's ambient time lasts (`useAmbientRest`,
+ *   `--duration-ambient-rest` of visible time, `data-ambient="play"`), paused
+ *   in place otherwise; it never moves a tap target, only the painting
+ *   behind the world. A light device has no drift (`data-quality="light"`).
+ *   The light over the world is plain alpha and stays still: a blended or
+ *   animated light layer over moving content made the browser blend the
+ *   whole world again on every frame (measured: up to 23 dropped frames in
+ *   3 s on a throttled phone profile, none without it).
+ * - Everything is declared inside `prefers-reduced-motion: no-preference`;
+ *   with reduced motion the stage is still and complete.
+ */
+
+.memory-world-stage-root {
+  /* The lights come up: long enough to be felt, never blocking (the world
+     itself is interactive at once). */
+  --memory-stage-enter-duration: 900ms;
+  --memory-stage-enter-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* A slow drift of the painting. */
+  --memory-stage-drift-duration: 11000ms;
+  --memory-stage-ambient-easing: var(--easing-travel);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .memory-world-scenery[data-motion-enter] {
+    animation-name: eimir-motion-memory-stage-scene-in;
+    animation-duration: var(--memory-stage-enter-duration);
+    animation-timing-function: var(--memory-stage-enter-easing);
+    animation-fill-mode: both;
+  }
+
+  .memory-world-scenery[data-motion-enter] .memory-world-scenery-dusk {
+    animation: eimir-motion-memory-stage-lights-up
+      var(--memory-stage-enter-duration) var(--memory-stage-enter-easing) both;
+  }
+
+  .memory-world-stage-root[data-quality="full"] .memory-world-scenery-art {
+    animation: eimir-motion-memory-stage-drift
+      var(--memory-stage-drift-duration) var(--memory-stage-ambient-easing)
+      infinite alternate;
+    animation-play-state: paused;
+  }
+
+  .memory-world-stage-root[data-ambient="play"] .memory-world-scenery-art {
+    animation-play-state: running;
+  }
+}
+
+@keyframes eimir-motion-memory-stage-scene-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes eimir-motion-memory-stage-lights-up {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes eimir-motion-memory-stage-drift {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -8px -5px;
+  }
+}

@@ -191,7 +191,14 @@ message.
 - Switch: immediately effective on/off state; not a form-submission mechanism.
 - Select/Combobox: larger or searchable set of options.
 - Segmented Control: two to four equivalent views or modes, not long-term
-  navigation.
+  navigation. The selected segment is a neutral capsule
+  (`--color-segment-selected`, `--color-segment-selected-text`,
+  `--shadow-segment-selected` with its `--color-segment-selected-edge` ring),
+  never the filled action colour: the one primary action and the painted
+  memory worlds keep the emphasis (Product Owner decision 2026-12-03). The
+  sliding mark, its motion and reduced-motion jump, 44px targets, focus ring,
+  track and inactive labels are unchanged. Design-specific layouts (rooms,
+  chapters) keep their track shape and use the same selected tokens.
 
 `ShortTaskSheet` may accept an optional `footer` for a bounded choice with a
 long scrollable body. The shared footer stays outside body scrolling, protects
@@ -507,6 +514,13 @@ retains visible feeling radios and its separate visibility task.
 - Tools are native buttons with localized visible labels and at least 48 px
   targets; selected edit chips have at least 44 px targets. Caller-supplied
   active, disabled, pending and error states remain truthful.
+- A tool row shows at most five places (Product Owner, 2026-12-02;
+  `COMPOSER_TOOL_ROW_MAX`). A composer with more tools keeps the four most used
+  in the row and puts the rest behind `ComposerMoreTools` ("Add more"), a short
+  sheet with the same tools; choosing one closes it and starts that tool's own
+  task. Every place keeps equal width, its 48 px target and a one-line label at
+  360 px. The moment editor's "Add more" unfolds its further tools in place
+  instead (see [One editor for every moment](product/design/one-moment-editor.md)).
 - The tool row follows the visual viewport and safe area. Content reserves its
   measured height; focused fields can scroll above it. Opening a reader or
   composer does not automatically activate the keyboard.

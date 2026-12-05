@@ -207,8 +207,9 @@ test('partner edits shared words while author identity and destructive controls 
   await expect(
     page.getByRole('button', { name: memoryCopy.deleteConfirm }),
   ).toHaveCount(0);
+  // Saved from the one moment editor (⋮ → Edit).
   await page
-    .getByRole('button', { name: memoryCopy.save, exact: true })
+    .getByRole('button', { name: germanUi.common.save, exact: true })
     .click();
   await expect(page.locator('.memory-diary-prose')).toContainText(
     'with a thought from the partner.',

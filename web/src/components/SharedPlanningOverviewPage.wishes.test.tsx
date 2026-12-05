@@ -120,10 +120,20 @@ function search(text: string) {
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: text } });
 }
 
-async function sortByTitle() {
-  fireEvent.click(button(copy('wishMenu')));
-  fireEvent.click(button(copy('wishSortTitle')));
+const filterLabel = (count = 0) =>
+  count
+    ? i18n.t('wishFacts.filter.openActive', { count })
+    : i18n.t('wishFacts.filter.open');
+
+async function closeFilter() {
+  fireEvent.click(button(i18n.t('common.done')));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
+async function sortByTitle() {
+  fireEvent.click(button(filterLabel()));
+  fireEvent.click(button(copy('wishSortTitle')));
+  await closeFilter();
 }
 
 beforeEach(() => {
@@ -170,7 +180,7 @@ describe('open wishes', () => {
     );
   });
 
-  it('can be sorted from A to Z in the overflow menu', async () => {
+  it('can be sorted from A to Z behind the filter symbol', async () => {
     open(OPEN);
     await sortByTitle();
     expect(titles()).toEqual([
@@ -182,7 +192,58 @@ describe('open wishes', () => {
 
   it('offer no sorting while there is nothing to sort', () => {
     open([]);
-    expect(screen.queryByRole('button', { name: copy('wishMenu') })).toBeNull();
+    expect(screen.queryByRole('button', { name: filterLabel() })).toBeNull();
+  });
+});
+
+describe('the quick-fact filter (#2593)', () => {
+  const FACTS = [
+    wish('bath', 'Bubble bath', {
+      facts: { duration: 'UP_TO_60_MIN', place: 'HOME', cost: 'FREE' },
+    }),
+    wish('bread', 'Bake bread', {
+      facts: { duration: null, place: 'HOME', cost: null },
+    }),
+    wish('opera', 'Opera night', {
+      facts: { duration: 'LONGER', place: 'OUT', cost: 'MORE' },
+    }),
+    wish('kite', 'Fly a kite'),
+  ];
+
+  it('keeps wishes whose known facts fit, counts and resets', async () => {
+    open(FACTS);
+    expect(entry()).not.toBeNull();
+    fireEvent.click(button(filterLabel()));
+    fireEvent.click(button(i18n.t('wishFacts.place.HOME')));
+    expect(titles()).toEqual(['Bubble bath', 'Bake bread']);
+    fireEvent.click(
+      button(i18n.t('dateIdeas.filters.upTo', { value: '60 Min.' })),
+    );
+    // A missing fact never counts as a fit.
+    expect(titles()).toEqual(['Bubble bath']);
+    await closeFilter();
+    expect(button(filterLabel(2))).toBeTruthy();
+    expect(entry()).toBeNull();
+    fireEvent.click(button(filterLabel(2)));
+    fireEvent.click(button(i18n.t('dateIdeas.filters.reset')));
+    await closeFilter();
+    expect(titles()).toHaveLength(4);
+    expect(button(filterLabel())).toBeTruthy();
+  });
+
+  it('is cleared by "show all" and restored after reading a wish', async () => {
+    open(FACTS);
+    fireEvent.click(button(filterLabel()));
+    fireEvent.click(button(i18n.t('wishFacts.place.OUT')));
+    await closeFilter();
+    fireEvent.click(screen.getByRole('link', { name: /Opera night/ }));
+    await act(async () => back());
+    expect(titles()).toEqual(['Opera night']);
+    expect(button(filterLabel(1))).toBeTruthy();
+    search('bath');
+    fireEvent.click(button(copy('wishShowAll')));
+    expect(titles()).toHaveLength(4);
+    expect(button(filterLabel())).toBeTruthy();
   });
 });
 
@@ -345,6 +406,6 @@ describe('completed wishes', () => {
     openDone(done('Harbour', '2026-10-12', { tags: ['Travel'] }));
     expect(tagRow()).toBeNull();
     expect(entry()).toBeNull();
-    expect(screen.queryByRole('button', { name: copy('wishMenu') })).toBeNull();
+    expect(screen.queryByRole('button', { name: filterLabel() })).toBeNull();
   });
 });

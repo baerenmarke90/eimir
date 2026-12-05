@@ -30,10 +30,12 @@
     color var(--duration-feedback) var(--easing-standard);
 }
 
-.list-entry-icon-button.content-edit-action:hover:not(:disabled) {
-  color: var(--color-text);
-  background: var(--color-surface-subtle);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .list-entry-icon-button.content-edit-action:hover:not(:disabled) {
+    color: var(--color-text);
+    background: var(--color-surface-subtle);
+    text-decoration: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

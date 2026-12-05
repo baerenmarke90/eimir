@@ -576,9 +576,13 @@
 .recap-playback-overlay[data-playing="true"] {
   opacity: 0;
 }
-.recap-playback-overlay[data-playing="true"]:hover,
 .recap-playback-overlay[data-playing="true"]:focus-visible {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .recap-playback-overlay[data-playing="true"]:hover {
+    opacity: 1;
+  }
 }
 .recap-page-controls[data-native="true"] {
   justify-content: center;

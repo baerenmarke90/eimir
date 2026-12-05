@@ -621,36 +621,61 @@ class PullRequestTierTest(unittest.TestCase):
         outputs = tiered_outputs(["tools/ci/test_release_publish_workflow.py"], pull_request=True)
         self.assertEqual(outputs["label_required"], "false")
 
-    def test_push_to_a_ready_labelled_pull_request_leaves_the_full_tier_pending(self) -> None:
-        path = "backend/alembic/versions/example.py"
-        state = {"pull_request": True, "labels": [FULL_CI_LABEL], "pushed_while_ready": True}
-        outputs = tiered_outputs([path], **state)
-        self.assertEqual((outputs["tier"], outputs["full_pending"]), ("cheap", "true"))
-        self.assertEqual(self.heavy(outputs), set())
-        # Draft, a removed label and release branches leave nothing pending.
-        for change in ({"draft": True}, {"labels": []}, {"head_ref": "release/example"}):
-            with self.subTest(change=change):
-                self.assertEqual(tiered_outputs([path], **(state | change))["full_pending"], "false")
+    def test_push_to_a_ready_labelled_pull_request_runs_the_full_tier(self) -> None:
+        # The tier follows the state at each event; a push needs no draft/ready toggle.
+        path = "backend/src/eimir/memories/service.py"
         outputs = tiered_outputs([path], pull_request=True, labels=[FULL_CI_LABEL])
-        self.assertEqual((outputs["tier"], outputs["full_pending"]), ("full", "false"))
+        self.assertEqual(outputs["tier"], "full")
+        self.assertEqual(self.heavy(outputs), {"backend_integration"})
+        self.assertNotIn("full_pending", outputs)
+        # Drafts and unlabelled pull requests without a risk path stay cheap.
+        for state in ({"draft": True, "labels": [FULL_CI_LABEL]}, {"labels": []}):
+            with self.subTest(state=state):
+                outputs = tiered_outputs([path], pull_request=True, **state)
+                self.assertEqual(outputs["tier"], "cheap")
+                self.assertEqual(self.heavy(outputs), set())
 
-    def test_pending_full_tier_fails_a_required_check(self) -> None:
+    def test_ci_classifies_every_pull_request_event_the_same_way(self) -> None:
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        job = ci.split("    name: Backend Integration\n", 1)[1].split("\n  backend_core_only_shards:", 1)[0]
-        self.assertIn("if: ${{ always() }}", job)
-        self.assertLess(job.index('"$FULL_PENDING" = "true"'), job.index('"$INTEGRATION_REQUIRED" != "true"'))
-        self.assertIn('--pushed-while-ready "$PUSHED_WHILE_READY"', ci)
+        self.assertNotIn("PUSHED_WHILE_READY", ci)
+        self.assertNotIn("full_pending", ci)
+        self.assertNotIn("pushed-while-ready", (ROOT / "tools/ci/change_scope.py").read_text(encoding="utf-8"))
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", ci)
 
-    def test_label_gated_jobs_start_on_ready_not_on_every_push(self) -> None:
+    def test_required_aggregates_do_not_fail_in_a_superseded_run(self) -> None:
+        # always() runs an aggregate even after concurrency cancelled its run, so
+        # the superseded run reported a failed required context. !cancelled() still
+        # runs it after failed, timed-out or skipped needs, which it rejects.
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("cancel-in-progress: true", ci.split("\njobs:\n", 1)[0])
+        for name in (
+            "Backend Integration",
+            "Backend Core-only",
+            "Install, upgrade, rollback and Demo rehearsal",
+            "Network and Port Guard",
+            "Backup, Restore, and Upgrade",
+        ):
+            with self.subTest(name=name):
+                job = ci.split(f"    name: {name}\n", 1)[1].split("\n    runs-on:", 1)[0]
+                condition = job.split("    if:", 1)[1]
+                self.assertIn("!cancelled()", condition)
+                self.assertNotIn("always()", condition)
+        job = ci.split("    name: Backend Integration\n", 1)[1].split("\n  backend_core_only_shards:", 1)[0]
+        self.assertLess(job.index('"$CHANGE_RESULT" != "success"'), job.index('"$INTEGRATION_REQUIRED" != "true"'))
+        self.assertIn('"$SHARDS_RESULT" != "success"', job)
+        qa = (ROOT / ".github/workflows/web-browser-qa.yml").read_text(encoding="utf-8")
+        browser = qa.split("\n  browser:\n", 1)[1].split("\n    needs:", 1)[0]
+        self.assertIn("!cancelled()", browser)
+        self.assertNotIn("always()", browser)
+
+    def test_label_gated_jobs_start_on_every_ready_event(self) -> None:
         from change_scope import LABEL_GATED_WORKFLOW_EXACT
 
-        gate = "github.event.pull_request.draft == false"
         for workflow in LABEL_GATED_WORKFLOW_EXACT:
             with self.subTest(workflow=workflow):
                 text = (ROOT / workflow).read_text(encoding="utf-8")
-                self.assertEqual(
-                    text.count(gate), text.count("github.event.action != 'synchronize' && " + gate)
-                )
+                self.assertNotIn("github.event.action != 'synchronize'", text)
+                self.assertIn("github.event.pull_request.draft == false", text)
                 self.assertIn("ready_for_review", text)
                 self.assertIn("synchronize", text)
 

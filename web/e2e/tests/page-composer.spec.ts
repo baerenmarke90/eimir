@@ -10,17 +10,15 @@ import {
 import composer from '../../src/i18n/locales/composer';
 import contextTags from '../../src/i18n/locales/contextTags';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import experiences from '../../src/i18n/locales/experiences';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import mediaDrop from '../../src/i18n/locales/mediaDrop';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import people from '../../src/i18n/locales/people';
 import photoPlaces from '../../src/i18n/locales/photoPlaces';
 import photoReactions from '../../src/i18n/locales/photoReactions';
 import photoSources from '../../src/i18n/locales/photoSources';
-import planFiles from '../../src/i18n/locales/planFiles';
 import sensitiveMedia from '../../src/i18n/locales/sensitiveMedia';
-import sharedNotes from '../../src/i18n/locales/sharedNotes';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import voiceNotes from '../../src/i18n/locales/voiceNotes';
 import AxeBuilder from '../support/axe';
@@ -31,11 +29,15 @@ import {
 } from '../support/itemMenu';
 import { pinDiaryLayout } from '../support/diaryLayout';
 import { nextFrame, swipeCarousel } from '../support/mediaCarouselGesture';
+import {
+  addComposerMedia,
+  openComposerMediaSources,
+} from '../support/mediaIntake';
 import { expectQuietComposerMedia } from '../support/mediaDraft';
-import { openComposerMediaSources } from '../support/mediaIntake';
 import {
   closePlanSchedule,
   expectReadableComposerHeader,
+  revealMomentMore,
   setComposerDate,
   showContextTags,
   showHeartAudience,
@@ -86,7 +88,11 @@ async function noOverflow(page: Page) {
 
 async function expectMediaBeforeWriting(
   lead: Locator,
-  { composer: editing, heart }: { composer: boolean; heart: boolean },
+  {
+    composer: editing,
+    heart,
+    moment = false,
+  }: { composer: boolean; heart: boolean; moment?: boolean },
 ) {
   const layout = await lead.evaluate(
     (element, options) => {
@@ -98,9 +104,11 @@ async function expectMediaBeforeWriting(
         : null;
       const feeling = options.heart
         ? document.querySelector(
-            options.editing
-              ? '.heart-emotion-picker'
-              : '.heart-moment-detail-emotion',
+            options.moment
+              ? '.moment-feeling-choice'
+              : options.editing
+                ? '.heart-emotion-picker'
+                : '.heart-moment-detail-emotion',
           )
         : null;
       const rect = (node: Element | null) =>
@@ -112,7 +120,7 @@ async function expectMediaBeforeWriting(
         feeling: rect(feeling),
       };
     },
-    { editing, heart },
+    { editing, heart, moment },
   );
   const diagnostic = JSON.stringify(layout);
   expect(layout.media, diagnostic).toBeDefined();
@@ -121,6 +129,21 @@ async function expectMediaBeforeWriting(
     expect(layout.lead?.bottom, diagnostic).toBeLessThanOrEqual(
       (layout.media?.top ?? 0) + 1,
     );
+    return;
+  }
+  if (moment) {
+    // The moment editor: media, then the writing, its voice and feeling.
+    expect(layout.media?.bottom, diagnostic).toBeLessThanOrEqual(
+      (layout.lead?.top ?? 0) + 1,
+    );
+    if (layout.voice)
+      expect(layout.lead?.bottom, diagnostic).toBeLessThanOrEqual(
+        layout.voice.top + 1,
+      );
+    if (heart)
+      expect(layout.lead?.bottom, diagnostic).toBeLessThanOrEqual(
+        (layout.feeling?.top ?? 0) + 1,
+      );
     return;
   }
   expect(layout.media?.bottom, diagnostic).toBeLessThanOrEqual(
@@ -440,20 +463,34 @@ function tool(page: Page, label: string) {
     .getByRole('button', { name: label, exact: true });
 }
 
+const isHeart = (path: string) =>
+  path.includes('heart-moments') || path.includes('kind=feeling');
+const isCreate = (path: string) => path.includes('/new');
+
 async function chooseFeeling(page: Page, label: string) {
+  // The moment editor offers feelings as toggle chips; choosing the pressed
+  // one again would release it. The Heart Moment editor keeps its radios.
+  if (await page.locator('.moment-feeling-choice').isVisible()) {
+    const chip = page.getByRole('button', { name: label, exact: true });
+    if ((await chip.getAttribute('aria-pressed')) !== 'true')
+      await chip.click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    return;
+  }
   const choice = page.getByRole('radio', { name: label, exact: true });
   await page.locator('.heart-emotion-choice').filter({ has: choice }).click();
   await expect(choice).toBeChecked();
 }
 
 async function addPhotos(page: Page) {
-  await page
-    .locator('input[type="file"][accept*="image/jpeg"]')
-    .first()
-    .setInputFiles([
-      { name: 'lake-one.jpg', mimeType: 'image/jpeg', buffer: photo },
-      { name: 'lake-two.jpg', mimeType: 'image/jpeg', buffer: photo },
-    ]);
+  const files = [
+    { name: 'lake-one.jpg', mimeType: 'image/jpeg', buffer: photo },
+    { name: 'lake-two.jpg', mimeType: 'image/jpeg', buffer: photo },
+  ];
+  const direct = page.locator('input[type="file"][accept*="image/jpeg"]');
+  // The moment editor keeps its device input behind the Foto tool's sheet.
+  if (await direct.count()) await direct.first().setInputFiles(files);
+  else await addComposerMedia(page, files);
   await expect(page.locator('.photo-draft-tile')).toHaveCount(2);
   for (const tile of await page.locator('.photo-draft-tile').all())
     await expect(tile).toHaveAccessibleName(new RegExp(de.memory.photoReady));
@@ -474,6 +511,8 @@ async function settleDraftPhotos(page: Page) {
 }
 
 async function addPlaceAndTag(page: Page) {
+  // The moment editor shows its place and tag tools after "add more".
+  await revealMomentMore(page);
   await tool(page, composer.place).click();
   const places = page.getByRole('dialog').last();
   await places
@@ -520,10 +559,7 @@ async function addVoice(page: Page) {
   await expect(source).toHaveCount(0);
   await expect(page.locator('.voice-player')).toBeVisible();
   await expect(
-    page.getByRole('button', {
-      name: storyProducts.heartMomentProduct.save,
-      exact: true,
-    }),
+    page.getByRole('button', { name: de.common.save, exact: true }),
   ).toBeEnabled();
 }
 
@@ -648,12 +684,13 @@ for (const view of [
       {
         name: 'diary-empty-frame-1',
         path: '/story/memories/new',
-        // #1790 D1: the diary keeps one on-page photo entry, no photo tool.
-        tools: [composer.place, people.with.tool, composer.tag],
+        // The moment editor starts compact: photo, voice and "add more".
+        tools: [composer.photo, composer.voice, momentEditor.more],
       },
       {
         name: 'heart-empty-frame-5',
-        path: '/story/heart-moments/new',
+        // A feeling opens the moment editor unfolded as a Heart Moment.
+        path: '/story/memories/new?kind=feeling',
         tools: [
           composer.photo,
           composer.voice,
@@ -665,21 +702,27 @@ for (const view of [
       {
         name: 'plan-empty-frame-9',
         path: '/plan/plans/new',
-        // #1969: the Notiz tool collects notes in the draft and links them
-        // after the Plan is saved, so the create frame offers it as well.
+        // #1969: the Notiz tool collects notes in the draft; with the file
+        // tool it waits behind the fifth tool, "more" (at most five tools).
         tools: [
           composer.photo,
-          planFiles.add,
           composer.place,
           composer.list,
-          sharedNotes.sharedNotes.plan.tool,
+          composer.more,
           composer.tag,
         ],
       },
       {
         name: 'diary-edit-frame-2',
         path: '/story/memories/mem-canal/edit',
-        tools: [composer.place, people.with.tool, composer.tag],
+        // A saved memory opens the one moment editor with its whole tool row.
+        tools: [
+          composer.photo,
+          composer.voice,
+          composer.place,
+          people.with.tool,
+          composer.tag,
+        ],
       },
       {
         name: 'heart-edit-frame-6',
@@ -697,10 +740,9 @@ for (const view of [
         path: '/plan/plans/composer-plan',
         tools: [
           composer.photo,
-          planFiles.add,
           composer.place,
           composer.list,
-          sharedNotes.sharedNotes.plan.tool,
+          composer.more,
           composer.tag,
         ],
         edit: true,
@@ -709,6 +751,19 @@ for (const view of [
       await page.goto(screen.path);
       if ('edit' in screen && screen.edit)
         await editViaMenu(page, de.common.edit);
+      // Diary and feeling share the moment editor and its device draft: the
+      // feeling frame starts anew instead of resuming the diary's words.
+      if (isCreate(screen.path) && isHeart(screen.path)) {
+        const startNew = page.getByRole('button', {
+          name: de.memory.diary.startNew,
+          exact: true,
+        });
+        // The device draft is read after the editor renders.
+        await startNew.waitFor({ timeout: 5_000 }).then(
+          () => startNew.click(),
+          () => undefined,
+        );
+      }
       if (view.large)
         await page.addStyleTag({ content: 'html { font-size: 200%; }' });
       await expect(page.locator('.page-composer').last()).toBeVisible();
@@ -725,31 +780,35 @@ for (const view of [
         expect(box?.width).toBeGreaterThanOrEqual(48);
         expect(box?.height).toBeGreaterThanOrEqual(48);
       }
-      if (!screen.path.includes('heart-moments'))
+      if (!isHeart(screen.path))
         await expect(page.locator('.composer-audience')).toHaveCount(0);
       else
         await expect(
-          page.getByRole('radio', {
-            name: storyProducts.heartEmotion.LOVED,
+          page.getByRole('button', {
+            // A new feeling starts as loved; the saved one is grateful.
+            name: isCreate(screen.path)
+              ? storyProducts.heartEmotion.LOVED
+              : storyProducts.heartEmotion.GRATEFUL,
             exact: true,
           }),
-        ).toBeVisible();
-      if (!screen.path.endsWith('/new')) {
+        ).toHaveAttribute('aria-pressed', 'true');
+      if (!isCreate(screen.path)) {
         await settleDraftPhotos(page);
+        // A saved moment opens the one moment editor (#2505).
         await expectMediaBeforeWriting(
-          page
-            .locator('input[name="title"], textarea#heart-moment-text')
-            .first(),
-          { composer: true, heart: screen.path.includes('heart-moments') },
+          page.locator('input[name="title"]').first(),
+          {
+            composer: true,
+            heart: isHeart(screen.path),
+            moment: screen.path.startsWith('/story/'),
+          },
         );
       }
       await capture(page, info, `${screen.name}-${suffix}`);
-      if (screen.path.endsWith('/new')) {
-        if (screen.path.includes('heart-moments')) {
+      if (isCreate(screen.path)) {
+        if (isHeart(screen.path)) {
           await page
-            .getByLabel(storyProducts.heartMomentProduct.textLabel, {
-              exact: true,
-            })
+            .getByLabel(momentEditor.bodyLabel, { exact: true })
             .fill(content.heartText);
           await chooseFeeling(page, storyProducts.heartEmotion.GRATEFUL);
         } else if (screen.path.includes('/plans/')) {
@@ -767,20 +826,18 @@ for (const view of [
         }
         await addPhotos(page);
         await addPlaceAndTag(page);
-        if (screen.path.includes('heart-moments')) await addVoice(page);
+        if (isHeart(screen.path)) await addVoice(page);
         if (screen.path.includes('/plans/')) await addPlanList(page);
         await settleDraftPhotos(page);
         await expectMediaBeforeWriting(
-          page
-            .locator('input[name="title"], textarea#heart-moment-text')
-            .first(),
-          { composer: true, heart: screen.path.includes('heart-moments') },
+          page.locator('input[name="title"]').first(),
+          {
+            composer: true,
+            heart: isHeart(screen.path),
+            moment: screen.path.startsWith('/story/memories/new'),
+          },
         );
-        if (
-          screen.path.includes('heart-moments') &&
-          view.width === 390 &&
-          !view.large
-        ) {
+        if (isHeart(screen.path) && view.width === 390 && !view.large) {
           await waitForSettledMotion(page);
           const geometry = await page.evaluate(() => ({
             voiceBottom: document
@@ -915,6 +972,7 @@ test('Diary tools preserve photos, cover, sensitivity, place and tag through sav
     .getByRole('checkbox', { name: new RegExp(`^${sensitiveMedia.mark}:`) })
     .click();
   await expect(page.locator('.photo-draft-gallery.is-managing')).toHaveCount(0);
+  await revealMomentMore(page);
   await tool(page, composer.place).click();
   const places = page.getByRole('dialog').last();
   await places
@@ -941,7 +999,7 @@ test('Diary tools preserve photos, cover, sensitivity, place and tag through sav
   await expect(tool(page, composer.tag)).toBeFocused();
   await setComposerDate(page, '2026-11-10');
   await capture(page, info, 'diary-populated-frame-2');
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/memories\/composer-created-memories$/);
   const saved = state.resources.get('memories/composer-created-memories');
   if (!saved) throw new Error('The confirmed Memory must be readable.');
@@ -983,7 +1041,7 @@ for (const theme of ['light', 'dark'] as const) {
         kind === 'diary'
           ? '/story/memories/new'
           : kind === 'heart'
-            ? '/story/heart-moments/new'
+            ? '/story/memories/new?kind=feeling'
             : '/plan/plans/new';
       await page.goto(route);
       if (kind === 'diary') {
@@ -992,7 +1050,9 @@ for (const theme of ['light', 'dark'] as const) {
           .fill(content.memoryTitle);
         await page.locator('textarea[name="body"]').fill(content.memoryBody);
       } else if (kind === 'heart') {
-        await page.locator('#heart-moment-text').fill(content.heartText);
+        await page
+          .getByLabel(momentEditor.bodyLabel, { exact: true })
+          .fill(content.heartText);
       } else {
         await page
           .getByLabel(m5s3.plan.intentionLabel, { exact: true })
@@ -1196,12 +1256,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(tiles).toHaveCount(2);
       await tiles.nth(1).click();
       await expect(sensitivity).toBeChecked();
-      const saveName =
-        kind === 'diary'
-          ? de.memory.save
-          : kind === 'heart'
-            ? storyProducts.heartMomentProduct.save
-            : de.common.save;
+      // Diary and feeling share the moment editor's Save.
+      const saveName = de.common.save;
       await page.getByRole('button', { name: saveName, exact: true }).click();
       const resourceKind =
         kind === 'diary'
@@ -1401,7 +1457,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
   });
 }
 
-test('Diary photo entry opens the shared source sheet when an external provider is connected (#1790)', async ({
+test('the moment editor photo entry opens the shared source sheet when an external provider is connected (#1790)', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1412,11 +1468,11 @@ test('Diary photo entry opens the shared source sheet when an external provider 
   await expect(
     page.getByRole('button', { name: photoSources.more, exact: true }),
   ).toHaveCount(0);
-  await expect(tool(page, composer.photo)).toHaveCount(0);
-  const entry = page.getByRole('button', {
-    name: composer.addPhotos,
-    exact: true,
-  });
+  // The moment editor's one photo entry is its Foto tool.
+  await expect(
+    page.getByRole('button', { name: composer.addPhotos, exact: true }),
+  ).toHaveCount(0);
+  const entry = tool(page, composer.photo);
   await expect(entry).toHaveAttribute('aria-haspopup', 'dialog');
   await entry.click();
   const sheet = page.getByRole('dialog', {
@@ -1522,7 +1578,7 @@ for (const pointer of ['mouse', 'touch', 'keyboard'] as const) {
     }
     await expect.poll(order).toEqual([...before].reverse());
     await page
-      .getByRole('button', { name: memoryProduct.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL('/story/memories/mem-canal');
     const saved = state.resources.get('memories/mem-canal');
@@ -1564,7 +1620,7 @@ test('Diary reload restores authored words, selected media and draft context bef
   );
   await expect(page.locator('.photo-draft-tile')).toHaveCount(2);
   await capture(page, info, 'diary-restored-draft');
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/memories\/composer-created-memories$/);
   expect(
     state.calls.filter(
@@ -1582,6 +1638,7 @@ test('the Place task creates a named shared Place and selects it without saving 
   const state = await installPageComposerFixture(page);
   await signIn(page);
   await page.goto('/story/memories/new');
+  await revealMomentMore(page);
   await tool(page, composer.place).click();
   const choices = page.getByRole('dialog').last();
   await choices
@@ -1621,7 +1678,7 @@ test('the Place task creates a named shared Place and selects it without saving 
 
 for (const [name, path] of [
   ['Diary', '/story/memories/new'],
-  ['HeartMoment', '/story/heart-moments/new'],
+  ['HeartMoment', '/story/memories/new?kind=feeling'],
   ['Plan', '/plan/plans/new'],
 ]) {
   test(`${name} accepts photo drops on writing and images and retains words`, async ({
@@ -1700,9 +1757,9 @@ test('HeartMoment keeps every feeling visible, tints page and system bar, and re
   const initialBar = await page
     .locator('meta[name="theme-color"]')
     .getAttribute('content');
-  await page.goto('/story/heart-moments/new');
+  await page.goto('/story/memories/new?kind=feeling');
   await page
-    .getByLabel(storyProducts.heartMomentProduct.textLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(content.heartText);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
@@ -1711,7 +1768,7 @@ test('HeartMoment keeps every feeling visible, tints page and system bar, and re
       await chooseFeeling(page, feeling);
       for (const label of Object.values(storyProducts.heartEmotion))
         await expect(
-          page.getByRole('radio', { name: label, exact: true }),
+          page.getByRole('button', { name: label, exact: true }),
         ).toBeVisible();
       colors.add(
         (await page
@@ -1751,12 +1808,7 @@ test('HeartMoment keeps every feeling visible, tints page and system bar, and re
   ).toBeVisible();
   await capture(page, info, 'photo-source-sheet-frame-8');
   await page.keyboard.press('Escape');
-  await page
-    .getByRole('button', {
-      name: storyProducts.heartMomentProduct.save,
-      exact: true,
-    })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(
     /\/story\/heart-moments\/composer-created-heart-moments$/,
   );

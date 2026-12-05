@@ -1,5 +1,6 @@
 import '../i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
 // @vitest-environment jsdom
 import {
   cleanup,
@@ -336,9 +337,6 @@ describe('StoryList card hierarchy (#969)', () => {
     expect(
       screen.queryByRole('img', { name: 'Anna-Katharina Lindqvist' }),
     ).toBeNull();
-    expect(container.textContent).not.toContain(
-      i18n.t('story.byAuthor', { author: 'Anna-Katharina' }),
-    );
   });
 
   it('omits the current viewer avatar from the Diary overview', () => {
@@ -349,9 +347,6 @@ describe('StoryList card hierarchy (#969)', () => {
     expect(
       screen.queryByRole('img', { name: 'Anna-Katharina Lindqvist' }),
     ).toBeNull();
-    expect(container.textContent).not.toContain(
-      i18n.t('story.byAuthor', { author: i18n.t('story.authorSelf') }),
-    );
   });
 
   it('gives titled photo memories the same photo-led hierarchy as untitled entries', () => {

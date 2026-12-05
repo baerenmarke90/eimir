@@ -26,7 +26,8 @@ describe('shared note notifications', () => {
     'says who did what for %s and never repeats the note words',
     (kind, key) => {
       const title = getNotificationItemTitle(item({ kind }), t, 'account-1');
-      expect(title).toBe(t(key, { name: 'Jonas Example' }));
+      // The first name, never the full display name.
+      expect(title).toBe(t(key, { name: 'Jonas' }));
       expect(title).not.toContain('4172');
     },
   );

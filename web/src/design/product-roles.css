@@ -4,14 +4,20 @@
  */
 :root {
   --font-media-caption:
-    600 0.8125rem / 1.4 "Instrument Sans", "Arial", sans-serif;
+    600 0.8125rem / 1.4 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-media-caption: 0em;
-  --font-story-summary: 600 1.3125rem / 1.4 "Literata", "Georgia", serif;
+  --font-story-summary:
+    600 1.3125rem / 1.4 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-story-summary: 0em;
-  --font-story-total: 600 1.875rem / 1.4 "Literata", "Georgia", serif;
+  --font-story-total:
+    600 1.875rem / 1.4 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-story-total: 0em;
   --font-story-category:
-    400 0.9375rem / 1.4 "Instrument Sans", "Arial", sans-serif;
+    400 0.9375rem / 1.4 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-story-category: 0em;
   --space-subpage-description-gap: 0.375rem;
   --space-subpage-control-gap: 1rem;
@@ -34,35 +40,54 @@
   --color-story-surface: #f3f5fc;
   --color-story-paper: #fffdf9;
   --color-story-paper-line: #e4dce6;
-  --font-page-heading: 700 2.25rem / 1.15 "Literata", "Georgia", serif;
+  --font-page-heading:
+    700 2.25rem / 1.15 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-page-heading: -0.015em;
-  --font-personal-heading: 600 1.75rem / 1.2 "Literata", "Georgia", serif;
+  --font-personal-heading:
+    600 1.75rem / 1.2 "Literata", "Literata Fallback", "Literata Fallback Noto",
+    "Georgia", serif;
   --tracking-personal-heading: -0.01em;
-  --font-subpage-title: 700 1.75rem / 1.2 "Literata", "Georgia", serif;
+  --font-subpage-title:
+    700 1.75rem / 1.2 "Literata", "Literata Fallback", "Literata Fallback Noto",
+    "Georgia", serif;
   --tracking-subpage-title: -0.01em;
   --line-subpage-title: calc(1.75rem * 1.2);
-  --font-content-heading: 600 1.375rem / 1.25 "Literata", "Georgia", serif;
+  --font-content-heading:
+    600 1.375rem / 1.25 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-content-heading: 0em;
   --font-utility-heading:
-    600 1.75rem / 1.2 "Instrument Sans", "Arial", sans-serif;
+    600 1.75rem / 1.2 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-utility-heading: -0.01em;
   --font-memory-detail-heading:
-    500 1.5625rem / 1.25 "Instrument Sans", "Arial", sans-serif;
+    500 1.5625rem / 1.25 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-memory-detail-heading: -0.024em;
   --font-section-heading:
-    600 1.375rem / 1.25 "Instrument Sans", "Arial", sans-serif;
+    600 1.375rem / 1.25 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-section-heading: 0em;
-  --font-reading-body: 400 1rem / 1.5 "Instrument Sans", "Arial", sans-serif;
+  --font-reading-body:
+    400 1rem / 1.5 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-reading-body: 0em;
-  --font-composer-title: 600 1.6875rem / 1.2 "Literata", "Georgia", serif;
+  --font-composer-title:
+    600 1.6875rem / 1.2 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-composer-title: 0em;
-  --font-composer-lead: 600 1.5625rem / 1.2 "Literata", "Georgia", serif;
+  --font-composer-lead:
+    600 1.5625rem / 1.2 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-composer-lead: 0em;
   --font-composer-prose:
-    400 1.0625rem / 1.55 "Instrument Sans", "Arial", sans-serif;
+    400 1.0625rem / 1.55 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-composer-prose: 0em;
   --font-composer-context:
-    400 0.9375rem / 1.4 "Instrument Sans", "Arial", sans-serif;
+    400 0.9375rem / 1.4 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-composer-context: 0em;
   --composer-detail-media-height: 18.75rem;
   --composer-media-height: 13.375rem;
@@ -70,15 +95,20 @@
   --composer-thumbnail-size: 3.5rem;
   --composer-intake-height: 10.75rem;
   --font-supporting-copy:
-    400 0.875rem / 1.45 "Instrument Sans", "Arial", sans-serif;
+    400 0.875rem / 1.45 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-supporting-copy: 0em;
   --font-navigation-label:
-    600 0.75rem / 1.35 "Instrument Sans", "Arial", sans-serif;
+    600 0.75rem / 1.35 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-navigation-label: 0.02em;
-  --font-action-label: 600 1rem / 1.5 "Instrument Sans", "Arial", sans-serif;
+  --font-action-label:
+    600 1rem / 1.5 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-action-label: 0em;
   --font-add-action-label:
-    600 0.875rem / 1.45 "Instrument Sans", "Arial", sans-serif;
+    600 0.875rem / 1.45 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-add-action-label: 0em;
   --media-overlay-surface: #140c1299;
   --media-overlay-surface-hover: #140c12b8;
@@ -150,6 +180,8 @@
   --control-pressed-scale: 0.98;
   --control-pressed-scale-emphasis: 0.96;
   --control-pressed-brightness: 0.96;
+  --feedback-success-scale: 1.05;
+  --feedback-success-scale-card: 1.02;
   --duration-transition: 180ms;
   --duration-context: 280ms;
   --duration-map-camera: 1100ms;
@@ -166,6 +198,7 @@
   --duration-stagger-module: 220ms;
   --motion-stagger-max-items: 4;
   --duration-gesture-sequence: 1800ms;
+  --duration-garden-flight: 1400ms;
   --duration-connection-draw: 700ms;
   --duration-handwriting: 3600ms;
   --duration-marker-sweep: 700ms;
@@ -177,6 +210,23 @@
   --duration-story-develop: 3200ms;
   --duration-story-ken-burns: 9000ms;
   --duration-loading-cycle: 800ms;
+  --duration-loading-show-delay: 360ms;
+  --duration-reveal: 560ms;
+  --duration-reveal-unfold: 840ms;
+  --duration-wir-content-rise: 400ms;
+  --duration-value-arrive: 234ms;
+  --duration-card-arrival-wait: 1200ms;
+  --duration-garden-glow: 560ms;
+  --duration-garden-pop-in: 414ms;
+  --duration-remote-game-pulse: 3600ms;
+  --duration-memory-stack-develop: 2400ms;
+  --duration-loading-sweep: 1600ms;
+  --duration-loading-pulse: 1400ms;
+  --duration-flight-landing: 560ms;
+  --duration-flight-landing-double: 700ms;
+  --duration-flight-tail: 140ms;
+  --duration-value-settle: 420ms;
+  --duration-trail-draw-max: 3600ms;
   --motion-ambient-repeat: 4;
   --duration-ambient-rest: 12000ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -185,6 +235,7 @@
   --easing-playback: cubic-bezier(0, 0, 1, 1);
   --easing-travel: cubic-bezier(0.45, 0, 0.55, 1);
   --easing-settle: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --easing-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --elevation-overlay: 0px 8px 32px 0px var(--color-shadow-overlay);
   --color-link-text: #3055b8;
   --color-action-primary: #3055b8;
@@ -320,6 +371,7 @@
     --duration-stagger-item: 0ms;
     --duration-stagger-module: 0ms;
     --duration-gesture-sequence: 0ms;
+    --duration-garden-flight: 0ms;
     --duration-connection-draw: 0ms;
     --duration-handwriting: 0ms;
     --duration-marker-sweep: 0ms;
@@ -329,6 +381,23 @@
     --duration-story-develop: 0ms;
     --duration-story-ken-burns: 0ms;
     --duration-loading-cycle: 0ms;
+    --duration-loading-show-delay: 0ms;
+    --duration-reveal: 0ms;
+    --duration-reveal-unfold: 0ms;
+    --duration-wir-content-rise: 0ms;
+    --duration-value-arrive: 0ms;
+    --duration-card-arrival-wait: 0ms;
+    --duration-garden-glow: 0ms;
+    --duration-garden-pop-in: 0ms;
+    --duration-remote-game-pulse: 0ms;
+    --duration-memory-stack-develop: 0ms;
+    --duration-loading-sweep: 0ms;
+    --duration-loading-pulse: 0ms;
+    --duration-flight-landing: 0ms;
+    --duration-flight-landing-double: 0ms;
+    --duration-flight-tail: 0ms;
+    --duration-value-settle: 0ms;
+    --duration-trail-draw-max: 0ms;
   }
 }
 

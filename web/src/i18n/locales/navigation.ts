@@ -25,14 +25,18 @@ const navigation = {
   operatorArea: 'Für Betreiber',
   notifications: 'Benachrichtigungen',
   notificationsWithUnread: 'Benachrichtigungen, {{count}} ungelesen',
+  news: 'Neues',
+  newsWithUnread: 'Neues, {{count}} ungelesen',
   profileMenu: 'Profil und Konto',
   profile: 'Profil',
   settings: 'Einstellungen',
-  activity: 'Aktivitäten',
+  quickCreateMoment: 'Moment',
   quickCreateWish: 'Wunsch',
   quickCreatePlan: 'Plan',
   quickCreateList: 'Liste',
   quickCreateTitle: 'Neu hinzufügen',
+  quickCreateGame: 'Spiel starten',
+  quickCreateGameTitle: 'Welches Spiel?',
 };
 
 export default navigation;

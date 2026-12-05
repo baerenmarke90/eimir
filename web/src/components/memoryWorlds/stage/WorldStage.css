@@ -1,0 +1,266 @@
+/* The stage of the memory worlds ("Lichtzimmer"). The painting and its
+   light are artwork: their colours belong to the picture, like the world
+   illustrations in `WorldArt.tsx`, so the scene roles below are defined
+   here, at the stage's own token boundary, and are the same in Light and
+   Dark (Dark only dims the room). Motion lives in
+   `motion/memory-world-stage.css`. */
+
+.memory-world-stage-root {
+  /* How far the scene reaches beyond the world: the page gutter on
+     Compact (edge to edge), a wider soft-edged room on Expanded. */
+  --memory-stage-bleed: var(--page-gutter);
+  --memory-stage-below: var(--space-5);
+  /* The scene fades into the page at its top and bottom edge. */
+  --memory-stage-fade: 36px;
+  --memory-stage-fallback: #d9c9b1;
+  /* Light colours of the scene and how strongly they fall on the world. */
+  --memory-stage-light-warm: #ffd49a;
+  --memory-stage-light-sun: #fff1cf;
+  --memory-stage-light-lamp: #ffbf6b;
+  --memory-stage-light-sky: #ffe2c4;
+  --memory-stage-light-strength: 0.55;
+  /* How much of the light colour lies over the world (plain alpha). */
+  --memory-stage-light-alpha: 0.42;
+  /* The device clock's grade over a painting of another time of day. */
+  --memory-stage-grade-night: #1b2350;
+  --memory-stage-grade-dusk: #ff9a62;
+  --memory-stage-grade-dawn: #ffc4b0;
+  /* The veil the lights come up from. */
+  --memory-stage-dusk: #1a1a2b;
+  --memory-stage-dark-dim: #090b16;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-inline-size: 0;
+}
+
+/* The worlds keep their own layout inside the stage. */
+.memory-world-stage-root > * {
+  min-inline-size: 0;
+}
+
+.memory-world-scenery,
+.memory-world-light {
+  position: absolute;
+  inset-block: var(--memory-stage-top, 0) calc(var(--memory-stage-below) * -1);
+  inset-inline: calc(var(--memory-stage-bleed) * -1);
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--memory-stage-fade),
+    #000 calc(100% - var(--memory-stage-fade) * 1.6),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--memory-stage-fade),
+    #000 calc(100% - var(--memory-stage-fade) * 1.6),
+    transparent 100%
+  );
+}
+
+.memory-world-scenery {
+  z-index: -1;
+  background: var(--memory-stage-fallback);
+}
+
+/* Expanded: a wider room whose sides also fade into the page. */
+@media (min-width: 45rem) {
+  .memory-world-stage-root {
+    --memory-stage-bleed: var(--space-16);
+  }
+  .memory-world-scenery,
+  .memory-world-light {
+    border-radius: var(--radius-sheet);
+    -webkit-mask-image:
+      linear-gradient(
+        to bottom,
+        transparent 0,
+        #000 var(--memory-stage-fade),
+        #000 calc(100% - var(--memory-stage-fade) * 1.6),
+        transparent 100%
+      ),
+      linear-gradient(
+        to right,
+        transparent 0,
+        #000 12%,
+        #000 88%,
+        transparent 100%
+      );
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(
+        to bottom,
+        transparent 0,
+        #000 var(--memory-stage-fade),
+        #000 calc(100% - var(--memory-stage-fade) * 1.6),
+        transparent 100%
+      ),
+      linear-gradient(
+        to right,
+        transparent 0,
+        #000 12%,
+        #000 88%,
+        transparent 100%
+      );
+    mask-composite: intersect;
+  }
+}
+
+.memory-world-scenery-art {
+  /* Placed by placeArt() in WorldStage.tsx: covering the stage, with the
+     world's surface on the painting's surface. */
+  position: absolute;
+  inset-block-start: var(--memory-stage-art-top, -12px);
+  inset-inline-start: var(--memory-stage-art-left, -12px);
+  inline-size: var(--memory-stage-art-width, calc(100% + 24px));
+  block-size: var(--memory-stage-art-height, calc(100% + 24px));
+  max-inline-size: none;
+  object-fit: cover;
+  object-position: var(--memory-stage-focal, 50% 50%);
+  opacity: 0;
+  transition: opacity var(--duration-context) var(--easing-enter);
+  user-select: none;
+}
+.memory-world-scenery[data-loaded="true"] .memory-world-scenery-art {
+  opacity: 1;
+}
+
+.memory-world-scenery-grade,
+.memory-world-scenery-dusk {
+  position: absolute;
+  inset: 0;
+}
+.memory-world-scenery-dusk {
+  background: var(--memory-stage-dusk);
+  opacity: 0;
+}
+
+/* The device clock: a painted morning at night turns blue and quiet, a
+   painted day warms at dusk. Night paintings keep their own darkness. Plain
+   alpha like the light: no blend mode under the drifting painting. */
+.memory-world-stage-root[data-clock="night"]:not([data-daylight="night"])
+  .memory-world-scenery-grade {
+  background: var(--memory-stage-grade-night);
+  opacity: 0.34;
+}
+.memory-world-stage-root[data-clock="dusk"]:is(
+    [data-daylight="morning"],
+    [data-daylight="afternoon"]
+  )
+  .memory-world-scenery-grade {
+  background: var(--memory-stage-grade-dusk);
+  opacity: 0.16;
+}
+.memory-world-stage-root[data-clock="dawn"]:not([data-daylight="night"])
+  .memory-world-scenery-grade {
+  background: var(--memory-stage-grade-dawn);
+  opacity: 0.14;
+}
+
+/* Dark: the same room with the lights turned down a little. */
+:root[data-theme="dark"] .memory-world-scenery::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--memory-stage-dark-dim);
+  opacity: 0.28;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .memory-world-scenery::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--memory-stage-dark-dim);
+    opacity: 0.28;
+  }
+}
+
+/* ---------- The light over the world and its photos ---------- */
+
+.memory-world-light {
+  z-index: 3;
+}
+.memory-world-light-glow {
+  /* Plain alpha, not a blend mode: a blended layer over moving content (the
+     drift, the motes, a world's own animation) makes the browser blend the
+     whole world again on every frame. */
+  position: absolute;
+  inset: -8%;
+  opacity: var(--memory-stage-light-alpha);
+}
+.memory-world-stage-root[data-light="shaft"] .memory-world-light-glow {
+  background:
+    radial-gradient(
+      70% 60% at var(--memory-stage-light-x) var(--memory-stage-light-y),
+      color-mix(
+          in srgb,
+          var(--memory-stage-light-sun)
+            calc(var(--memory-stage-light-strength) * 100%),
+          transparent
+        )
+        0,
+      transparent 70%
+    ),
+    linear-gradient(
+      125deg,
+      transparent 12%,
+      color-mix(in srgb, var(--memory-stage-light-warm) 46%, transparent) 22%,
+      transparent 31%,
+      transparent 38%,
+      color-mix(in srgb, var(--memory-stage-light-warm) 34%, transparent) 47%,
+      transparent 58%
+    );
+}
+.memory-world-stage-root[data-light="pool"] .memory-world-light-glow {
+  background: radial-gradient(
+    60% 50% at var(--memory-stage-light-x) var(--memory-stage-light-y),
+    color-mix(
+        in srgb,
+        var(--memory-stage-light-lamp)
+          calc(var(--memory-stage-light-strength) * 110%),
+        transparent
+      )
+      0,
+    transparent 75%
+  );
+}
+.memory-world-stage-root[data-light="wash"] .memory-world-light-glow {
+  background: radial-gradient(
+    90% 80% at var(--memory-stage-light-x) var(--memory-stage-light-y),
+    color-mix(
+        in srgb,
+        var(--memory-stage-light-sky)
+          calc(var(--memory-stage-light-strength) * 90%),
+        transparent
+      )
+      0,
+    transparent 80%
+  );
+}
+
+.memory-world-motes {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* A world that sits on the stage drops its own panel background where the
+   painting is its place now (set in each world's stylesheet). */
+
+/* The Erinnerungen page clips its gutter overflow horizontally; Chromium
+   honours its clip margin only when both axes clip, so with a stage on the
+   page it clips both, with the same margin, and the scene reaches the
+   screen edges. */
+.story-page-unified
+  .momente-discover-page[data-diary-layout="album"]:has(
+    .memory-world-stage-root
+  ) {
+  overflow: clip;
+  overflow-clip-margin: var(--page-gutter);
+}

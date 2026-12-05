@@ -1,0 +1,79 @@
+{
+  "frames": {
+    "ray": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 543,
+        "h": 630
+      },
+      "sourceSize": {
+        "w": 543,
+        "h": 630
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 543,
+        "h": 630
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "island-autumn": {
+      "frame": {
+        "x": 3,
+        "y": 636,
+        "w": 1650,
+        "h": 598
+      },
+      "sourceSize": {
+        "w": 1650,
+        "h": 598
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 1650,
+        "h": 598
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.97
+      }
+    },
+    "island-spring": {
+      "frame": {
+        "x": 3,
+        "y": 1237,
+        "w": 1650,
+        "h": 598
+      },
+      "sourceSize": {
+        "w": 1650,
+        "h": 598
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 1650,
+        "h": 598
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.97
+      }
+    }
+  },
+  "meta": {
+    "image": "atlas-0.webp",
+    "size": {
+      "w": 1656,
+      "h": 1838
+    },
+    "scale": 1,
+    "texelsPerUnit": 1.5
+  }
+}

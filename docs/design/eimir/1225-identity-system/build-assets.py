@@ -4,11 +4,12 @@ import json
 from pathlib import Path
 from shutil import copyfile
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 BASE = Path(__file__).parent
 ASSETS = BASE / "assets"
 WEB_PUBLIC = BASE.parents[3] / "web" / "public"
+MAIL_LOGO = BASE.parents[3] / "backend" / "src" / "eimir" / "mail" / "assets" / "logo.png"
 POSTER = BASE / "references" / "owner-app-logo.png"
 
 # Pixel coordinates in the unchanged 1254 x 1254 owner poster. These square
@@ -41,6 +42,27 @@ with Image.open(ASSETS / "app-icon-light.png") as light:
     light.resize((512, 512), Image.Resampling.LANCZOS).save(
         WEB_PUBLIC / "pwa-maskable.png"
     )
+
+    # Service mail embeds the light tile as an inline part (cid:). It is shown
+    # at 40 px, so 80 px covers 2x screens. The poster background around the
+    # tile becomes transparent with the app-icon corner radius (112 / 512) so
+    # the tile also reads cleanly on the dark mail palette.
+    size = light.width
+    supersample = 4
+    mask = Image.new("L", (size * supersample, size * supersample), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (
+            2 * supersample,
+            2 * supersample,
+            (size - 2) * supersample - 1,
+            (size - 2) * supersample - 1,
+        ),
+        radius=round(size * 112 / 512) * supersample,
+        fill=255,
+    )
+    tile = light.convert("RGBA")
+    tile.putalpha(mask.resize((size, size), Image.Resampling.LANCZOS))
+    tile.resize((80, 80), Image.Resampling.LANCZOS).save(MAIL_LOGO, optimize=True)
 
 proposal = json.loads((BASE / "tokens.proposal.json").read_text())
 (ASSETS / "tokens.generated.js").write_text(

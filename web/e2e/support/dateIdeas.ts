@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, type Route } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import { fulfillDefaultAppIcon } from './appIcon';
+import { fulfillNoOccasionSources } from './occasionSources';
 import { mockEmptyPartnerNickname } from './partnerNickname';
 import { fulfillUnconfiguredPhotoSources } from './photoSources';
 import { fulfillEmptyPlanComments } from './planComments';
 import { fulfillNoWishDateProposal } from './productContext';
-import { fulfillNoOccasionSources } from './occasionSources';
 import { NO_WISH_SELECTION_ROUND } from './storyTimelineFixture';
 
 /*
@@ -142,14 +142,36 @@ export type DateIdeasState = {
   }[];
   createdPlans: Record<string, unknown>[];
   wishes: Record<string, unknown>[];
+  /** PATCH bodies with their If-Match, in order (#2593). */
+  wishUpdates: {
+    wishId: string;
+    ifMatch: string | null;
+    body: Record<string, unknown>;
+  }[];
   unexpected: string[];
 };
 
 const capabilities = { canComment: true, canDelete: true, canEdit: true };
 const creator = { id: ACCOUNT_ID, displayName: 'Anna' };
 
-function wishBody(id: string, title: string, description: string | null) {
+type WishFactsBody = {
+  duration?: string | null;
+  place?: string | null;
+  cost?: string | null;
+};
+
+function wishBody(
+  id: string,
+  title: string,
+  description: string | null,
+  facts: WishFactsBody = {},
+) {
   return {
+    facts: {
+      duration: facts.duration ?? null,
+      place: facts.place ?? null,
+      cost: facts.cost ?? null,
+    },
     capabilities: { ...capabilities, canComment: false },
     createdAt: NOW,
     createdBy: ACCOUNT_ID,
@@ -192,7 +214,10 @@ function planBody(id: string, body: Record<string, unknown>) {
 
 export async function installDateIdeaMocks(
   page: Page,
-  options: { pro: boolean; wishes?: { id: string; title: string }[] },
+  options: {
+    pro: boolean;
+    wishes?: { id: string; title: string; facts?: WishFactsBody }[];
+  },
 ): Promise<DateIdeasState> {
   const state: DateIdeasState = {
     pro: options.pro,
@@ -203,8 +228,9 @@ export async function installDateIdeaMocks(
     conversions: [],
     createdPlans: [],
     wishes: (options.wishes ?? []).map((wish) =>
-      wishBody(wish.id, wish.title, null),
+      wishBody(wish.id, wish.title, null, wish.facts),
     ),
+    wishUpdates: [],
     unexpected: [],
   };
   let sequence = 0;
@@ -440,6 +466,7 @@ export async function installDateIdeaMocks(
         id,
         String(body.title),
         (body.description as string | undefined) ?? null,
+        (body.facts as WishFactsBody | undefined) ?? {},
       );
       state.wishes.unshift(wish);
       return json(wish, 201, { ETag: '"1"' });
@@ -465,6 +492,26 @@ export async function installDateIdeaMocks(
       return json({ plan, wish }, 201);
     }
     const wishMatch = pathname.match(/\/wishes\/([^/]+)$/);
+    if (method === 'PATCH' && wishMatch) {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      state.wishUpdates.push({
+        wishId: wishMatch[1],
+        ifMatch: request.headers()['if-match'] ?? null,
+        body,
+      });
+      const wish = state.wishes.find((item) => item.id === wishMatch[1]);
+      if (wish) {
+        Object.assign(wish, body, {
+          facts:
+            'facts' in body
+              ? wishBody('', '', null, (body.facts ?? {}) as WishFactsBody)
+                  .facts
+              : wish.facts,
+          version: Number(wish.version) + 1,
+        });
+        return json(wish, 200, { ETag: `"${wish.version}"` });
+      }
+    }
     if (method === 'GET' && wishMatch) {
       const wish = state.wishes.find((item) => item.id === wishMatch[1]);
       if (wish) return json(wish, 200, { ETag: '"1"' });
@@ -477,6 +524,24 @@ export async function installDateIdeaMocks(
       const plan = planBody(id, request.postDataJSON());
       state.createdPlans.push(plan);
       return json(plan, 201, { ETag: '"1"' });
+    }
+    // "Plan now" on a saved idea opens the plan editor with the wish
+    // linked; saving creates the Plan, then links the wish to it.
+    const linkMatch = pathname.match(
+      new RegExp(`^${space}/plans/([^/]+)/wish$`),
+    );
+    if (method === 'POST' && linkMatch) {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      const plan = state.createdPlans.find((item) => item.id === linkMatch[1]);
+      const wish = state.wishes.find((item) => item.id === body.wishId);
+      if (plan) plan.sourceWishId = body.wishId;
+      if (wish) wish.status = 'PLANNED';
+      state.conversions.push({
+        wishId: String(body.wishId),
+        ifMatch: request.headers()['if-match'] ?? null,
+        body: { ...plan, ...body },
+      });
+      return json({ plan, wish }, 200, { ETag: '"2"' });
     }
     const planMatch = pathname.match(/\/plans\/([^/]+)$/);
     if (method === 'GET' && planMatch) {

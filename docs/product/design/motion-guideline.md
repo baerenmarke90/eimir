@@ -58,6 +58,7 @@ Compact/smartphone is the normative interaction reference. Expanded may adapt ge
 | entering / spatial arrival | `motion.easing.enter` | 0, 0, 0.2, 1 | `--easing-enter` |
 | exit / dismissal | `motion.easing.exit` | 0.4, 0, 1, 1 | `--easing-exit` |
 | a decorative point travelling between two ends and back (#1907 H1) | `motion.easing.travel` | 0.45, 0, 0.55, 1 | `--easing-travel` |
+| a bottom sheet sliding in from the bottom edge on Compact (#2548) | `motion.easing.sheet` | 0.32, 0.72, 0, 1 | `--easing-sheet` |
 
 The 320 ms token is a guardrail, not a fourth default speed. Continuous loading indicators may have a longer visual cycle when the cycle itself does not delay interaction or state and is removed for reduced motion.
 

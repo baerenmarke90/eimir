@@ -96,7 +96,7 @@ test('cross-surface journeys follow their real destination rather than their his
     ['MediaOverviewPage', 'story-discover-tapestry'],
     ['CollectionProductPage', 'today-pinned-collection'],
     ['M4ProductPages', 'private-area-reference'],
-    ['NotificationsProductPage', 'mobile-header-more'],
+    ['NewsProductPage', 'mobile-header-more'],
   ]) {
     const result = plan([changed(`web/src/components/${source}.tsx`)]);
     assert.equal(result.full, false, source);
@@ -362,6 +362,9 @@ test('CLI emits an auditable selection and failure cannot publish partial GitHub
   const cli = join(root, 'web/e2e/scripts/pr-browser-plan.mjs');
   const env = {
     ...process.env,
+    // The runner's own head branch must not leak in: on a release/ branch the
+    // CLI deliberately plans the full regression, which this case does not test.
+    GITHUB_HEAD_REF: 'feature/browser-impact-test',
     GITHUB_OUTPUT: output,
     GITHUB_STEP_SUMMARY: join(directory, 'summary'),
   };

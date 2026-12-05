@@ -40,7 +40,7 @@ from eimir.attachments.reactions import MomentPhotoReaction, PhotoReaction
 from eimir.domain.experiences import ExperienceKind
 from eimir.engagement.gentle import record_manual_save
 from eimir.games.questions import KNOWN_IDS
-from eimir.memories import experiences, service
+from eimir.memories import concealment, experiences, service
 from eimir.memories.models import Memory
 from eimir.memories.tags import MemoryTags, unique_tags
 from eimir.people import moments as person_moments
@@ -269,6 +269,13 @@ def project_experience_answers(
     session: DbSession, authorization: Authorization, memories: list[Memory]
 ) -> dict[UUID, list[ExperienceAnswer]]:
     groups = experiences.responses(session, authorization, memories)
+    hidden = concealment.hidden_memory_ids(session, authorization)
+    if hidden:
+        # An answer an open game hides stays out of its thread (#2483).
+        groups = {
+            root: [entry for entry in group if entry.id not in hidden]
+            for root, group in groups.items()
+        }
     entries = [entry for group in groups.values() for entry in group]
     if not entries:
         return {}
@@ -474,7 +481,18 @@ def list_memories(
     "/spaces/{spaceId}/memories/{memoryId}",
     response_model=MemoryDetail,
     operation_id="getMemory",
-    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404)},
+    responses={
+        200: {"headers": ETAG_HEADERS},
+        **problem_responses(
+            401,
+            404,
+            409,
+            descriptions={
+                409: "`MEMORY_HIDDEN_DURING_GAME`: an open game keeps this Memory hidden "
+                "until it is revealed."
+            },
+        ),
+    },
 )
 def get_memory(
     authorization: Authorization,

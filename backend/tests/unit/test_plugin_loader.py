@@ -96,6 +96,9 @@ class FakePlugin:
     def hidden_wish_ids(self, session: object, context: object) -> frozenset[UUID]:
         return self.hidden_wishes
 
+    def hidden_memory_ids(self, session: object, context: object) -> frozenset[UUID]:
+        return frozenset()
+
     def date_ideas(self) -> None:
         return None
 

@@ -1,17 +1,12 @@
 import { type ReactNode, useMemo, useRef, useState } from 'react';
-import type { OurMomentsCardView } from '../api/generated/models/OurMomentsCardView';
-import type { OurMomentsMomentView } from '../api/generated/models/OurMomentsMomentView';
-import { createReferenceApis } from '../client/referenceFlow';
-import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
-import { useObjectUrlResource } from '../client/useObjectUrlResources';
+import { timeLimitNote } from '../client/coupleGameTimeLimit';
 import type {
   RemoteActionResult,
-  RemoteOurMomentsGame,
   RemoteWhoOfUsGame,
   RemoteWishDetectiveGame,
 } from '../client/useRemoteCoupleGames';
 import { validateWishDetectiveClues } from '../client/wishDetectiveSession';
-import { resolvedLocale, useTranslation } from '../i18n';
+import { useTranslation } from '../i18n';
 import { type PlayMode, PlayModeChoice } from './PlayModeChoice';
 import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
@@ -44,7 +39,15 @@ export function CoupleGameModes({
     isLoading: boolean;
     busy: boolean;
     problem: { message?: string } | null;
-    state: { game?: { id: string; status: string } | null } | undefined;
+    state:
+      | {
+          game?: {
+            id: string;
+            status: string;
+            expiredAt?: Date | null;
+          } | null;
+        }
+      | undefined;
     start(): Promise<RemoteActionResult>;
     refetch(): void;
   };
@@ -69,7 +72,9 @@ export function CoupleGameModes({
     game.id !== dismissedGameId &&
     (game.status === 'OPEN' ||
       game.status === 'FINISHED' ||
-      (game.status === 'ENDED' && mode === 'apart'));
+      // A game that ran out of time tells both partners once they look (#2483).
+      (game.status === 'ENDED' &&
+        (mode === 'apart' || game.expiredAt != null)));
   if (showRemote) return <>{renderRemote(newGame)}</>;
 
   return (
@@ -97,7 +102,27 @@ export function CoupleGameModes({
 
 /* Shared pieces --------------------------------------------------------- */
 
-function EndGame({ busy, onEnd }: { busy: boolean; onEnd: () => void }) {
+/**
+ * The quiet end-of-game line inside the turn card, under its heading: shown
+ * only during a time-limited game's last day (#2483).
+ */
+export function TimeLimitNote({ expiresAt }: { expiresAt?: Date | null }) {
+  const { t } = useTranslation();
+  const limit = timeLimitNote(expiresAt);
+  if (!limit) return null;
+  return (
+    <p className="remote-game-note remote-game-time-limit">
+      {t(
+        limit.day === 'today'
+          ? 'games.remote.endsToday'
+          : 'games.remote.endsTomorrow',
+        { time: limit.time },
+      )}
+    </p>
+  );
+}
+
+export function EndGame({ busy, onEnd }: { busy: boolean; onEnd: () => void }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   if (!asking) {
@@ -135,13 +160,16 @@ function EndGame({ busy, onEnd }: { busy: boolean; onEnd: () => void }) {
   );
 }
 
-function Waiting({
+export function Waiting({
   title,
   body,
+  expiresAt,
   children,
 }: {
   title: string;
   body: string;
+  /** A time-limited game names its end here on its last day (#2483). */
+  expiresAt?: Date | null;
   children?: ReactNode;
 }) {
   // The waiting dot is the scene's one loop: it runs only while the card is
@@ -158,19 +186,23 @@ function Waiting({
     >
       <span className="remote-game-pulse" aria-hidden="true" />
       <h2 id="remote-game-waiting-title">{title}</h2>
+      <TimeLimitNote expiresAt={expiresAt} />
       <p>{body}</p>
       {children}
     </section>
   );
 }
 
-function Ended({
+export function Ended({
   people,
   endedBy,
+  expired = false,
   onNewGame,
 }: {
   people: GamePeople;
   endedBy: string | null;
+  /** Nobody moved within the time limit; nobody ended it (#2483). */
+  expired?: boolean;
   onNewGame: () => void;
 }) {
   const { t } = useTranslation();
@@ -180,11 +212,13 @@ function Ended({
       aria-labelledby="remote-game-ended-title"
     >
       <h2 id="remote-game-ended-title">
-        {endedBy === people.partner.id
-          ? t('games.remote.endedByPartner', {
-              name: people.partner.displayName,
-            })
-          : t('games.remote.ended')}
+        {expired
+          ? t('games.remote.expired')
+          : endedBy === people.partner.id
+            ? t('games.remote.endedByPartner', {
+                name: people.partner.displayName,
+              })
+            : t('games.remote.ended')}
       </h2>
       <button type="button" className="remote-game-primary" onClick={onNewGame}>
         {t('games.remote.newGame')}
@@ -267,7 +301,7 @@ export function RemoteWhoOfUsView({
   if (view.phase === 'finished') {
     return (
       <section
-        className="remote-game-card who-of-us-finish eimir-motion-success"
+        className="remote-game-card who-of-us-finish eimir-motion-success eimir-motion-success-card"
         aria-labelledby="remote-who-finish-title"
       >
         <p className="eyebrow">{t('games.whoOfUs.finishEyebrow')}</p>
@@ -439,14 +473,19 @@ export function RemoteWishDetectiveView({
 
   if (view.phase === 'ended') {
     return (
-      <Ended people={people} endedBy={game.endedBy} onNewGame={onNewGame} />
+      <Ended
+        people={people}
+        endedBy={game.endedBy}
+        expired={game.expiredAt != null}
+        onNewGame={onNewGame}
+      />
     );
   }
 
   if (view.phase === 'finished') {
     return (
       <section
-        className="remote-game-card eimir-motion-success"
+        className="remote-game-card eimir-motion-success eimir-motion-success-card"
         aria-labelledby="remote-wish-finish-title"
       >
         <p className="eyebrow">
@@ -484,7 +523,7 @@ export function RemoteWishDetectiveView({
     const round = view.revealed;
     return (
       <section
-        className="remote-game-card eimir-motion-success"
+        className="remote-game-card eimir-motion-success eimir-motion-success-card"
         data-outcome={round.result}
         aria-live="polite"
         aria-labelledby="remote-wish-reveal-title"
@@ -536,11 +575,16 @@ export function RemoteWishDetectiveView({
             ? t('games.remote.wishDetective.waitingClues', {
                 name: people.partner.displayName,
               })
-            : t('games.remote.wishDetective.waitingGuess', {
-                name: people.partner.displayName,
-              })
+            : view.partnerStep === 'judge'
+              ? t('games.remote.wishDetective.waitingJudge', {
+                  name: people.partner.displayName,
+                })
+              : t('games.remote.wishDetective.waitingGuess', {
+                  name: people.partner.displayName,
+                })
         }
         body={t('games.remote.waitingBody')}
+        expiresAt={game.expiresAt}
       >
         {lastLine}
         <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
@@ -575,6 +619,7 @@ export function RemoteWishDetectiveView({
               name: people.partner.displayName,
             })}
           </h2>
+          <TimeLimitNote expiresAt={game.expiresAt} />
           {view.wish ? (
             <p className="remote-game-wish">{view.wish.title}</p>
           ) : (
@@ -656,6 +701,56 @@ export function RemoteWishDetectiveView({
     );
   }
 
+  if (view.phase === 'judge') {
+    return (
+      <div className="remote-game-session">
+        <section
+          key={view.round.round}
+          className="remote-game-card eimir-motion-disclosure"
+          aria-live="polite"
+          aria-labelledby="remote-wish-judge-title"
+        >
+          <p className="eyebrow">{roundLabel(view.round.round)}</p>
+          <h2 id="remote-wish-judge-title">
+            {t('games.remote.wishDetective.judgeTitle', {
+              name: people.partner.displayName,
+            })}
+          </h2>
+          <TimeLimitNote expiresAt={game.expiresAt} />
+          <p className="remote-game-guess">{view.guess}</p>
+          {view.wish ? (
+            <p className="remote-game-note">
+              {t('games.remote.wishDetective.yourWish', {
+                title: view.wish.title,
+              })}
+            </p>
+          ) : null}
+          <p>{t('games.remote.wishDetective.judgeBody')}</p>
+          <button
+            type="button"
+            className="remote-game-primary"
+            disabled={remote.busy}
+            onClick={() => void remote.judge(true)}
+          >
+            {t('games.wishDetective.judgeCounts')}
+          </button>
+          <button
+            type="button"
+            className="remote-game-quiet"
+            disabled={remote.busy}
+            onClick={() => void remote.judge(false)}
+          >
+            {t('games.wishDetective.judgeMiss')}
+          </button>
+        </section>
+        {remote.problem ? (
+          <ProblemState error={remote.problem as Error} />
+        ) : null}
+        <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
+      </div>
+    );
+  }
+
   // Guessing from the partner's clues; the wish itself stays hidden.
   return (
     <div className="remote-game-session">
@@ -671,6 +766,7 @@ export function RemoteWishDetectiveView({
             name: people.partner.displayName,
           })}
         </h2>
+        <TimeLimitNote expiresAt={game.expiresAt} />
         <ul className="remote-game-clue-list">
           {view.clues.map((clue) => (
             <li key={clue}>{clue}</li>
@@ -712,238 +808,6 @@ export function RemoteWishDetectiveView({
           {t('games.remote.wishDetective.pass')}
         </button>
       </section>
-      {remote.problem ? <ProblemState error={remote.problem as Error} /> : null}
-      <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
-    </div>
-  );
-}
-
-/* Our moments ----------------------------------------------------------- */
-
-function momentDate(value: Date | null): string {
-  if (!value) return '';
-  return new Intl.DateTimeFormat(resolvedLocale(), {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(value);
-}
-
-function CardFace({
-  moment,
-  face,
-  apis,
-  spaceId,
-  accountId,
-}: {
-  moment: OurMomentsMomentView;
-  face: string;
-  apis: ReturnType<typeof createReferenceApis>;
-  spaceId: string;
-  accountId: string;
-}) {
-  const image = useObjectUrlResource(
-    `remote-moments:${accountId}:${spaceId}:${moment.memoryId}`,
-    face === 'PHOTO' ? moment.imageAttachmentId : null,
-    (attachmentId, signal) =>
-      loadAuthorizedStoryImageResource(
-        apis,
-        spaceId,
-        'MEMORY',
-        moment.memoryId,
-        attachmentId,
-        { signal },
-      ),
-  );
-  if (face === 'PHOTO') {
-    return image.url ? (
-      <img src={image.url} alt="" draggable={false} />
-    ) : (
-      <span className="our-moments-card-back" aria-hidden="true" />
-    );
-  }
-  return (
-    <span className="our-moments-card-context" aria-hidden="true">
-      <strong>{moment.title ?? ''}</strong>
-      <span>{momentDate(moment.effectiveDate)}</span>
-    </span>
-  );
-}
-
-export function RemoteOurMomentsView({
-  game: remote,
-  people,
-  onNewGame,
-  apiBaseUrl,
-  accessToken,
-  spaceId,
-}: {
-  game: RemoteOurMomentsGame;
-  people: GamePeople;
-  onNewGame: () => void;
-  apiBaseUrl: string;
-  accessToken: string;
-  spaceId: string;
-}) {
-  const { t } = useTranslation();
-  const apis = useMemo(
-    () => createReferenceApis(apiBaseUrl, accessToken),
-    [apiBaseUrl, accessToken],
-  );
-  const view = remote.view;
-  if (view.phase === 'notStarted') return null;
-  const game = view.game;
-  const pairs = (id: string) =>
-    game.scores.find((entry) => entry.accountId === id)?.pairs ?? 0;
-  const scoreLine = (
-    <p className="remote-game-score">
-      {people.me.displayName} {pairs(people.me.id)} ·{' '}
-      {people.partner.displayName} {pairs(people.partner.id)}
-    </p>
-  );
-
-  if (view.phase === 'ended') {
-    return (
-      <Ended people={people} endedBy={game.endedBy} onNewGame={onNewGame} />
-    );
-  }
-  if (view.phase === 'finished') {
-    return (
-      <section
-        className="our-moments-finish remote-game-card eimir-motion-success"
-        aria-labelledby="remote-moments-finish-title"
-      >
-        <p className="eyebrow">{t('games.momentsGame.finishEyebrow')}</p>
-        <h2 id="remote-moments-finish-title">
-          {t('games.momentsGame.finishTitle')}
-        </h2>
-        <p>{t('games.momentsGame.finishBody', { count: game.totalPairs })}</p>
-        {scoreLine}
-        <button
-          type="button"
-          className="remote-game-primary"
-          onClick={onNewGame}
-        >
-          {t('games.remote.newGame')}
-        </button>
-      </section>
-    );
-  }
-
-  const cardLabel = (card: OurMomentsCardView) =>
-    card.moment && card.state !== 'HIDDEN'
-      ? card.state === 'MATCHED'
-        ? t('games.momentsGame.cardMatched', {
-            title: card.moment.title ?? '',
-            date: momentDate(card.moment.effectiveDate),
-          })
-        : card.face === 'PHOTO'
-          ? t('games.momentsGame.cardPhotoRevealed', {
-              title: card.moment.title ?? '',
-            })
-          : t('games.momentsGame.cardContextRevealed', {
-              title: card.moment.title ?? '',
-              date: momentDate(card.moment.effectiveDate),
-            })
-      : t('games.momentsGame.cardHidden', {
-          index: card.position + 1,
-          total: game.cards.length,
-        });
-
-  const myTurn = view.phase === 'myTurn';
-  const lastTurn = 'lastTurn' in view ? view.lastTurn : null;
-  const replay =
-    lastTurn && lastTurn.playerId === people.partner.id
-      ? new Map(lastTurn.cards.map((card) => [card.position, card]))
-      : null;
-
-  return (
-    <div className="our-moments-session remote-game-session">
-      <section className="our-moments-turn" aria-live="polite">
-        <div>
-          <strong>
-            {myTurn
-              ? t('games.remote.ourMoments.yourTurn')
-              : t('games.remote.ourMoments.partnerTurn', {
-                  name: people.partner.displayName,
-                })}
-          </strong>
-          {replay && lastTurn ? (
-            <span>
-              {lastTurn.matched
-                ? t('games.remote.ourMoments.partnerMatched', {
-                    name: people.partner.displayName,
-                  })
-                : t('games.remote.ourMoments.partnerMissed', {
-                    name: people.partner.displayName,
-                  })}
-            </span>
-          ) : null}
-        </div>
-        {scoreLine}
-      </section>
-
-      {view.phase === 'matchReveal' ? (
-        <section
-          className="our-moments-match-reveal eimir-motion-success"
-          aria-live="polite"
-          aria-labelledby="remote-moments-match-title"
-        >
-          <div>
-            <p className="eyebrow">{t('games.momentsGame.matchEyebrow')}</p>
-            <h2 id="remote-moments-match-title">
-              {view.pair.cards[0]?.moment?.title ?? ''}
-            </h2>
-            <button type="button" onClick={() => remote.continue()}>
-              {t('common.continue')}
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      <section
-        className="our-moments-board"
-        aria-label={t('games.momentsGame.boardAria')}
-        aria-busy={remote.busy}
-      >
-        {game.cards.map((card) => {
-          // The partner's last miss stays visible briefly as a replay.
-          const shown =
-            card.state === 'HIDDEN' && replay?.get(card.position)
-              ? (replay.get(card.position) as OurMomentsCardView)
-              : card;
-          const hidden = shown.state === 'HIDDEN' || !shown.moment;
-          return (
-            <button
-              key={card.position}
-              type="button"
-              className={`our-moments-card our-moments-card-${hidden ? 'hidden' : shown.state.toLowerCase()} our-moments-card-${shown.face.toLowerCase()}${shown !== card ? ' is-replay' : ''}`}
-              aria-label={cardLabel(shown)}
-              disabled={!myTurn || remote.busy || card.state !== 'HIDDEN'}
-              onClick={() => void remote.flip(card.position)}
-            >
-              {hidden || !shown.moment ? (
-                <span className="our-moments-card-back" aria-hidden="true">
-                  <span className="our-moments-card-back-mark" />
-                </span>
-              ) : (
-                <CardFace
-                  moment={shown.moment}
-                  face={shown.face}
-                  apis={apis}
-                  spaceId={spaceId}
-                  accountId={people.me.id}
-                />
-              )}
-            </button>
-          );
-        })}
-      </section>
-      {view.phase === 'waitingForPartner' ? (
-        <p className="remote-game-note" aria-live="polite">
-          {t('games.remote.waitingBody')}
-        </p>
-      ) : null}
       {remote.problem ? <ProblemState error={remote.problem as Error} /> : null}
       <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
     </div>

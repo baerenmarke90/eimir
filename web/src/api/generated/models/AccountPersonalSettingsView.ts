@@ -60,6 +60,12 @@ export interface AccountPersonalSettingsView {
     schemaVersion: number;
     /**
      * 
+     * @type {string}
+     * @memberof AccountPersonalSettingsView
+     */
+    seenTips: string | null;
+    /**
+     * 
      * @type {ThemePreference}
      * @memberof AccountPersonalSettingsView
      */
@@ -82,6 +88,7 @@ export function instanceOfAccountPersonalSettingsView(value: object): value is A
     if (!('gardenSound' in value) || value['gardenSound'] === undefined) return false;
     if (!('gardenVibration' in value) || value['gardenVibration'] === undefined) return false;
     if (!('schemaVersion' in value) || value['schemaVersion'] === undefined) return false;
+    if (!('seenTips' in value) || value['seenTips'] === undefined) return false;
     if (!('theme' in value) || value['theme'] === undefined) return false;
     if (!('version' in value) || value['version'] === undefined) return false;
     return true;
@@ -101,6 +108,7 @@ export function AccountPersonalSettingsViewFromJSONTyped(json: any, ignoreDiscri
         'gardenSound': json['gardenSound'],
         'gardenVibration': json['gardenVibration'],
         'schemaVersion': json['schemaVersion'],
+        'seenTips': json['seenTips'],
         'theme': ThemePreferenceFromJSON(json['theme']),
         'version': json['version'],
     };
@@ -121,6 +129,7 @@ export function AccountPersonalSettingsViewToJSONTyped(value?: AccountPersonalSe
         'gardenSound': value['gardenSound'],
         'gardenVibration': value['gardenVibration'],
         'schemaVersion': value['schemaVersion'],
+        'seenTips': value['seenTips'],
         'theme': ThemePreferenceToJSON(value['theme']),
         'version': value['version'],
     };

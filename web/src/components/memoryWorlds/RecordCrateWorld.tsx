@@ -61,6 +61,7 @@ import {
   tipJacketIn,
 } from '../../motion/recordCrate';
 import { subscribeReducedMotion } from '../../motion/reducedMotion';
+import { observeVisibility } from '../../motion/visibility';
 import { KeepsakeStampMark } from '../DiscoverKeepsakes';
 import { MemoryPhoto } from './MemoryPhoto';
 import {
@@ -1133,6 +1134,10 @@ export function RecordCrateWorld({
   const vinylAnim = useRef<Animation | null>(null);
   const sleeveAnims = useRef<Animation[]>([]);
   const spinAnim = useRef<Animation | null>(null);
+  /** Whether the crate is seen (page, kept view and screen; Motion Contract M8). */
+  const seenRef = useRef(true);
+  /** The platter was paused because the crate went out of sight, not by the world. */
+  const spinPausedUnseen = useRef(false);
   const stepRef = useRef<(now: number) => void>(() => undefined);
   const loopRef = useRef<(now: number) => void>((now) => stepRef.current(now));
 
@@ -1167,6 +1172,19 @@ export function RecordCrateWorld({
     if (frame.current !== null) return;
     motion.current.last = performance.now();
     frame.current = window.requestAnimationFrame(loopRef.current);
+  };
+
+  /**
+   * Marks the crate as moving while the flip spring runs or a drag tips the
+   * sleeves, so they hold their own layers only then (Motion Contract M6).
+   */
+  const syncMoving = () => {
+    const crate = crateRef.current;
+    if (!crate) return;
+    const moving = motion.current.spring || dragRef.current?.active === true;
+    if ((crate.dataset.moving === 'true') === moving) return;
+    if (moving) crate.dataset.moving = 'true';
+    else delete crate.dataset.moving;
   };
 
   /* Writes every mounted sleeve's pose: transform and opacity only. */
@@ -1428,7 +1446,10 @@ export function RecordCrateWorld({
         ramp.from + (ramp.to - ramp.from) * easeInOutSine(p),
       );
       if (p >= 1) {
-        if (ramp.to === 0) ramp.anim.pause();
+        if (ramp.to === 0) {
+          ramp.anim.pause();
+          spinPausedUnseen.current = false;
+        }
         m.ramp = null;
       }
     }
@@ -1475,10 +1496,14 @@ export function RecordCrateWorld({
       if (m.quiet) m.quiet = false;
       else announceFront();
     }
+    // One-shot work finishes even out of sight; the open-ended tracking waits
+    // until the crate is seen again (kick() restarts it).
+    const busy = m.spring || m.ramp || m.timeline || m.glide;
     frame.current =
-      m.spring || m.ramp || m.timeline || m.glide || tracking
+      busy || (tracking && seenRef.current)
         ? window.requestAnimationFrame(loopRef.current)
         : null;
+    syncMoving();
   };
 
   useEffect(() => {
@@ -1500,6 +1525,29 @@ export function RecordCrateWorld({
       }),
     [],
   );
+
+  // The platter, the needle's progress and the deck loops pause while the
+  // crate is not seen, and continue where they paused (Motion Contract M8).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: subscribes once; the helpers read refs.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    return observeVisibility(root, (state) => {
+      root.dataset.ambient = state.visible ? 'on' : 'paused';
+      seenRef.current = state.visible;
+      const anim = spinAnim.current;
+      if (!state.visible) {
+        if (anim?.playState === 'running') {
+          anim.pause();
+          spinPausedUnseen.current = true;
+        }
+        return;
+      }
+      if (spinPausedUnseen.current && anim && !scratchRef.current) anim.play();
+      spinPausedUnseen.current = false;
+      kick();
+    });
+  }, []);
 
   /* ---------- Timelines ---------- */
 
@@ -1523,6 +1571,7 @@ export function RecordCrateWorld({
   const cancelSpin = () => {
     spinAnim.current?.cancel();
     spinAnim.current = null;
+    spinPausedUnseen.current = false;
     motion.current.ramp = null;
   };
 
@@ -1699,6 +1748,7 @@ export function RecordCrateWorld({
     m.target = target;
     m.vel = clamp(velocity, -MAX_SPEED, MAX_SPEED);
     m.spring = true;
+    syncMoving();
     kick();
   };
 
@@ -1870,7 +1920,9 @@ export function RecordCrateWorld({
     if (rate > 0 && anim.playState !== 'running') {
       from = 0.01;
       anim.playbackRate = from;
-      anim.play();
+      // Out of sight the platter waits; it starts when the crate is seen.
+      if (seenRef.current) anim.play();
+      else spinPausedUnseen.current = true;
     }
     motion.current.ramp = {
       anim,
@@ -2698,6 +2750,7 @@ export function RecordCrateWorld({
       const m0 = motion.current;
       m0.spring = false;
       m0.vel = 0;
+      syncMoving();
       drag.startPos = m0.pos - dy / drag.flipPx;
       try {
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -2762,6 +2815,7 @@ export function RecordCrateWorld({
         playRef.current !== null && playRef.current.phase !== 'playing';
       if (!m.spring && !busy && m.pos !== Math.round(m.pos))
         flipTo(Math.round(m.pos));
+      syncMoving();
       return;
     }
     const recent = event.timeStamp - drag.lastT < 90;
@@ -2778,6 +2832,7 @@ export function RecordCrateWorld({
     );
     if (reduceRef.current) {
       flipTo(target);
+      syncMoving();
       return;
     }
     startSpring(target, velocity);
@@ -2964,11 +3019,7 @@ export function RecordCrateWorld({
           })}
         </span>
         <span className="memory-crate-walls" aria-hidden="true" />
-        <span className="memory-crate-board" aria-hidden="true">
-          <span className="memory-crate-board-edge" />
-          <span className="memory-crate-handle" />
-          <span className="memory-crate-board-light" />
-        </span>
+        <span className="memory-crate-board" aria-hidden="true" />
       </div>
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys seek while a deck control (Start, 33/45) has focus. */}

@@ -21,7 +21,12 @@ import {
   subscribeReducedMotion,
 } from '../motion/reducedMotion';
 import { durationMs } from '../motion/tokens';
-import { isVisibleNow, observeVisibility } from '../motion/visibility';
+import {
+  isVisibleNow,
+  keptViewSkipped,
+  observeKeptViewSkipped,
+  observeVisibility,
+} from '../motion/visibility';
 import { isCapacitorNative } from '../pwa';
 import '../motion/map.css';
 import './PlaceMapPicker.css';
@@ -84,6 +89,20 @@ const MAP_REVEAL_PHOTO_WAIT_MS = 1_200;
 const MAP_REVEAL_DECODE_WAIT_MS = 200;
 /** The map shows by then even when its basemap is slow or failing. */
 const MAP_REVEAL_CAP_MS = 4_000;
+/**
+ * Highest canvas pixel ratio on touch devices (#2548 P3). Above 2 the map's
+ * GPU and raster work grows with the square of the ratio while its labels
+ * and lines look the same at arm's length.
+ */
+export const MAP_TOUCH_MAX_PIXEL_RATIO = 2;
+
+/** The map canvas' pixel ratio, or `undefined` for MapLibre's default. */
+export function mapPixelRatio(): number | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  if (!coarse) return undefined;
+  return Math.min(window.devicePixelRatio || 1, MAP_TOUCH_MAX_PIXEL_RATIO);
+}
 
 export interface MapPoint {
   latitude: number;
@@ -471,6 +490,7 @@ export default function PlaceMapCanvas({
     const element = container.current;
     const point =
       restoredViewport.current ?? initialPoint.current ?? focusRef.current;
+    const pixelRatio = mapPixelRatio();
     const map = new MapLibreMap({
       container: element,
       center: point ? lngLat(point) : [10.45, 51.16],
@@ -488,6 +508,7 @@ export default function PlaceMapCanvas({
       pitchWithRotate: false,
       touchPitch: false,
       attributionControl: { compact: false },
+      ...(pixelRatio === undefined ? {} : { pixelRatio }),
       ...(still.current ? { interactive: false } : {}),
     });
     if (!still.current) {
@@ -764,7 +785,28 @@ export default function PlaceMapCanvas({
         framing = false;
       }
     };
-    updateFrame.current = frame;
+    // A map in a kept view that skips its rendering (a parked tab, or the
+    // prepared map resting before its first visit) neither resizes nor
+    // reframes: each would draw the hidden map at once (#2548 P3). The
+    // latest size and frame are applied when the view is shown again.
+    let skipped = keptViewSkipped(element);
+    let framePending = false;
+    map._trackResize = !skipped;
+    const frameWhenShown = () => {
+      if (skipped) {
+        framePending = true;
+        return;
+      }
+      frame();
+    };
+    const stopSkipWatch = observeKeptViewSkipped(element, (next) => {
+      skipped = next;
+      map._trackResize = !next;
+      if (next || !framePending) return;
+      framePending = false;
+      frame();
+    });
+    updateFrame.current = frameWhenShown;
     let userMoving = false;
     let restTimer: number | undefined;
     const settleUserMotion = () => {
@@ -817,10 +859,11 @@ export default function PlaceMapCanvas({
       if (!still.current) map.dragPan.enable(panInertia());
       if (prefersReducedMotion()) finishCamera.current?.();
     });
-    const resize = new ResizeObserver(frame);
+    const resize = new ResizeObserver(frameWhenShown);
     resize.observe(container.current);
     return () => {
       resize.disconnect();
+      stopSkipWatch();
       window.clearTimeout(restTimer);
       if (userMoving) userMotionRef.current?.(false);
       for (const event of ['pointerdown', 'wheel', 'keydown'])

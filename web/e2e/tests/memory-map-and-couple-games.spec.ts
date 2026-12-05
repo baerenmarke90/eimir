@@ -18,6 +18,13 @@ import {
   TINY_PNG,
 } from '../support/storyTimelineFixture';
 
+/** The accessible name of a place with its number of moments. */
+function placeLabel(name: string, count: number) {
+  const template =
+    count === 1 ? mapCopy.locationCount_one : mapCopy.locationCount_other;
+  return template.replace('{{name}}', name).replace('{{count}}', String(count));
+}
+
 function proSettingsRow(page: Page) {
   return page.locator('.settings-category-link[href="/more/pro"]');
 }
@@ -134,6 +141,7 @@ for (const [width, theme] of [
         json: {
           items: [
             {
+              momentId: 'mem-canal',
               memoryId: 'mem-canal',
               previewAttachmentId: 'att-canal-1',
               previewIsSensitive: false,
@@ -146,6 +154,7 @@ for (const [width, theme] of [
               longitude: 7.16,
             },
             {
+              momentId: 'mem-walk',
               memoryId: 'mem-walk',
               title: 'One more walk together',
               happenedOn: '2026-06-12',
@@ -201,7 +210,7 @@ for (const [width, theme] of [
     }
     const place = page
       .getByRole('list', { name: mapCopy.places })
-      .getByRole('button', { name: 'Lake · 2 Erinnerungen' });
+      .getByRole('button', { name: placeLabel('Lake', 2) });
     await expect(place).toBeVisible();
     await expect(page.locator('.memory-map-marker')).toHaveCount(1);
     await expect(page.locator('.memory-map-marker-photo img')).toBeVisible();
@@ -352,6 +361,7 @@ test('failed map tiles keep memories usable at 320px with large text', async ({
       json: {
         items: [
           {
+            momentId: 'mem-canal',
             memoryId: 'mem-canal',
             title: 'A long afternoon together by the canal after our walk',
             happenedOn: '2026-10-30',
@@ -1124,6 +1134,7 @@ for (const [width, colorScheme] of [
         json: {
           items: [
             {
+              momentId: 'mem-canal',
               memoryId: 'mem-canal',
               title: 'At the lake',
               happenedOn: '2026-10-30',
@@ -1133,6 +1144,7 @@ for (const [width, colorScheme] of [
               longitude: 7.16,
             },
             {
+              momentId: 'mem-zoo',
               memoryId: 'mem-zoo',
               title: 'At the zoo',
               happenedOn: '2026-10-29',
@@ -1209,6 +1221,7 @@ test('fullscreen map uses the whole landscape phone and puts memories beside the
       json: {
         items: [
           {
+            momentId: 'mem-canal',
             memoryId: 'mem-canal',
             title: 'Afternoon by the canal',
             happenedOn: '2026-10-30',
@@ -1227,7 +1240,7 @@ test('fullscreen map uses the whole landscape phone and puts memories beside the
   await expect(page.locator('#momente-panel-map')).toBeVisible();
   await expect.poll(() => tiles.reads()).toBeGreaterThan(0);
   await expect(
-    page.getByRole('button', { name: de.story.addMoment }),
+    page.getByRole('link', { name: de.story.addMoment }),
   ).toHaveCount(0);
   const expand = page.getByRole('button', {
     name: mapCopy.fullscreen,
@@ -1281,6 +1294,7 @@ test('map tools step aside while the map is panned and touch screens drop the zo
       json: {
         items: [
           {
+            momentId: 'mem-canal',
             memoryId: 'mem-canal',
             title: 'Afternoon by the canal',
             happenedOn: '2026-10-30',

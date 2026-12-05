@@ -111,6 +111,13 @@ class WirNoticePreview(ApiModel):
         default_factory=list, description="The first open items of a sent list."
     )
     more_items: int = Field(default=0, description="Further open items of that list.")
+    cover_attachment_id: UUID | None = Field(
+        default=None,
+        description="The open cover picture of the Moment a comment is on; never a sensitive one.",
+    )
+    cover_has_thumbnail: bool = Field(
+        default=False, description="Whether that cover picture has a thumbnail to load."
+    )
 
 
 class WirNotice(NotificationItem):
@@ -317,6 +324,8 @@ def get_wir_notices(
                         reaction=preview.reaction,
                         items=preview.items,
                         more_items=preview.more_items,
+                        cover_attachment_id=preview.cover_attachment_id,
+                        cover_has_thumbnail=preview.cover_has_thumbnail,
                     )
                     if preview is not None
                     else None

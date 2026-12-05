@@ -1,6 +1,6 @@
-import AxeBuilder from '../support/axe';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import navigation from '../../src/i18n/locales/navigation';
 import onceCopy from '../../src/i18n/locales/onceMessages';
 import people from '../../src/i18n/locales/people';
 import relationshipComponents from '../../src/i18n/locales/relationshipComponents';
@@ -9,6 +9,7 @@ import wirCheckInCopy from '../../src/i18n/locales/wirCheckIn';
 import wishSelection from '../../src/i18n/locales/wishSelection';
 import localizedFixtures from '../fixtures/locales/de';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { mockEmptyPartnerNickname } from '../support/partnerNickname';
 import { captureScreenshot } from '../support/storyTimelineFixture';
 
@@ -497,7 +498,7 @@ for (const scenario of [
     await expect(surface).toHaveCount(0);
     await expect(triggerLocator(page)).toBeFocused();
     await page
-      .getByRole('link', { name: de.more.eyebrow, exact: true })
+      .getByRole('link', { name: navigation.more, exact: true })
       .click();
     await expect(page).toHaveURL(/\/more$/);
     await page.goBack();
@@ -514,7 +515,9 @@ for (const scenario of [
     network.releaseGesture();
     // Confirmed by the server: the sheet closes, the gesture flies to the
     // partner and the confirmation is posted (the in-sheet line closes with it).
-    await expect(page.locator('.snackbar')).toContainText(scenario.confirmed);
+    await expect(page.getByTestId('snackbar')).toContainText(
+      scenario.confirmed,
+    );
     await expect(surface).toHaveCount(0);
     await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
       timeout: 15_000,
@@ -581,7 +584,7 @@ test('gesture failure survives leaving and returning; explicit retry reconciles 
   ).toBeVisible();
   const requestId = network.gestures()[0].clientRequestId;
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: de.more.eyebrow, exact: true }).click();
+  await page.getByRole('link', { name: navigation.more, exact: true }).click();
   await page.goBack();
   await triggerLocator(page).click();
   await expect(
@@ -880,7 +883,7 @@ test('sends both extended gestures once the central entitlement grants the capab
   await expect(kissButton).toBeEnabled();
   await kissButton.click();
   // Confirmed: the sheet closes and the kiss flies; the cooldown holds it back.
-  await expect(page.locator('.snackbar')).toContainText(copy.sentKiss);
+  await expect(page.getByTestId('snackbar')).toContainText(copy.sentKiss);
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
     timeout: 15_000,
@@ -892,7 +895,7 @@ test('sends both extended gestures once the central entitlement grants the capab
     name: new RegExp(copy.checkIn),
   });
   await checkInButton.click();
-  await expect(page.locator('.snackbar')).toContainText(copy.sentCheckIn);
+  await expect(page.getByTestId('snackbar')).toContainText(copy.sentCheckIn);
   expect(
     network
       .sentActions()
@@ -900,6 +903,96 @@ test('sends both extended gestures once the central entitlement grants the capab
       .sort(),
   ).toEqual(['CHECK_IN', 'KISS']);
 });
+
+/** The snackbar's drag offset along one axis, from its inline transform. */
+async function snackbarOffset(page: Page, axis: 'x' | 'y') {
+  return page.getByTestId('snackbar').evaluate((element, which) => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+    return which === 'x' ? matrix.m41 : matrix.m42;
+  }, axis);
+}
+
+test('a confirmation snackbar follows a swipe, springs back below the distance and leaves past it', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installMocks(page, { hasExtendedCapability: true });
+  await signIn(page);
+
+  await triggerLocator(page).click();
+  const sheet = page.getByRole('dialog', {
+    name: copy.title.replace('{{partner}}', 'Ben'),
+  });
+  await sheet.getByRole('button', { name: new RegExp(copy.kiss) }).click();
+  const snackbar = page.getByTestId('snackbar');
+  await expect(snackbar).toContainText(copy.sentKiss);
+  await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await captureScreenshot(page, info, 'snackbar-swipe-rest-390.png');
+
+  const box = await snackbar.boundingBox();
+  expect(box).toBeTruthy();
+  if (!box) return;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  // Held: it follows the finger and its time pauses past the usual 6 s.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 24, { steps: 6 });
+  await expect(snackbar).toHaveAttribute('data-held', 'true');
+  await expect.poll(() => snackbarOffset(page, 'y')).toBeGreaterThan(12);
+  await captureScreenshot(page, info, 'snackbar-swipe-held-390.png');
+  await page.waitForTimeout(6_500);
+  await expect(snackbar).toBeVisible();
+  // Below the distance it springs back and stays.
+  await page.mouse.move(x, y + 30, { steps: 2 });
+  await page.mouse.up();
+  await expect.poll(() => snackbarOffset(page, 'y')).toBeCloseTo(0, 0);
+  await expect(snackbar).toBeVisible();
+  await expect(snackbar).not.toHaveAttribute('data-held', 'true');
+
+  // Down past the distance it slides out and is gone.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 120, { steps: 10 });
+  await page.mouse.up();
+  await expect(snackbar).toHaveCount(0);
+
+  // Sideways works too; with reduced motion it goes without the slide.
+  await triggerLocator(page).click();
+  await sheet.getByRole('button', { name: new RegExp(copy.checkIn) }).click();
+  await expect(snackbar).toContainText(copy.sentCheckIn);
+  await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const next = await snackbar.boundingBox();
+  if (!next) return;
+  const startX = next.x + next.width / 2;
+  const startY = next.y + next.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 140, startY, { steps: 10 });
+  await page.mouse.up();
+  await expect(snackbar).toHaveCount(0, { timeout: 500 });
+});
+
+/** Waits until the surface's own entrance animations have finished. */
+async function settleSurface(surface: Locator) {
+  await surface.evaluate((element) =>
+    Promise.all(
+      element
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().iterations !== Infinity,
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+}
 
 test('hands an open Compact sheet to Expanded without duplicate surfaces or stale modality, then returns to Compact', async ({
   page,
@@ -914,6 +1007,10 @@ test('hands an open Compact sheet to Expanded without duplicate surfaces or stal
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveAttribute('data-presence', 'open');
   await expect(page.locator('.partner-quick-actions-popover')).toHaveCount(0);
+  // An interrupted surface reverses from where it stands (Motion Contract
+  // M11), so a switch during the entrance would leave almost no exit to
+  // observe. The handover under test is that of a settled surface.
+  await settleSurface(sheet);
 
   await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -937,6 +1034,7 @@ test('hands an open Compact sheet to Expanded without duplicate surfaces or stal
   await expect
     .poll(() => page.evaluate(() => document.body.style.overflow))
     .not.toBe('hidden');
+  await settleSurface(popover);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(popover).toHaveAttribute('data-presence', 'exiting');
@@ -1688,7 +1786,7 @@ for (const scenario of [
         .evaluate((node) => getComputedStyle(node).pointerEvents),
     ).toBe('none');
     await expect(surface).toBeVisible();
-    await expect(page.locator('.snackbar')).toHaveCount(0);
+    await expect(page.getByTestId('snackbar')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath(
         `gesture-flight-${scenario.kind}-${scenario.width}-${scenario.theme}-hover.png`,
@@ -1699,7 +1797,9 @@ for (const scenario of [
     // Confirmed: the sheet closes, the symbol flies and lands on the partner.
     network.releaseGesture();
     await expect(surface).toHaveCount(0);
-    await expect(page.locator('.snackbar')).toContainText(scenario.confirmed);
+    await expect(page.getByTestId('snackbar')).toContainText(
+      scenario.confirmed,
+    );
     await expect(gestureGhosts(page).first()).toBeVisible();
     if (scenario.kind === 'KISS') {
       // The second heart of the kiss starts from the own avatar.
@@ -1735,5 +1835,5 @@ test('a failed gesture sinks back into the sheet and flies nowhere', async ({
   await expect(gestureGhosts(page)).toHaveCount(0);
   await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0);
   await expect(page.locator('[data-flight-source]')).toHaveCount(0);
-  await expect(page.locator('.snackbar')).toHaveCount(0);
+  await expect(page.getByTestId('snackbar')).toHaveCount(0);
 });

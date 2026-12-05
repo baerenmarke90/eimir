@@ -32,6 +32,9 @@ const FAILURE: FailureReference = {
 };
 /** What the sheet shows for `FAILURE`: a short code, never the route. */
 const FAILURE_SHOWN = 'PUT · network · web';
+const ACCOUNT_ID = 'account-1';
+/** The account item: its text, the full ID and the copy button. */
+const ACCOUNT_LINE = `${supportReport.items.account}${ACCOUNT_ID}${supportReport.accountId.copy}`;
 const CREATED = { id: 'r1', state: 'NEW', createdAt: new Date() };
 
 type Call = { supportReportCreate: SupportReportCreate };
@@ -69,7 +72,7 @@ function setup({
     <ApiRuntimeProvider
       apiBaseUrl="http://api.example.test"
       accessToken="token"
-      accountId="account-1"
+      accountId={ACCOUNT_ID}
     >
       <SupportReportSheet
         open={open}
@@ -135,7 +138,7 @@ describe('SupportReportSheet', () => {
       supportReport.items.app,
       supportReport.items.device,
       supportReport.items.locale,
-      supportReport.items.account,
+      ACCOUNT_LINE,
     ]);
     expect(screen.getByText(supportReport.never)).toBeTruthy();
     // The note field gets the initial focus.
@@ -207,7 +210,7 @@ describe('SupportReportSheet', () => {
       supportReport.items.app,
       supportReport.items.device,
       supportReport.items.locale,
-      supportReport.items.account,
+      ACCOUNT_LINE,
     ]);
     const button = sendButton() as HTMLButtonElement;
     expect(button.disabled).toBe(true);
@@ -377,6 +380,75 @@ describe('SupportReportSheet', () => {
     expect(
       window.localStorage.getItem('eimir.supportReportDraft.v1.account-1'),
     ).toBeNull();
+  });
+
+  it('account_line_shows_the_id_and_copies_it', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      setup();
+      const list = screen.getByRole('list', {
+        name: supportReport.sentHeading,
+      });
+      // Shown once, in full, as plain text next to its copy button.
+      const token = list.querySelector('code.support-report-account-token');
+      expect(token?.textContent).toBe(ACCOUNT_ID);
+      expect(screen.getAllByText(ACCOUNT_ID)).toHaveLength(1);
+      const button = within(list).getByRole('button', {
+        name: supportReport.accountId.copyLabel,
+      });
+      expect(button.textContent).toBe(supportReport.accountId.copy);
+
+      await act(async () => {
+        fireEvent.click(button);
+      });
+
+      expect(writeText).toHaveBeenCalledWith(ACCOUNT_ID);
+      expect(button.textContent).toBe(supportReport.accountId.copied);
+      expect(button.getAttribute('aria-label')).toBe(
+        supportReport.accountId.copiedAnnouncement,
+      );
+      // The sheet's one polite live region announces it.
+      expect(screen.getByRole('status').textContent).toBe(
+        supportReport.accountId.copiedAnnouncement,
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(2400);
+      });
+      expect(button.textContent).toBe(supportReport.accountId.copy);
+      expect(screen.getByRole('status').textContent).toBe('');
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('account_id_is_selected_when_the_device_cannot_copy', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+    try {
+      setup();
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: supportReport.accountId.copyLabel,
+          }),
+        );
+      });
+      expect(window.getSelection()?.toString()).toBe(ACCOUNT_ID);
+      expect(screen.getByRole('status').textContent).toBe(
+        supportReport.accountId.failed,
+      );
+      // The button stays ready for another try.
+      expect(
+        screen.getByRole('button', {
+          name: supportReport.accountId.copyLabel,
+        }).textContent,
+      ).toBe(supportReport.accountId.copy);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('reduced_motion_has_no_animation_class', () => {

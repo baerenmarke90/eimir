@@ -107,8 +107,16 @@ and follow the project's source-code license. Companion browser evidence uses
 synthetic test identities and the existing approved product fixtures.
 
 Unless an individual entry states otherwise, these project assets have no
-separate public license grant. No font or audio assets are currently part of
-the repository.
+separate public license grant. No font assets are currently part of the
+repository.
+
+The garden's painted sprites and UI kit under `web/src/garden-world/art/` were
+generated for eimir. with OpenAI image generation (Codex CLI) on 2026-12-02 from
+written prompts and our own concept image only; prompts, sheets and processing
+are recorded in `docs/product/design/references/garden-cozy-rework/ART.md`.
+The garden's sounds under `web/src/garden-world/audio/` are CC0 1.0 recordings
+from Freesound, trimmed and encoded for the game; every source (title, author,
+ID) is listed in `docs/product/design/references/garden-cozy-rework/AUDIO.md`.
 
 The #1489 generated whole-screen navigation reference under
 `docs/product/design/references/1489/` was created with OpenAI's built-in
@@ -116,6 +124,16 @@ image-generation tool on 2026-10-28 from an actual eimir. browser render at
 `5e19e8b8f522be6b59737b15a40e6c8bbbceb806`. It is design guidance, not runtime
 evidence. Companion browser screenshots use synthetic test identities and the
 repository's existing authorized assets. No predecessor assets were consulted.
+
+The memory worlds' stage paintings under
+`web/src/components/memoryWorlds/stage/art/` were generated for eimir. with
+OpenAI image generation (Codex CLI) on 2026-12-02 from original prompts,
+without reference images; the prompts, sizes and encoding are recorded in
+`docs/product/design/references/memory-worlds-craft/ART.md`. The painted hero
+objects under `web/src/components/memoryWorlds/art/` were generated the same
+way from 2026-12-03, each over a guide image captured from eimir.'s own
+earlier drawing of that object (shape and position only); they are recorded
+in the same file.
 
 ## Date-idea catalog and images
 

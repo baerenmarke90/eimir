@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import AxeBuilder from '../support/axe';
 import { expect, test } from '@playwright/test';
 import copy from '../../src/i18n/locales/coupleExperiences';
 import de from '../../src/i18n/locales/de';
@@ -7,9 +6,11 @@ import navigation from '../../src/i18n/locales/navigation';
 import placeCopy from '../../src/i18n/locales/photoPlaces';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import fixtureCopy from '../fixtures/locales/de';
+import AxeBuilder from '../support/axe';
+import { editViaMenu } from '../support/itemMenu';
 import { mockMapTiles } from '../support/mapTiles';
-import { expectDescriptionGap, expectHeadingGap } from '../support/pageHeader';
 import { openComposerPlace } from '../support/memoryDiary';
+import { expectDescriptionGap, expectHeadingGap } from '../support/pageHeader';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -20,7 +21,6 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
-import { editViaMenu } from '../support/itemMenu';
 
 const fixture = fixtureCopy.subpageNavigation;
 const base = `/api/v1/spaces/${SPACE_ID}`;
@@ -48,7 +48,6 @@ const headingGaps: readonly (readonly [string, string, 16 | 24 | 32])[] = [
   ['/more/private/notes', '.private-area-page > .ui-state', 24],
   ['/more/people', '.people-overview > .ui-state', 24],
   ['/more/places', '.planning-subsection', 24],
-  ['/today/activity', '.planen-segmented', 24],
   ['/games', '.games-pro-hint', 24],
   // Composers keep measuring from their whole row.
   ['/plan/wishes/new', '.planning-intention-form', 24],
@@ -376,9 +375,10 @@ for (const [width, theme, large] of [
       .getByRole('button', { name: de.common.done, exact: true })
       .click();
     await expect(picker).toHaveCount(0);
+    // Nothing changed, so the moment editor closes without asking.
     await page
       .locator('.composer-header')
-      .getByRole('link', { name: de.common.back, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     await back.click();

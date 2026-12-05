@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'de.eimir.app',
   appName: 'eimir.',
   webDir: 'dist',
-  appendUserAgent: 'eimir/1.0 (+https://github.com/baerenmarke90/eimir)',
+  appendUserAgent: 'eimir/1.0',
   android: {
     path: '../android',
     // The product's Chromium floor, the same as the Vite build target (#1613).

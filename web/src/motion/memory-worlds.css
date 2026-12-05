@@ -53,9 +53,10 @@
  * cycles, paused while the jar is not seen (`data-ambient`); the shaken jar,
  * its loose slips, lid and tag and the slip folding back into the jar are
  * frame-driven in `memoryJar.ts` (whose `JAR_TIMING` keeps in step with the
- * roles below), the popping lid, the jumping slip, its unfolding on the
- * stage, the drop back into the pile and the jar shrinking above the drawn
- * slip (transform only) are here.
+ * roles below), the slip's take-out onto the stage and laying it down are
+ * one Web Animations timeline each (`JAR_REVEAL`), and the popping and
+ * shutting lid, the drop back into the pile and the jar shrinking above the
+ * drawn slip (transform only) are here.
  *
  * The values were tuned on device with the Product Owner (Pixel 10 Pro Fold,
  * 2026-11-24/25) and are kept unchanged from the accepted prototype.
@@ -65,7 +66,10 @@
  * `ConstellationWorld.tsx`, `PostWorld.tsx` and `MemoryJarWorld.tsx`.
  */
 
-/* Shared easings: the exact CSS keyword curves, as named roles. */
+/* Shared easings: the exact CSS keyword curves, as named roles. Web
+   Animations repeat them from memoryWorldEasing.ts (a test keeps both
+   equal); keyframes repeat them as literals, because Chromium drops var()
+   in a keyframe's animation-timing-function. */
 .memory-world,
 .memory-stack-world,
 .memory-crate-world,
@@ -84,6 +88,8 @@
   --memory-world-easing-in: cubic-bezier(0.42, 0, 1, 1);
   --memory-world-easing-out: cubic-bezier(0, 0, 0.58, 1);
   --memory-world-easing-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+  /* The `ease` keyword curve: the worlds' soft colour and glow changes. */
+  --memory-world-easing-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 /* ---------- Stapel ---------- */
@@ -102,7 +108,7 @@
   --memory-stack-absorb-duration: 260ms;
   --memory-stack-absorb-offset: 760ms;
   /* Prints develop on the top of the pile; notes write themselves. */
-  --memory-stack-develop-duration: calc(var(--duration-story-develop) * 0.75);
+  --memory-stack-develop-duration: var(--duration-memory-stack-develop);
   --memory-stack-ink-duration: 1400ms;
 }
 
@@ -246,6 +252,11 @@
     animation-delay: var(--memory-crate-meter-offset-late);
     animation-duration: var(--memory-crate-meter-duration-slow);
   }
+  /* Not seen (page hidden, kept view hidden, off screen): pause in place. */
+  .memory-crate-world:not([data-ambient="on"])
+    :is(.memory-crate-sheen, .memory-crate-track-eq > span) {
+    animation-play-state: paused;
+  }
 }
 
 @keyframes eimir-motion-memory-crate-fade-in {
@@ -354,13 +365,11 @@
 
 .memory-cloud-world,
 .memory-cloud-modal {
-  /* The card's clip grows out of the bubble's circle and back into it. */
+  /* The centre pill's arrival curve. (The card morph is a spring in the
+     frame loop, see motion/momentCloudCard.ts.) */
   --memory-cloud-curve-out: cubic-bezier(0.3, 0.7, 0.1, 1);
-  --memory-cloud-curve-close: cubic-bezier(0.4, 0, 0.2, 1);
-  --memory-cloud-clip-open-duration: 520ms;
-  --memory-cloud-clip-close-duration: 380ms;
   /* Crossfades: the glow behind the centre bubble, the playful ring. */
-  --memory-cloud-fade-easing: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --memory-cloud-fade-easing: var(--memory-world-easing-soft);
   --memory-cloud-glow-duration: 1100ms;
   --memory-cloud-ring-duration: 400ms;
   /* The centre pill's text arrives with each new centre memory. */
@@ -447,7 +456,7 @@
   --memory-booth-curve-step: steps(1);
   --memory-booth-curve-steady: linear;
   /* The CSS default curve, for colour changes of lamps and signs. */
-  --memory-booth-curve-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --memory-booth-curve-soft: var(--memory-world-easing-soft);
   --memory-booth-curve-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
   --memory-booth-curve-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
   /* Modern: the sign's bulbs chase slowly, faster during a run. */
@@ -508,9 +517,6 @@
   /* The wet strip drops out of the chute, swings from the fingers, dries
      and develops; dried strips go into the tin. */
   --memory-booth-drop-duration: 950ms;
-  --memory-booth-swing-duration: 600ms;
-  --memory-booth-swing-follow-duration: 60ms;
-  --memory-booth-curve-swing: cubic-bezier(0.3, 1.7, 0.5, 1);
   --memory-booth-dry-duration: 500ms;
   --memory-booth-cabin-develop-duration: 7000ms;
   --memory-booth-cabin-develop-offset: 700ms;
@@ -522,13 +528,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* Attract mode: the bulbs chase for a few rounds, then rest. */
-  .memory-booth-sign::before,
-  .memory-booth-sign::after {
+  .memory-booth-sign-bulbs::before {
     animation: eimir-motion-memory-booth-chase
       var(--memory-booth-chase-duration) var(--memory-booth-curve-step)
       var(--motion-ambient-repeat);
   }
-  .memory-booth-sign::after {
+  .memory-booth-sign-bulbs[data-row="bottom"]::before {
     animation-direction: reverse;
   }
   /* During a run they chase faster, until the strip is printed. */
@@ -538,25 +543,18 @@
       [data-stage="wait"],
       [data-stage="print"]
     )
-    .memory-booth-sign::before,
-  .memory-booth:is(
-      [data-stage="count"],
-      [data-stage="shot"],
-      [data-stage="wait"],
-      [data-stage="print"]
-    )
-    .memory-booth-sign::after {
+    .memory-booth-sign-bulbs::before {
     animation-duration: var(--memory-booth-chase-duration-run);
     animation-iteration-count: infinite;
   }
   /* The self-timer light blinks once per second with the countdown and
      fast in the last second, like a real camera. It starts with the "3",
      so every blink lands on a new number. */
-  .memory-booth[data-stage="count"] .memory-booth-led {
+  .memory-booth[data-stage="count"] .memory-booth-led-glow {
     animation: eimir-motion-memory-booth-led var(--memory-booth-led-duration)
       var(--memory-booth-curve-step) infinite;
   }
-  .memory-booth[data-stage="count"][data-digit="1"] .memory-booth-led {
+  .memory-booth[data-stage="count"][data-digit="1"] .memory-booth-led-glow {
     animation-duration: var(--memory-booth-led-duration-last);
   }
   /* Strips on the line swing in, then move gently as if in a breeze, each
@@ -585,7 +583,7 @@
       var(--memory-booth-blink-duration) var(--memory-booth-curve-step) infinite;
   }
   /* The wet gloss shimmers while the strip is wet (it dries by itself). */
-  .memory-booth-cabin-wet {
+  .memory-booth-cabin-wet::before {
     animation: eimir-motion-memory-booth-sheen
       var(--memory-booth-sheen-duration) var(--memory-world-easing-in-out)
       infinite alternate;
@@ -597,9 +595,7 @@
   }
   /* Not seen (page hidden, kept view hidden, off screen): pause in place. */
   :is(.memory-booth-modern, .memory-booth-classic):not([data-ambient="on"])
-    .memory-booth-sign::before,
-  :is(.memory-booth-modern, .memory-booth-classic):not([data-ambient="on"])
-    .memory-booth-sign::after,
+    .memory-booth-sign-bulbs::before,
   :is(.memory-booth-modern, .memory-booth-classic):not([data-ambient="on"])
     :is(
       .memory-booth-hung,
@@ -612,38 +608,32 @@
 
 @keyframes eimir-motion-memory-booth-chase {
   0% {
-    background-position:
-      0 50%,
-      0 50%;
+    translate: 16px 0;
   }
   50% {
-    background-position:
-      16px 50%,
-      0 50%;
+    translate: 0 0;
   }
 }
 
+/* Opacity and scale only: a `filter` keyframe repaints the display on
+   every frame (#2559). */
 @keyframes eimir-motion-memory-booth-digit {
   from {
     opacity: 0;
     scale: 1.4;
-    filter: blur(2px);
   }
   to {
     opacity: 1;
     scale: 1;
-    filter: none;
   }
 }
 
 @keyframes eimir-motion-memory-booth-led {
   0% {
-    fill: var(--memory-booth-led-on);
-    filter: drop-shadow(0 0 3px var(--memory-booth-led-on));
+    opacity: 1;
   }
   45% {
-    fill: var(--memory-booth-led-off);
-    filter: none;
+    opacity: 0;
   }
 }
 
@@ -766,24 +756,24 @@
 
 @keyframes eimir-motion-memory-booth-develop {
   0% {
-    filter: brightness(0.16) sepia(1) contrast(0.6) blur(1.6px);
+    opacity: 0.84;
   }
   45% {
-    filter: brightness(0.6) sepia(0.75) contrast(0.8) blur(0.5px);
+    opacity: 0.45;
   }
   100% {
-    filter: none;
+    opacity: 0;
   }
 }
 
+/* The note's ink comes up by opacity alone; a `blur` keyframe repainted the
+   text for the whole develop phase (#2559). */
 @keyframes eimir-motion-memory-booth-ink {
   from {
     opacity: 0.08;
-    filter: blur(1.2px);
   }
   to {
     opacity: 1;
-    filter: none;
   }
 }
 
@@ -911,6 +901,8 @@
 
 /* The strip falls out of the chute and bounces twice (the keyword curves
    ease-out and ease-in as their exact cubic-bezier values). */
+/* Keyframe curves repeat the --memory-world-easing-* values as literals:
+   Chromium drops var() in a keyframe's animation-timing-function. */
 @keyframes eimir-motion-memory-booth-drop {
   0% {
     translate: 0 -100%;
@@ -938,57 +930,46 @@
 }
 
 /* The picture comes up out of the white in black and white first, then the
-   colour slowly seeps in. */
+   colour slowly seeps in: a grey saturation layer and a white wash fade. */
 @keyframes eimir-motion-memory-booth-cabin-develop {
-  0% {
-    filter: grayscale(1) sepia(0) contrast(0.2) hue-rotate(0deg)
-      brightness(1.75);
-  }
-  28% {
-    filter: grayscale(1) sepia(0.1) contrast(1.1) hue-rotate(0deg) brightness(1);
-  }
+  0%,
   45% {
-    filter: grayscale(1) sepia(0.15) contrast(1.1) hue-rotate(-2deg)
-      brightness(1);
+    opacity: 1;
   }
   100% {
-    filter: grayscale(0) sepia(0.32) contrast(1.06) hue-rotate(-8deg)
-      brightness(1.02);
+    opacity: 0;
   }
 }
 
+@keyframes eimir-motion-memory-booth-cabin-wash {
+  0% {
+    opacity: 0.75;
+  }
+  28%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The cabin ink is near-black, so `grayscale` changed nothing visible, and
+   the `blur` repainted the note for seven seconds; opacity carries the ink
+   alone (#2559). */
 @keyframes eimir-motion-memory-booth-cabin-ink {
   0% {
     opacity: 0.1;
-    filter: grayscale(1) blur(1px);
   }
   28%,
-  45% {
-    opacity: 1;
-    filter: grayscale(1) blur(0);
-  }
   100% {
     opacity: 1;
-    filter: grayscale(0) blur(0);
   }
 }
 
 @keyframes eimir-motion-memory-booth-sheen {
   from {
-    background-position:
-      0 0,
-      0 0,
-      0 0,
-      0 0,
-      0 0;
+    translate: 0 0;
   }
   to {
-    background-position:
-      0 0,
-      0 0,
-      0 0,
-      0 100%,
-      0 0;
+    translate: 0 -50%;
   }
 }
 
@@ -1041,7 +1022,7 @@
      off the pad, the new ones are pinned up and their magnets plop on. The
      lengths match FRIDGE_TIMING in fridgeDoor.ts. The CSS default curve
      carries the segments the keyframes leave open. */
-  --memory-fridge-curve-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --memory-fridge-curve-soft: var(--memory-world-easing-soft);
   --memory-fridge-fall-duration: 780ms;
   --memory-fridge-fall-stagger: 55ms;
   --memory-fridge-tear-duration: 720ms;
@@ -1090,6 +1071,8 @@
   }
 }
 
+/* Keyframe curves repeat the --memory-world-easing-* values as literals:
+   Chromium drops var() in a keyframe's animation-timing-function. */
 @keyframes eimir-motion-memory-fridge-pin {
   0% {
     transform: translate(0, calc(-5 * var(--cu))) scale(1.14) rotate(3deg);
@@ -1186,9 +1169,6 @@
 /* ---------- Rubbellos ---------- */
 
 .memory-scratch-world {
-  /* The ticket springs back onto the perforation when not torn far enough. */
-  --memory-scratch-spring-duration: 680ms;
-  --memory-scratch-curve-spring: cubic-bezier(0.3, 1.45, 0.55, 1);
   /* A fresh ticket slides out of the dispenser while the roll and the
      crank turn (the roll ticks match SCRATCH_TIMING.feedTicks). */
   --memory-scratch-feed-duration: 1200ms;
@@ -2217,8 +2197,7 @@
   --memory-stars-line-duration: 3000ms;
   --memory-stars-line-delay: 300ms;
   --memory-stars-curve-steady: linear;
-  /* The exact `ease` keyword curve. */
-  --memory-stars-curve-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --memory-stars-curve-soft: var(--memory-world-easing-soft);
   /* Idle: the stars twinkle and glint, the lit star's ring breathes and
      its dotted ring turns, the moon glows, one of you leans in, the
      telescope's lens glints, frost glitters in winter. */
@@ -2235,7 +2214,7 @@
   --memory-stars-grow-duration: 420ms;
   --memory-stars-halo-fade-duration: 600ms;
   --memory-stars-halo-grow-duration: 700ms;
-  --memory-stars-curve-ring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --memory-stars-curve-ring: var(--easing-settle);
   /* A landing: the star flares, a little heart rises above the two of you. */
   --memory-stars-flare-duration: 1500ms;
   --memory-stars-curve-flare: cubic-bezier(0.2, 0.7, 0.3, 1);
@@ -2296,11 +2275,29 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* Idle: a few cycles of twinkling; paused while not seen (below). */
-  .memory-stars-dust-stars circle,
-  .memory-stars-dust-stars path {
+  /* Each far-star layer twinkles as a whole, on the compositor, in its own
+     period and phase, so together they still twinkle unevenly. */
+  .memory-stars-dust-stars {
+    will-change: opacity;
     animation: eimir-motion-memory-stars-dust-twinkle var(--memory-stars-period)
       var(--memory-world-easing-in-out) var(--memory-stars-delay)
       var(--motion-ambient-repeat);
+  }
+  .memory-stars-dust-stars[data-layer="0"] {
+    --memory-stars-period: 3.4s;
+    --memory-stars-delay: 0s;
+  }
+  .memory-stars-dust-stars[data-layer="1"] {
+    --memory-stars-period: 4.6s;
+    --memory-stars-delay: -1.7s;
+  }
+  .memory-stars-dust-stars[data-layer="2"] {
+    --memory-stars-period: 5.3s;
+    --memory-stars-delay: -3.1s;
+  }
+  .memory-stars-dust-stars[data-layer="3"] {
+    --memory-stars-period: 6.2s;
+    --memory-stars-delay: -0.9s;
   }
   .memory-stars-star::before {
     transition: transform var(--memory-stars-grow-duration)
@@ -2314,11 +2311,13 @@
       var(--memory-stars-twinkle-duration) var(--memory-world-easing-in-out)
       var(--memory-stars-delay) var(--motion-ambient-repeat);
   }
+  /* The thin ring only fades; its soft glow grows and breathes (M7). */
   .memory-stars-halo {
-    transition:
-      opacity var(--memory-stars-halo-fade-duration)
-      var(--memory-world-easing-out),
-      scale var(--memory-stars-halo-grow-duration)
+    transition: opacity var(--memory-stars-halo-fade-duration)
+      var(--memory-world-easing-out);
+  }
+  .memory-stars-halo::before {
+    transition: scale var(--memory-stars-halo-grow-duration)
       var(--memory-stars-curve-ring);
   }
   .memory-stars-star[aria-pressed="true"] .memory-stars-halo {
@@ -2326,7 +2325,13 @@
       var(--memory-stars-breathe-duration) var(--memory-world-easing-in-out)
       var(--memory-stars-breathe-delay) var(--motion-ambient-repeat);
   }
-  .memory-stars-halo::after {
+  .memory-stars-star[aria-pressed="true"] .memory-stars-halo::before {
+    animation: eimir-motion-memory-stars-halo-glow
+      var(--memory-stars-breathe-duration) var(--memory-world-easing-in-out)
+      var(--memory-stars-breathe-delay) var(--motion-ambient-repeat);
+  }
+  /* Only the lit star shows its ring; the others' rings stay still. */
+  .memory-stars-star[aria-pressed="true"] .memory-stars-halo::after {
     animation: eimir-motion-memory-stars-ring-turn
       var(--memory-stars-ring-turn-duration) var(--memory-stars-curve-steady)
       var(--motion-ambient-repeat);
@@ -2483,8 +2488,7 @@
   /* Not seen (page hidden, kept view hidden, off screen): pause in place. */
   .memory-stars-world:not([data-ambient="on"])
     :is(
-      .memory-stars-dust-stars circle,
-      .memory-stars-dust-stars path,
+      .memory-stars-dust-stars,
       .memory-stars-halo,
       .memory-stars-moon-glow,
       .memory-stars-lean,
@@ -2494,6 +2498,7 @@
     ),
   .memory-stars-world:not([data-ambient="on"]) .memory-stars-star::before,
   .memory-stars-world:not([data-ambient="on"]) .memory-stars-star::after,
+  .memory-stars-world:not([data-ambient="on"]) .memory-stars-halo::before,
   .memory-stars-world:not([data-ambient="on"]) .memory-stars-halo::after {
     animation-play-state: paused;
   }
@@ -2502,12 +2507,10 @@
 @keyframes eimir-motion-memory-stars-dust-twinkle {
   0%,
   100% {
-    fill-opacity: 1;
-    stroke-opacity: 1;
+    opacity: 1;
   }
   50% {
-    fill-opacity: 0.3;
-    stroke-opacity: 0.2;
+    opacity: 0.3;
   }
 }
 
@@ -2543,10 +2546,18 @@
   0%,
   100% {
     opacity: 1;
-    scale: 1;
   }
   50% {
     opacity: 0.65;
+  }
+}
+
+@keyframes eimir-motion-memory-stars-halo-glow {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
     scale: 1.1;
   }
 }
@@ -2859,8 +2870,8 @@
 .memory-post-world {
   /* The flag swings up with an overshoot, or drops with a little bounce;
      the door falls open and bounces against its stop (the keyframes carry
-     their own curves; the exact `ease` keyword curve carries the rest). */
-  --memory-post-curve-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+     their own curves; the soft `ease` curve carries the rest). */
+  --memory-post-curve-soft: var(--memory-world-easing-soft);
   --memory-post-flag-raise-duration: 950ms;
   --memory-post-curve-flag: cubic-bezier(0.3, 0.1, 0.3, 1);
   --memory-post-flag-drop-duration: 760ms;
@@ -2893,8 +2904,6 @@
   /* The card: carried by the finger, sprung back, lifted above the shoebox
      and sunk into it (POST_TIMING.fileLift and fileSink), turned over. */
   --memory-post-drag-duration: 140ms;
-  --memory-post-spring-duration: 700ms;
-  --memory-post-curve-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
   --memory-post-lift-duration: 520ms;
   --memory-post-curve-lift: cubic-bezier(0.35, 0, 0.25, 1);
   --memory-post-sink-duration: 680ms;
@@ -2912,6 +2921,10 @@
   /* The shoebox opens a little when a card comes near. */
   --memory-post-lid-duration: 260ms;
   --memory-post-front-duration: 220ms;
+  /* A filed card lands: the box gives under it; with reduced motion the
+     card fades into the box instead of flying. */
+  --memory-post-settle-duration: 360ms;
+  --memory-post-filed-fade-duration: 320ms;
   /* The next letter drops through the slot (POST_TIMING.slotLetter), the
      slot's lip flips and the mailbox wobbles as it lands. */
   --memory-post-letter-duration: 1100ms;
@@ -2941,6 +2954,8 @@
 }
 
 /* The ease-out and ease-in segments are the exact keyword curves. */
+/* Keyframe curves repeat the --memory-world-easing-* values as literals:
+   Chromium drops var() in a keyframe's animation-timing-function. */
 @keyframes eimir-motion-memory-post-flag-drop {
   0% {
     rotate: 0deg;
@@ -3001,6 +3016,8 @@
 }
 
 /* The ease-out and ease-in segments are the exact keyword curves. */
+/* Keyframe curves repeat the --memory-world-easing-* values as literals:
+   Chromium drops var() in a keyframe's animation-timing-function. */
 @keyframes eimir-motion-memory-post-door-fall {
   0% {
     transform: rotateX(calc(var(--memory-post-door-from, 0) * -1deg));
@@ -3155,6 +3172,28 @@
   }
 }
 
+@keyframes eimir-motion-memory-post-box-settle {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  35% {
+    translate: 0 2px;
+  }
+  70% {
+    translate: 0 -0.5px;
+  }
+}
+
+@keyframes eimir-motion-memory-post-filed-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* ---------- Glas ---------- */
 
 .memory-jar-world,
@@ -3165,28 +3204,11 @@
   /* The tealight flickers and its pool of light breathes (Dark only). */
   --memory-jar-flicker-duration: 2.8s;
   --memory-jar-glow-duration: 3.6s;
-  /* The lid pops and stays tipped open, a slip jumps out
-     (JAR_TIMING.popToStage). */
+  /* The lid pops and stays tipped open while the slip is out; the slip
+     starts to rise after JAR_TIMING.popToStage. The take-out and laying it
+     down are Web Animations timelines (JAR_REVEAL in memoryJar.ts). */
   --memory-jar-pop-duration: 820ms;
   --memory-jar-curve-pop: cubic-bezier(0.25, 0.7, 0.3, 1);
-  --memory-jar-jump-duration: 1100ms;
-  --memory-jar-jump-delay: 260ms;
-  --memory-jar-curve-jump: cubic-bezier(0.2, 0.75, 0.35, 1);
-  /* On the stage the slip flies in, the top flap opens, then the bottom one
-     (JAR_TIMING.stageTopLand, stageBottomLand and stageUnfolded). */
-  --memory-jar-fly-duration: 1000ms;
-  --memory-jar-curve-fly: cubic-bezier(0.32, 0.06, 0.18, 1);
-  --memory-jar-unfold-duration: 760ms;
-  --memory-jar-top-delay: 1100ms;
-  --memory-jar-bottom-delay: 1700ms;
-  --memory-jar-curve-unfold: cubic-bezier(0.4, 0.1, 0.3, 1);
-  --memory-jar-face-duration: 160ms;
-  --memory-jar-face-delay: 2360ms;
-  --memory-jar-attach-duration: 420ms;
-  --memory-jar-attach-delay: 2600ms;
-  --memory-jar-scrim-duration: 520ms;
-  /* The slip is laid down (JAR_TIMING.stageClose). */
-  --memory-jar-close-duration: 420ms;
   /* Putting back: the lid lifts while the slip comes, the slip drops in,
      the lid closes and the jar takes the weight (JAR_TIMING.dropLand). */
   --memory-jar-lift-duration: 420ms;
@@ -3284,29 +3306,6 @@
   }
 }
 
-/* Up through the neck, then out on the left (`--memory-jar-r0`, `-nx`,
-   `-ny`, `-ax`, `-ay`, set per slip by `jumpVars`). */
-@keyframes eimir-motion-memory-jar-jump {
-  0% {
-    transform: translate(0px, 0px) rotate(var(--memory-jar-r0, 0deg)) scale(1);
-  }
-  30% {
-    transform: translate(var(--memory-jar-nx, 0px), var(--memory-jar-ny, 0px))
-      rotate(8deg) scale(1.05);
-  }
-  70% {
-    transform: translate(var(--memory-jar-ax, 0px), var(--memory-jar-ay, 0px))
-      rotate(-14deg) scale(1.2);
-  }
-  100% {
-    transform: translate(
-        var(--memory-jar-ax, 0px),
-        calc(var(--memory-jar-ay, 0px) - 4px)
-      )
-      rotate(-10deg) scale(1.2);
-  }
-}
-
 @keyframes eimir-motion-memory-jar-lid-open {
   0% {
     transform: translate(0px, 0px) rotate(0deg);
@@ -3316,6 +3315,22 @@
   }
   100% {
     transform: translate(14px, -16px) rotate(24deg);
+  }
+}
+
+/* Laying the drawn slip down: the popped lid settles back on the rim. */
+@keyframes eimir-motion-memory-jar-lid-shut {
+  0% {
+    transform: translate(26px, -22px) rotate(34deg);
+  }
+  70% {
+    transform: translate(0px, 1px) rotate(-0.5deg);
+  }
+  85% {
+    transform: translate(0px, -2px) rotate(0.6deg);
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
   }
 }
 
@@ -3364,97 +3379,5 @@
   }
   100% {
     transform: translateY(0px) scale(1, 1);
-  }
-}
-
-/* From where the slip jumped out onto the stage (`--memory-jar-fx`, `-fy`,
-   `-fs`, `-fr`, measured by `stageFlightVars`). */
-@keyframes eimir-motion-memory-jar-fly {
-  0% {
-    translate: var(--memory-jar-fx, 0px) var(--memory-jar-fy, 0px);
-    scale: var(--memory-jar-fs, 0.15);
-    rotate: var(--memory-jar-fr, 0deg);
-  }
-  55% {
-    translate: calc(var(--memory-jar-fx, 0px) * 0.3)
-      calc(var(--memory-jar-fy, 0px) * 0.3 - 34px);
-    scale: calc(
-      var(--memory-jar-fs, 0.15) +
-      (1 - var(--memory-jar-fs, 0.15)) *
-      0.72
-    );
-    rotate: calc(var(--memory-jar-fr, 0deg) * -0.35);
-  }
-  100% {
-    translate: 0px 0px;
-    scale: 1;
-    rotate: 0deg;
-  }
-}
-
-@keyframes eimir-motion-memory-jar-open-top {
-  0% {
-    transform: rotateX(-180deg);
-  }
-  72% {
-    transform: rotateX(7deg);
-  }
-  88% {
-    transform: rotateX(-3deg);
-  }
-  100% {
-    transform: rotateX(0deg);
-  }
-}
-
-@keyframes eimir-motion-memory-jar-open-bottom {
-  0% {
-    transform: rotateX(180deg);
-  }
-  72% {
-    transform: rotateX(-7deg);
-  }
-  88% {
-    transform: rotateX(3deg);
-  }
-  100% {
-    transform: rotateX(0deg);
-  }
-}
-
-@keyframes eimir-motion-memory-jar-face-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes eimir-motion-memory-jar-face-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes eimir-motion-memory-jar-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes eimir-motion-memory-jar-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes eimir-motion-memory-jar-settle-out {
-  to {
-    translate: 0px 24px;
-    scale: 0.96;
   }
 }

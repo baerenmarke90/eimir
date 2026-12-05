@@ -9,8 +9,6 @@ from __future__ import annotations
 from eimir.mail.base import MailMessage
 from eimir.mail.service_mail import service_mail
 
-_ACCOUNT_SERVICE = "mail.service.account"
-
 
 def notification_mail(*, to: str, locale: str, app_url: str) -> MailMessage:
     """The generic external notification.
@@ -23,10 +21,9 @@ def notification_mail(*, to: str, locale: str, app_url: str) -> MailMessage:
         to=to,
         locale=locale,
         url=app_url.rstrip("/"),
-        service_key=_ACCOUNT_SERVICE,
     )
 
 
 def deletion_confirmation_mail(*, to: str, locale: str) -> MailMessage:
     """Best-effort confirmation that an account deletion has started."""
-    return service_mail("deletion", to=to, locale=locale, service_key=_ACCOUNT_SERVICE)
+    return service_mail("deletion", to=to, locale=locale)

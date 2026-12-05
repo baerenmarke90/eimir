@@ -3,29 +3,35 @@
  * raised lettering, a gingham cover tied with twine, a kraft label and a
  * hanging tag, full of coloured folded slips. Shaking it (moving it from
  * side to side with the finger, tapping it, pressing its tag or shaking the
- * phone) loosens the lid until it pops and one slip jumps out; the slip
- * flies onto a stage and unfolds into the memory. Laid down, it lies below
- * the jar: its kraft tab opens the memory in the diary, and its tag folds it
+ * phone) loosens the lid until it pops; one slip rises out of the jar from
+ * its place in the pile, turns towards the viewer and unfolds into the
+ * memory on a stage, in one continuous motion that can be interrupted at
+ * any point. Laid down, it settles onto its place below the jar: its kraft tab opens the memory in the diary, and its tag folds it
  * in thirds and carries it back into the jar (pulled up by the finger, or
  * pressed).
  *
  * One slip a day: today's draw is remembered on this device (only its key,
  * `JAR_DRAW_KEY`). While today's slip is out, the jar still rattles but
- * refuses gently and says so; the next day the jar is full again. A slip
- * that is put back may be followed by another one (never the same).
+ * refuses gently and says so; the next day the jar is full again. Once
+ * today's slip is back in the jar, shaking it brings out the same slip again
+ * (never another one the same day; if it is gone from the diary, the jar
+ * refuses).
  *
  * Gestures (Motion Contract 4.6): the jar follows the finger sideways, and
  * every turn of the finger is one rattle; the slip follows the finger up
- * towards the jar and folds on the way, past a threshold it goes in by
- * itself, otherwise it springs back. The non-gesture alternatives are the
+ * towards the jar and folds on the way; pulled past the commit distance or
+ * flung up, it goes in by itself, otherwise it springs back open with the
+ * release velocity and can be caught on the way. The non-gesture alternatives are the
  * jar's tag and the slip's tag as named buttons (tap, Enter, Space); the
  * stage is a dialog that takes the focus and returns it to the tag. Subtle
  * haptics mark every rattle, the popping lid, each flap that lands, each
  * flap that folds and the slip landing in the pile. A live region announces
- * the draw, the refusal and the return. With reduced motion a press draws the
- * slip into the page at once, and putting it back is immediate.
+ * the draw, today's slip drawn again, the refusal and the return. With
+ * reduced motion a press draws the slip into the page with a calm crossfade,
+ * and putting it back is immediate; a pulled slip still follows the finger and lands at
+ * once on release.
  *
- * The frame-driven jar and fold and their timings:
+ * The frame-driven jar and fold, the take-out timeline and their timings:
  * `src/motion/memoryJar.ts`; keyframes, loops and timing roles:
  * `src/motion/memory-worlds.css`.
  */
@@ -47,27 +53,42 @@ import {
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { resolvedLocale, useTranslation } from '../../i18n';
+import { decideRelease } from '../../motion/gesture/follow';
+import { type SpringValue, settleValue } from '../../motion/gesture/spring';
+import { VelocityTracker } from '../../motion/gesture/velocity';
 import { haptic } from '../../motion/haptics';
 import {
   clearFold,
   createJarDriver,
   dragFold,
-  FOLD_COMMIT,
   FOLD_SLOP,
   type FoldParts,
   type FoldTrack,
+  fadeInJarSlip,
+  foldCommitDistance,
+  foldFingerOffset,
   foldFlaps,
+  JAR_GEOMETRY,
   JAR_SHAKES,
   JAR_TIMING,
+  type JarBox,
   type JarDriver,
-  type JarFlightStart,
+  type JarRevealFrame,
+  type JarRevealParts,
+  type JarRevealPath,
+  type JarSlipOnScreen,
+  type JarStagePlay,
   jarEaseInOut,
   jarFollow,
-  jumpVars,
+  jarLayDownAt,
+  jarLayDownPose,
+  jarRevealAt,
+  jarRevealPath,
   measureFold,
   paintFold,
+  playJarStage,
   runJarTween,
-  stageFlightVars,
+  setFoldY,
 } from '../../motion/memoryJar';
 import { observeVisibility } from '../../motion/visibility';
 import {
@@ -76,11 +97,11 @@ import {
   createShakeDetector,
   FALLBACK_SLIP,
   hasDrawnToday,
-  type JarSlip,
   newRattleSeries,
   newReversalTrack,
-  pickNextSlip,
+  nextJarSlip,
   RATTLES_TO_OPEN,
+  readReturnedDraw,
   readTodayDraw,
   rememberDraw,
   rememberReturn,
@@ -102,6 +123,8 @@ import {
 import '../../motion/memory-worlds.css';
 import './MemoryWorld.css';
 import './MemoryJarWorld.css';
+import JAR_GLASS_ART from './art/jar-glass.webp';
+import JAR_LID_ART from './art/jar-lid.webp';
 import { WorldHead } from './WorldHead';
 
 type Entry = MemoryWorldEntry;
@@ -113,75 +136,10 @@ const JAR_SLOP = 4;
 
 /* ---------- Jar geometry (one unit = 1 px of the 240 × 330 jar) ---------- */
 
-const OUTER =
-  'M62 56 L178 56 Q184 56 184 62 L184 74 Q184 80 190 84 C214 96 218 104 218 126 ' +
-  'L218 282 C218 306 202 314 178 314 L62 314 C38 314 22 306 22 282 L22 126 ' +
-  'C22 104 26 96 50 84 Q56 80 56 74 L56 62 Q56 56 62 56 Z';
 const INNER =
   'M64 64 L176 64 L176 76 Q176 84 184 89 C206 100 210 108 210 128 L210 278 ' +
   'C210 296 198 300 176 300 L64 300 C42 300 30 296 30 278 L30 128 ' +
   'C30 108 34 100 56 89 Q64 84 64 76 Z';
-
-const f1 = (value: number) => value.toFixed(1);
-
-/** Bottom edge of the gingham skirt: hanging folds, pinked teeth, round jar. */
-function hemY(x: number) {
-  const u = (x - 120) / 88;
-  return 103 + 6 * (1 - u * u) + 2.6 * Math.sin(x * 0.16);
-}
-/** Where the twine pulls the cloth together around the neck. */
-function cinchY(x: number) {
-  const t = (x - 58) / 124;
-  return 79.5 + 21 * t * (1 - t);
-}
-/** Front edge of the cloth lying on top of the lid. */
-function topFrontY(x: number) {
-  const u = (x - 120) / 70;
-  return 46 + 11 * Math.sqrt(Math.max(0, 1 - u * u));
-}
-
-const HEM = (() => {
-  const points: string[] = [];
-  const steps = 44;
-  for (let index = 0; index <= steps; index += 1) {
-    const x = 208 - (176 * index) / steps;
-    const tooth = index % 2 === 0 ? 0 : 2.2;
-    points.push(`${f1(x)} ${f1(hemY(x) + tooth)}`);
-  }
-  return points.join(' L');
-})();
-
-const CLOTH_BAND =
-  'M50 46 L50 60 Q51 72 58 79.5 Q120 90 182 79.5 Q189 72 190 60 L190 46 A70 11 0 0 1 50 46 Z';
-const CLOTH_SKIRT = `M58 79.5 Q120 90 182 79.5 C194 85 204 93 208 102 L${HEM} C36 93 46 85 58 79.5 Z`;
-
-function wedge(
-  xTop: number,
-  yTop: number,
-  xBottom: number,
-  yBottom: number,
-  half: number,
-) {
-  return `M${f1(xTop)} ${f1(yTop)} L${f1(xBottom - half)} ${f1(yBottom)} L${f1(xBottom + half)} ${f1(yBottom)} Z`;
-}
-const SKIRT_FOLDS = [46, 70, 94, 118, 142, 166, 190]
-  .map((x) => {
-    const top = 120 + (x - 120) * 0.66;
-    return wedge(top, cinchY(top), x, hemY(x), 3.2);
-  })
-  .join(' ');
-const SKIRT_LIGHTS = [58, 82, 106, 130, 154, 178]
-  .map((x) => {
-    const top = 120 + (x - 120) * 0.66;
-    return wedge(top, cinchY(top), x, hemY(x), 2.2);
-  })
-  .join(' ');
-const BAND_GATHERS = [60, 74, 90, 106, 122, 138, 154, 170, 184]
-  .map((x) => {
-    const bottom = 120 + (x - 120) * 0.95;
-    return `M${f1(x - 2.4)} ${f1(topFrontY(x))} L${f1(x + 2.4)} ${f1(topFrontY(x))} L${f1(bottom)} ${f1(cinchY(bottom) - 0.5)} Z`;
-  })
-  .join(' ');
 
 const SLIP_CLIP = { clipPath: `path("${INNER}")` } satisfies CSSProperties;
 
@@ -195,10 +153,59 @@ type Phase =
   | 'carrying'
   | 'dropping';
 type StageStep = 'measure' | 'play' | 'closing';
-type PaperState = 'folded' | 'unfolding' | 'open' | 'folding';
+type PaperState = 'unfolding' | 'open' | 'folding';
+
+/** The open slip, at rest on the stage. */
+const OPEN_FRAME: JarRevealFrame = Object.freeze({
+  pose: Object.freeze({ x: 0, y: 0, sx: 1, sy: 1, rot: 0, tilt: 0 }),
+  top: 0,
+  bottom: 0,
+  scrim: 1,
+  shade: 1,
+  attach: 1,
+});
+
+/** The page's slip lies turned by this much (`.memory-jar-drawn-tilt`). */
+const PAGE_TURN = -1;
 
 function vars(values: Record<string, string>): CSSProperties {
   return values as CSSProperties;
+}
+
+/** The parts of the stage's slip that the take-out moves. */
+function stageParts(
+  stage: HTMLElement | null,
+  paper: HTMLElement | null,
+): JarRevealParts {
+  const pick = (selector: string) =>
+    paper?.querySelector<HTMLElement>(selector) ?? null;
+  return {
+    scrim: stage?.querySelector<HTMLElement>('.memory-jar-scrim') ?? null,
+    paper,
+    top: pick('.memory-jar-panel[data-at="top"]'),
+    bottom: pick('.memory-jar-panel[data-at="bottom"]'),
+    shadeFolded: pick('.memory-jar-paper-shadow[data-part="middle"]'),
+    shadeOpen: pick('.memory-jar-paper-shadow[data-part="full"]'),
+    attach: [
+      ...(paper?.querySelectorAll<HTMLElement>(':scope > .memory-jar-attach') ??
+        []),
+    ],
+  };
+}
+
+/** An element's box on screen without its transforms: centre and layout size. */
+function boxOf(el: HTMLElement | null): JarBox | null {
+  if (!el) return null;
+  const rect = el.getBoundingClientRect();
+  const w = el.offsetWidth || rect.width;
+  const h = el.offsetHeight || rect.height;
+  if (!(w > 0)) return null;
+  return {
+    cx: rect.left + rect.width / 2,
+    cy: rect.top + rect.height / 2,
+    w,
+    h,
+  };
 }
 
 /** Keeps touches that start here from reaching the app's page swipes. */
@@ -280,12 +287,6 @@ function GlassFront({
       focusable="false"
     >
       <defs>
-        <linearGradient id={id('wall')} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" className="memory-jar-stop-edge" />
-          <stop offset="0.12" className="memory-jar-stop-mid" />
-          <stop offset="0.88" className="memory-jar-stop-mid" />
-          <stop offset="1" className="memory-jar-stop-edge" />
-        </linearGradient>
         {/* Seen through the curved front wall, the slips near the sides sink into the glass colour. */}
         <linearGradient id={id('front')} x1="0" x2="1" y1="0" y2="0">
           <stop offset="0" className="memory-jar-stop-edge" />
@@ -293,115 +294,31 @@ function GlassFront({
           <stop offset="0.8" className="memory-jar-stop-clear" />
           <stop offset="1" className="memory-jar-stop-edge" />
         </linearGradient>
-        <linearGradient id={id('glint')} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" className="memory-jar-stop-glint" stopOpacity="0" />
-          <stop
-            offset="0.16"
-            className="memory-jar-stop-glint"
-            stopOpacity="0.92"
-          />
-          <stop
-            offset="0.7"
-            className="memory-jar-stop-glint"
-            stopOpacity="0.5"
-          />
-          <stop offset="1" className="memory-jar-stop-glint" stopOpacity="0" />
-        </linearGradient>
-        <clipPath id={id('outer')}>
-          <path d={OUTER} />
-        </clipPath>
         <path id={id('arc-a')} d="M56 266 Q120 281 184 266" />
         <path id={id('arc-b')} d="M86 288 Q120 296 154 288" />
       </defs>
-      {/* Thick glass: the wall, the heavy base and the tint of the front. */}
-      <path
-        d={`${OUTER} ${INNER}`}
-        fillRule="evenodd"
-        fill={`url(#${id('wall')})`}
-      />
       <path d={INNER} fill={`url(#${id('front')})`} />
-      <g clipPath={`url(#${id('outer')})`}>
-        <rect
-          x="0"
-          y="299"
-          width="240"
-          height="16"
-          className="memory-jar-base"
-        />
-      </g>
-      <path
-        d="M36 300 Q120 313 204 300"
-        className="memory-jar-hl memory-jar-hl-soft"
-        strokeWidth="1.4"
-      />
-      <ellipse
-        cx="120"
-        cy="307.5"
-        rx="62"
-        ry="2.6"
-        className="memory-jar-lens"
+      {/* The painted glass: rim, walls, reflections and the heavy base (ART.md). */}
+      <image
+        href={JAR_GLASS_ART}
+        width="240"
+        height="330"
+        preserveAspectRatio="none"
+        className="memory-jar-paint"
       />
       {/* Raised glass lettering. */}
       <Emboss href={`#${id('arc-a')}`} text={emboss} size={11.5} spacing={3} />
       <Emboss href={`#${id('arc-b')}`} text={since} size={10} spacing={2.4} />
-      {/* Highlights: a long glint on the left, a reflected window, a soft line on the right. */}
-      <path
-        d="M39 140 Q36 210 41 280 Q44 288 47 279 Q43 210 46 140 Q43 131 39 140 Z"
-        fill={`url(#${id('glint')})`}
-      />
-      <path
-        d="M54 156 Q52 210 55 258"
-        className="memory-jar-hl memory-jar-hl-soft"
-        strokeWidth="1.6"
-      />
-      <path
-        d="M36 122 Q42 106 60 96"
-        className="memory-jar-hl"
-        strokeWidth="2.6"
-      />
-      <path
-        d="M45 111 L55 107.5 L56 124 L46 128 Z M58.5 106.4 L67 103.6 L68 120 L59.5 123.2 Z"
-        className="memory-jar-pane"
-      />
-      <path
-        d="M201 150 Q204 204 200 262"
-        className="memory-jar-hl memory-jar-hl-soft"
-        strokeWidth="3"
-      />
-      <path
-        d="M206 140 Q209 150 209 166"
-        className="memory-jar-hl memory-jar-hl-soft"
-        strokeWidth="1.2"
-      />
       {/* In candlelight, the flame is mirrored in the glass. */}
       <path
         d="M44 204 Q48.5 211 44 217 Q39.5 211 44 204 Z"
         className="memory-jar-flame-glint"
       />
-      <path d={OUTER} className="memory-jar-outline" />
-      <path d={INNER} className="memory-jar-inner-line" />
     </svg>
   );
 }
 
-function Gingham({ id, transform }: { id: string; transform: string }) {
-  return (
-    <pattern
-      id={id}
-      width="9"
-      height="9"
-      patternUnits="userSpaceOnUse"
-      patternTransform={transform}
-    >
-      <rect width="9" height="9" className="memory-jar-ging-base" />
-      <rect width="4.5" height="9" className="memory-jar-ging-stripe" />
-      <rect width="9" height="4.5" className="memory-jar-ging-stripe" />
-    </pattern>
-  );
-}
-
-function LidArt({ uid }: { uid: string }) {
-  const id = (name: string) => `${uid}-${name}`;
+function LidArt() {
   return (
     <svg
       className="memory-jar-art memory-jar-lid-art"
@@ -409,94 +326,16 @@ function LidArt({ uid }: { uid: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      <defs>
-        <Gingham id={id('ging')} transform="rotate(-3)" />
-        {/* The top of the cover is seen from slightly above: its checks look flatter. */}
-        <Gingham
-          id={id('ging-top')}
-          transform="translate(0 46) scale(1 0.42) rotate(-3)"
-        />
-        <linearGradient id={id('round')} x1="0" x2="1" y1="0" y2="0">
-          <stop
-            offset="0"
-            className="memory-jar-stop-shade"
-            stopOpacity="0.3"
-          />
-          <stop
-            offset="0.18"
-            className="memory-jar-stop-shade"
-            stopOpacity="0.05"
-          />
-          <stop
-            offset="0.36"
-            className="memory-jar-stop-sheen"
-            stopOpacity="0.16"
-          />
-          <stop
-            offset="0.6"
-            className="memory-jar-stop-sheen"
-            stopOpacity="0"
-          />
-          <stop
-            offset="1"
-            className="memory-jar-stop-shade"
-            stopOpacity="0.32"
-          />
-        </linearGradient>
-        <radialGradient id={id('dome')} cx="0.38" cy="0.3" r="0.7">
-          <stop
-            offset="0"
-            className="memory-jar-stop-sheen"
-            stopOpacity="0.4"
-          />
-          <stop
-            offset="0.6"
-            className="memory-jar-stop-sheen"
-            stopOpacity="0"
-          />
-          <stop
-            offset="1"
-            className="memory-jar-stop-shade"
-            stopOpacity="0.16"
-          />
-        </radialGradient>
-      </defs>
       {/* The cloth's shadow on the shoulder of the glass. */}
       <path d="M34 106 Q120 124 206 106" className="memory-jar-skirt-shadow" />
-      {/* Gingham cover: band over the lid, the skirt below the twine, then the top. */}
-      <path d={CLOTH_SKIRT} fill={`url(#${id('ging')})`} />
-      <path d={CLOTH_BAND} fill={`url(#${id('ging')})`} />
-      <path d={SKIRT_FOLDS} className="memory-jar-cloth-fold" />
-      <path d={SKIRT_LIGHTS} className="memory-jar-cloth-light" />
-      <path d={BAND_GATHERS} className="memory-jar-cloth-fold" />
-      <path d={`${CLOTH_BAND} ${CLOTH_SKIRT}`} fill={`url(#${id('round')})`} />
-      <ellipse
-        cx="120"
-        cy="46"
-        rx="70"
-        ry="11"
-        fill={`url(#${id('ging-top')})`}
+      {/* The painted gingham cover, tied with twine; the bow's knot sits at 170 83, where the tag hangs. */}
+      <image
+        href={JAR_LID_ART}
+        width="240"
+        height="330"
+        preserveAspectRatio="none"
+        className="memory-jar-paint"
       />
-      <ellipse cx="120" cy="46" rx="70" ry="11" fill={`url(#${id('dome')})`} />
-      <path d="M50 46 A70 11 0 0 0 190 46" className="memory-jar-cloth-rim" />
-      {/* Twine, wrapped twice and tied in a bow. */}
-      <path d="M54 78.5 Q120 91 186 78.5" className="memory-jar-twine" />
-      <path d="M54 78.5 Q120 91 186 78.5" className="memory-jar-twine-twist" />
-      <path d="M55 82 Q120 94.5 185 82" className="memory-jar-twine" />
-      <path d="M55 82 Q120 94.5 185 82" className="memory-jar-twine-twist" />
-      <path
-        d="M169 82 C158 70 147 73 151 81 C153 86 162 86 169 83.5"
-        className="memory-jar-twine"
-      />
-      <path
-        d="M171 82 C180 69 192 72 189 80 C187 86 178 86 171 83.5"
-        className="memory-jar-twine"
-      />
-      <path
-        d="M168.5 84.5 C165 92 161 98 158 106 M158 106 l-1.6 3 M158 106 l0.8 3.3 M171.5 84.5 C175 92 178 97 182 103 M182 103 l0.4 3.4 M182 103 l2 2.6"
-        className="memory-jar-twine memory-jar-twine-thin"
-      />
-      <ellipse cx="170" cy="83" rx="3.4" ry="2.7" className="memory-jar-knot" />
     </svg>
   );
 }
@@ -714,11 +553,15 @@ export function MemoryJarWorld({
   );
   // One slip a day: also after the slip is back in the jar (PO 2026-11-25).
   const [drawnToday, setDrawnToday] = useState(() => hasDrawnToday());
+  /** Today's slip, put back into the jar: shaking brings it out again. */
+  const [returnedKey, setReturnedKey] = useState<string | null>(() =>
+    readReturnedDraw(),
+  );
   const [phase, setPhaseState] = useState<Phase>('idle');
   const [stageStep, setStageStep] = useState<StageStep>('measure');
   const [stageUnfolded, setStageUnfolded] = useState(false);
-  const [flight, setFlight] = useState<CSSProperties | undefined>(undefined);
-  const [fly, setFly] = useState<JarSlip | null>(null);
+  /** The slip that comes out next, whose picture is decoded while the jar is shaken. */
+  const [preloadKey, setPreloadKey] = useState<string | null>(null);
   const [returningKey, setReturningKey] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [drawnNote, setDrawnNote] = useState(false);
@@ -732,7 +575,8 @@ export function MemoryJarWorld({
   const lidLooseRef = useRef<HTMLDivElement | null>(null);
   const tagHangRef = useRef<HTMLSpanElement | null>(null);
   const tagRef = useRef<HTMLButtonElement | null>(null);
-  const flyingRef = useRef<HTMLSpanElement | null>(null);
+  /** The pile's slips by key: the drawn one rises from exactly its place. */
+  const slipEls = useRef(new Map<string, HTMLSpanElement>());
   const drawnRefEl = useRef<HTMLDivElement | null>(null);
   const pagePaperRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -743,13 +587,36 @@ export function MemoryJarWorld({
   const phaseRef = useRef<Phase>('idle');
   const drawnRef = useRef<Entry | null>(null);
   const lastKeyRef = useRef<string | null>(null);
+  /** The slip out of the jar is today's slip drawn again. */
+  const againRef = useRef(false);
   const returningKeyRef = useRef<string | null>(null);
   const closingRef = useRef(false);
   const revealRef = useRef(false);
   const tagBusyRef = useRef(false);
   const focusTagRef = useRef(false);
   const visibleRef = useRef(true);
-  const startRef = useRef<JarFlightStart | null>(null);
+  /** The take-out: where it starts, its way, the stage slip's place and the playing timeline. */
+  const startRef = useRef<{
+    slip: JarSlipOnScreen | null;
+    mouth: { x: number; y: number } | null;
+  }>({ slip: null, mouth: null });
+  const reveal = useRef<{
+    path: JarRevealPath | null;
+    stage: JarBox | null;
+    play: JarStagePlay | null;
+    /** performance.now() when the take-out started (without Web Animations). */
+    at: number;
+    /** The take-out has come to rest. */
+    unfolded: boolean;
+    reveal: boolean;
+  }>({
+    path: null,
+    stage: null,
+    play: null,
+    at: 0,
+    unfolded: false,
+    reveal: true,
+  });
   const suppressClick = useRef(false);
   const gripSuppress = useRef(false);
   const gesture = useRef<{
@@ -767,13 +634,33 @@ export function MemoryJarWorld({
   const fold = useRef<{
     track: FoldTrack | null;
     cancel: () => void;
-    drag: { id: number; x: number; y: number; active: boolean } | null;
+    /**
+     * The pull by the tag: `y` is where the finger would be with the slip at
+     * rest (a caught slip keeps its offset), `peak` the furthest pull up.
+     */
+    drag: {
+      id: number;
+      x: number;
+      y: number;
+      active: boolean;
+      peak: number;
+    } | null;
+    /** The spring that brings a released slip back open, while it runs. */
+    settle: SpringValue | null;
+    velocity: VelocityTracker;
+    /** The finger offset waiting for the next frame, and that frame. */
+    pending: number | null;
+    frame: number;
     bottomTick: boolean;
     topTick: boolean;
   }>({
     track: null,
     cancel: () => undefined,
     drag: null,
+    settle: null,
+    velocity: new VelocityTracker(),
+    pending: null,
+    frame: 0,
     bottomTick: false,
     topTick: false,
   });
@@ -854,10 +741,12 @@ export function MemoryJarWorld({
   useEffect(
     () => () => {
       for (const handle of timers.current) window.clearTimeout(handle);
+      reveal.current.play?.cancel();
       window.clearTimeout(relaxTimer.current);
       window.clearTimeout(noteTimer.current);
       driverRef.current?.stop();
       fold.current.cancel();
+      if (fold.current.frame) cancelAnimationFrame(fold.current.frame);
     },
     [],
   );
@@ -927,25 +816,53 @@ export function MemoryJarWorld({
   };
 
   const commitDraw = (pick: Entry) => {
+    againRef.current = readReturnedDraw() === pick.key;
     drawnRef.current = pick;
     setDrawnKey(pick.key);
     setDrawnToday(true);
+    setReturnedKey(null);
     rememberDraw(pick.key);
   };
 
-  /** Today's slip is out, or was drawn and put back: no new draw today. */
-  const alreadyDrawn = () => drawnRef.current !== null || hasDrawnToday();
+  /** The slip that comes out now: a new one, or today's again; null: refuse. */
+  const nextSlip = () =>
+    drawnRef.current === null ? nextJarSlip(entries, lastKeyRef.current) : null;
+
+  /**
+   * Today's slip is out, or was put back and is gone from the diary: the jar
+   * refuses (one slip a day).
+   */
+  const alreadyDrawn = () =>
+    drawnRef.current !== null || (hasDrawnToday() && nextSlip() === null);
+
+  const announceDraw = (pick: Entry) =>
+    setAnnouncement(
+      t(
+        againRef.current
+          ? 'memoryWorlds.jar.announce.again'
+          : 'memoryWorlds.jar.announce.drawn',
+        { title: pick.title },
+      ),
+    );
+
+  /**
+   * Shaking has begun: the slip that would come out is rendered invisibly, so
+   * its picture is loaded and decoded before the take-out starts.
+   */
+  const preloadNext = () => {
+    if (drawnRef.current || prefersReducedMotion()) return;
+    const key = nextSlip()?.key ?? null;
+    setPreloadKey((current) => (current === key ? current : key));
+  };
 
   /** Reduced motion: the slip is simply there. */
   const drawNow = () => {
-    const pick = pickNextSlip(entries, lastKeyRef.current);
+    const pick = nextSlip();
     if (!pick) return;
     commitDraw(pick);
     haptic('commit');
     revealRef.current = true;
-    setAnnouncement(
-      t('memoryWorlds.jar.announce.drawn', { title: pick.title }),
-    );
+    announceDraw(pick);
   };
 
   /* ----- Counting the shake (independent of the visual physics) ----- */
@@ -957,6 +874,7 @@ export function MemoryJarWorld({
    */
   const countRattle = (intensity: number, gap: number) => {
     if (phaseRef.current !== 'idle') return;
+    preloadNext();
     const s = series.current;
     const enough = addRattle(s, performance.now(), gap);
     haptic('threshold');
@@ -999,39 +917,53 @@ export function MemoryJarWorld({
 
   /* ----- Drawing ----- */
 
+  /** Measures the drawn slip in the pile and the jar's mouth, before the stage covers them. */
+  const measureStart = (key: string) => {
+    const body = bodyRef.current?.getBoundingClientRect();
+    const el = slipEls.current.get(key);
+    const slip = slips.find((item) => item.key === key) ?? FALLBACK_SLIP;
+    if (!body || !(body.width > 0)) return { slip: null, mouth: null };
+    const scale = body.width / JAR_GEOMETRY.width;
+    const mouth = {
+      x: body.left + body.width / 2,
+      y: body.top + JAR_GEOMETRY.mouthY * scale,
+    };
+    const rect = el?.getBoundingClientRect();
+    if (!rect || !(rect.width > 0)) return { slip: null, mouth };
+    return {
+      slip: {
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+        w: slip.w * scale,
+        h: slip.h * scale,
+        rot: slip.rot,
+      },
+      mouth,
+    };
+  };
+
   const openStage = () => {
-    const rect = flyingRef.current?.getBoundingClientRect();
-    const slip = fly ?? FALLBACK_SLIP;
-    startRef.current =
-      rect && rect.width > 0
-        ? {
-            cx: rect.left + rect.width / 2,
-            cy: rect.top + rect.height / 2,
-            w: slip.w * 1.2,
-          }
-        : null;
+    const current = drawnRef.current;
+    startRef.current = current
+      ? measureStart(current.key)
+      : { slip: null, mouth: null };
     closingRef.current = false;
     setStageUnfolded(false);
     setStageStep('measure');
     goPhase('stage');
-    const current = drawnRef.current;
-    if (current)
-      setAnnouncement(
-        t('memoryWorlds.jar.announce.drawn', { title: current.title }),
-      );
+    if (current) announceDraw(current);
   };
 
   /** The lid pops and one slip jumps out of the jar. */
   const pop = () => {
-    if (phaseRef.current !== 'idle' || alreadyDrawn()) return;
-    const pick = pickNextSlip(entries, lastKeyRef.current);
+    if (phaseRef.current !== 'idle') return;
+    const pick = nextSlip();
     if (!pick) return;
     releaseGesture();
     driver().calm();
     series.current.count = 0;
     tagBusyRef.current = false;
     window.clearTimeout(relaxTimer.current);
-    setFly(slips.find((slip) => slip.key === pick.key) ?? FALLBACK_SLIP);
     commitDraw(pick);
     goPhase('popping');
     later(() => haptic('commit'), JAR_TIMING.popHaptic);
@@ -1051,6 +983,7 @@ export function MemoryJarWorld({
     }
     const jar = driver();
     if (jar.busy()) return;
+    preloadNext();
     jar.shake(JAR_SHAKES.tap);
     countRattle(0.6, TAP_GAP_MS);
   };
@@ -1068,6 +1001,7 @@ export function MemoryJarWorld({
       return;
     }
     tagBusyRef.current = true;
+    if (!already) preloadNext();
     if (press) haptic('press');
     driver().shake(JAR_SHAKES.hard);
     later(() => {
@@ -1178,12 +1112,30 @@ export function MemoryJarWorld({
 
   /* ----- The stage ----- */
 
+  // The take-out: one timeline from the slip's place in the pile to the open
+  // slip on the stage, started before the stage's first paint.
   useLayoutEffect(() => {
     if (phase !== 'stage' || stageStep !== 'measure') return;
-    const rect = stagePaperRef.current?.getBoundingClientRect() ?? null;
-    setFlight(
-      vars(stageFlightVars(rect, startRef.current, window.innerHeight)),
-    );
+    const r = reveal.current;
+    r.stage = boxOf(stagePaperRef.current);
+    r.path = r.stage
+      ? jarRevealPath(
+          r.stage,
+          startRef.current.slip,
+          startRef.current.mouth,
+          window.innerHeight,
+        )
+      : null;
+    r.at = performance.now();
+    r.unfolded = false;
+    const path = r.path;
+    r.play = path
+      ? playJarStage(
+          stageParts(stageRef.current, stagePaperRef.current),
+          (t) => jarRevealAt(path, t),
+          JAR_TIMING.stageUnfolded,
+        )
+      : null;
     setStageStep('play');
     closeButtonRef.current?.focus({ preventScroll: true });
     later(() => {
@@ -1193,33 +1145,91 @@ export function MemoryJarWorld({
     later(() => {
       if (phaseRef.current === 'stage' && !closingRef.current) haptic('moment');
     }, JAR_TIMING.stageBottomLand);
-    // One state change once both flaps lie flat: the real sheet takes over.
-    later(() => {
-      if (phaseRef.current === 'stage') setStageUnfolded(true);
-    }, JAR_TIMING.stageUnfolded);
+    // Once everything rests, the real sheet takes over (one state change).
+    const play = r.play;
+    const unfolded = () => {
+      if (phaseRef.current !== 'stage' || closingRef.current) return;
+      reveal.current.unfolded = true;
+      setStageUnfolded(true);
+    };
+    if (play)
+      play.finished.then((done) => {
+        if (done && reveal.current.play === play) unfolded();
+      });
+    else later(unfolded, JAR_TIMING.stageUnfolded);
   }, [phase, stageStep, later]);
 
+  // The open state now shows the same picture by itself: drop the held frame.
+  useLayoutEffect(() => {
+    if (!stageUnfolded) return;
+    reveal.current.play?.cancel();
+    reveal.current.play = null;
+  }, [stageUnfolded]);
+
+  /**
+   * Brings the page's slip into view at once while the stage still covers
+   * the page, so the slip is laid down where it can be seen.
+   */
   const revealPageSheet = useCallback(() => {
     const el = drawnRefEl.current;
     if (!el || typeof el.scrollIntoView !== 'function') return;
     const rect = el.getBoundingClientRect();
     if (rect.top > 0 && rect.bottom > window.innerHeight - 24)
-      el.scrollIntoView({
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-        block: 'start',
-      });
+      el.scrollIntoView({ behavior: 'instant', block: 'start' });
   }, []);
 
-  const closeStage = (reveal = true) => {
+  const closeStage = (revealPage = true) => {
     if (phaseRef.current !== 'stage' || closingRef.current) return false;
     closingRef.current = true;
+    reveal.current.reveal = revealPage;
     if (focusInside()) requestTagFocus();
     setStageStep('closing');
-    // The page's slip appears only now; bring it into view once the jar has shrunk.
-    if (reveal) later(revealPageSheet, JAR_TIMING.revealPage);
-    later(() => goPhase('idle'), JAR_TIMING.stageClose);
     return true;
   };
+
+  // Laying the slip down: from where the take-out is, onto its place in the
+  // page (rendered, still hidden, in this same commit), while the room
+  // brightens. The page's slip shows in the frame the stage leaves.
+  useLayoutEffect(() => {
+    if (phase !== 'stage' || stageStep !== 'closing') return;
+    const r = reveal.current;
+    if (r.reveal) revealPageSheet();
+    // Where the take-out is now (also halfway, when it is laid down early).
+    const from =
+      r.unfolded || !r.path
+        ? OPEN_FRAME
+        : jarRevealAt(
+            r.path,
+            r.play
+              ? r.play.progress()
+              : Math.min(
+                  1,
+                  (performance.now() - r.at) / JAR_TIMING.stageUnfolded,
+                ),
+          );
+    r.play?.cancel();
+    r.play = null;
+    const to = jarLayDownPose(
+      r.stage ?? { cx: 0, cy: 0, w: 0, h: 0 },
+      boxOf(pagePaperRef.current),
+      PAGE_TURN,
+    );
+    const play = playJarStage(
+      stageParts(stageRef.current, stagePaperRef.current),
+      (s) => jarLayDownAt(from, to, s),
+      JAR_TIMING.stageClose,
+    );
+    r.play = play;
+    const done = () => {
+      if (reveal.current.play === play) reveal.current.play = null;
+      goPhase('idle');
+    };
+    if (play)
+      play.finished.then((ended) => {
+        if (ended && phaseRef.current === 'stage') done();
+      });
+    else later(done, JAR_TIMING.stageClose);
+  }, [phase, stageStep, later, goPhase, revealPageSheet]);
 
   // The stage is a dialog: Escape lays the slip down.
   useEffect(() => {
@@ -1250,11 +1260,12 @@ export function MemoryJarWorld({
     }
   };
 
-  // Reduced motion: the drawn slip appears in the page; bring it into view.
-  useEffect(() => {
+  // Reduced motion: the drawn slip fades into the page; bring it into view.
+  useLayoutEffect(() => {
     if (!revealRef.current || !drawn || phase !== 'idle') return;
     revealRef.current = false;
     revealPageSheet();
+    fadeInJarSlip(drawnRefEl.current);
   }, [drawn, phase, revealPageSheet]);
 
   /* ----- Putting the slip back: it folds as it goes up into the jar ----- */
@@ -1323,6 +1334,7 @@ export function MemoryJarWorld({
     fold.current.track = null;
     setDrawnKey(null);
     rememberReturn(key);
+    setReturnedKey(key);
     setReturningKey(null);
     goPhase('idle');
     setAnnouncement(t('memoryWorlds.jar.announce.back'));
@@ -1363,29 +1375,54 @@ export function MemoryJarWorld({
     );
   };
 
-  const springBack = () => {
+  /**
+   * A slip released short of the commit springs back open from where the
+   * hand left it, with the release velocity (px/ms, positive downward). The
+   * spring can be caught by a new grab; with reduced motion, or `instant`
+   * for an interrupted gesture, the slip is back at once.
+   */
+  const springBack = (velocity: number, instant = false) => {
     const f = fold.current;
-    const fromP = f.track?.p ?? 0;
-    const fromY = f.track?.dragY ?? 0;
-    tween(
-      JAR_TIMING.springBack,
-      (t) => {
-        const e = 1 - (1 - t) ** 3;
-        if (f.track) {
-          f.track.p = fromP * (1 - e);
-          f.track.dragY = fromY * (1 - e);
-        }
-        applyFold(f.track?.p ?? 0, 0);
+    f.cancel();
+    const done = () => {
+      f.settle = null;
+      f.cancel = () => undefined;
+      const parts = foldParts();
+      if (parts) clearFold(parts);
+      f.track = null;
+      returningKeyRef.current = null;
+      setReturningKey(null);
+      goPhase('idle');
+    };
+    const track = f.track;
+    if (!track) {
+      done();
+      return;
+    }
+    let finished = false;
+    const spring = settleValue(
+      track.dragY,
+      0,
+      velocity,
+      (y) => {
+        setFoldY(track, y);
+        applyFold(track.p, 0);
       },
-      () => {
-        const parts = foldParts();
-        if (parts) clearFold(parts);
-        f.track = null;
-        returningKeyRef.current = null;
-        setReturningKey(null);
-        goPhase('idle');
+      {
+        reducedMotion: instant || prefersReducedMotion(),
+        onDone: () => {
+          finished = true;
+          done();
+        },
       },
     );
+    if (finished) return;
+    f.settle = spring;
+    f.cancel = () => {
+      spring.stop();
+      f.settle = null;
+      f.cancel = () => undefined;
+    };
   };
 
   /** A press on the slip's tag (or from the stage): it folds and goes back by itself. */
@@ -1405,25 +1442,56 @@ export function MemoryJarWorld({
     if (closeStage(false)) later(startPutBack, JAR_TIMING.stageToReturn);
   };
 
+  /** Moves the slip to the newest finger offset (once per frame). */
+  const paintPull = () => {
+    const f = fold.current;
+    if (f.frame) cancelAnimationFrame(f.frame);
+    f.frame = 0;
+    if (f.pending === null || !f.track) return;
+    dragFold(f.track, f.pending);
+    f.pending = null;
+    applyFold(f.track.p, 0);
+  };
+
+  const capturePointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Capture is a nicety; the gesture still works without it.
+    }
+  };
+
+  // The slip follows the finger 1:1 also with reduced motion (direct
+  // manipulation, Motion Contract 4.6); only its settle is instant then.
   const grip: GripHandlers = {
     onPointerDown: (event) => {
-      if (
-        event.button !== 0 ||
-        phaseRef.current !== 'idle' ||
-        prefersReducedMotion()
-      )
-        return;
-      fold.current.drag = {
+      if (event.button !== 0) return;
+      const f = fold.current;
+      // A slip that is springing back open is caught where it is.
+      const caught =
+        f.settle !== null && phaseRef.current === 'returning' && !!f.track;
+      if (!caught && phaseRef.current !== 'idle') return;
+      if (caught) f.cancel();
+      const offset = caught && f.track ? foldFingerOffset(f.track) : 0;
+      f.velocity.reset();
+      f.velocity.add(event.timeStamp, event.clientY);
+      f.drag = {
         id: event.pointerId,
         x: event.clientX,
-        y: event.clientY,
-        active: false,
+        y: event.clientY - offset,
+        active: caught,
+        peak: -offset,
       };
+      if (caught) {
+        gripSuppress.current = true;
+        capturePointer(event);
+      }
     },
     onPointerMove: (event) => {
       const f = fold.current;
       const d = f.drag;
       if (!d || d.id !== event.pointerId) return;
+      f.velocity.addEvent(event.nativeEvent, 'y');
       const dy = event.clientY - d.y;
       if (!d.active) {
         if (Math.hypot(event.clientX - d.x, dy) < FOLD_SLOP) return;
@@ -1434,21 +1502,24 @@ export function MemoryJarWorld({
         }
         d.active = true;
         gripSuppress.current = true;
-        try {
-          event.currentTarget.setPointerCapture(event.pointerId);
-        } catch {
-          // Capture is a nicety; the gesture still works without it.
-        }
+        capturePointer(event);
         beginReturn(current.key);
       }
       if (!f.track) return;
-      dragFold(f.track, dy);
-      applyFold(f.track.p, 0);
+      d.peak = Math.max(d.peak, -dy);
+      f.pending = dy;
+      if (typeof requestAnimationFrame !== 'function') paintPull();
+      else if (!f.frame) f.frame = requestAnimationFrame(paintPull);
     },
     onPointerUp: (event) => endGrip(event, false),
     onPointerCancel: (event) => endGrip(event, true),
   };
 
+  /**
+   * The release decides once: pulled up past the commit distance, or flung
+   * up, the slip folds on into the jar; otherwise it springs back open. An
+   * interrupted gesture (pointer cancel) is back at rest at once.
+   */
   function endGrip(
     event: ReactPointerEvent<HTMLButtonElement>,
     cancel: boolean,
@@ -1461,9 +1532,36 @@ export function MemoryJarWorld({
     later(() => {
       gripSuppress.current = false;
     }, JAR_TIMING.clickReset);
-    if (!cancel && (f.track?.p ?? 0) >= FOLD_COMMIT)
-      foldOnFrom(f.track?.p ?? 0);
-    else springBack();
+    const dy = event.clientY - d.y;
+    const velocity = f.velocity.velocity({
+      t: event.timeStamp,
+      p: event.clientY,
+    });
+    if (!cancel) f.pending = dy;
+    paintPull();
+    const track = f.track;
+    if (!track) return;
+    const commit =
+      !cancel &&
+      decideRelease({
+        travel: -dy,
+        peak: Math.max(d.peak, -dy),
+        velocity: -velocity,
+        threshold: foldCommitDistance(track),
+      }) === 'commit';
+    if (!commit) {
+      springBack(velocity, cancel);
+      return;
+    }
+    const key = returningKeyRef.current;
+    if (prefersReducedMotion() && key) {
+      const parts = foldParts();
+      if (parts) clearFold(parts);
+      haptic('commit');
+      finishReturn(key);
+      return;
+    }
+    foldOnFrom(track.p);
   }
 
   const onGripClick = () => {
@@ -1495,19 +1593,21 @@ export function MemoryJarWorld({
 
   if (entries.length === 0) return null;
 
-  const hiddenKey = phase === 'dropping' ? null : (drawn?.key ?? null);
-  const showPageSheet = !!drawn && inPage;
+  // The drawn slip stays in the pile while the lid pops; the stage's slip
+  // rises from exactly its place.
+  const hiddenKey =
+    phase === 'dropping' || phase === 'popping' ? null : (drawn?.key ?? null);
+  // Once the open slip rests on the stage, its place in the page is prepared
+  // (unseen and inert), so laying it down renders nothing new.
+  const landing = phase === 'stage' && (stageUnfolded || stageClosing);
+  const showPageSheet = !!drawn && (inPage || landing);
   const folding = phase === 'returning' || phase === 'carrying';
-
-  const flyStyle = fly
-    ? {
-        left: `${fly.left}px`,
-        top: `${fly.top}px`,
-        width: `${fly.w}px`,
-        height: `${fly.h}px`,
-        ...vars(jumpVars(fly)),
-      }
-    : undefined;
+  const preload =
+    drawn && (phase === 'popping' || phase === 'stage')
+      ? drawn
+      : !drawn && preloadKey
+        ? (entries.find((entry) => entry.key === preloadKey) ?? null)
+        : null;
 
   const diaryLabel = (entry: Entry) =>
     t('memoryWorlds.jar.diaryNamed', { title: entry.title });
@@ -1550,14 +1650,7 @@ export function MemoryJarWorld({
                 <FoldedPaper
                   innerRef={stagePaperRef}
                   tone={drawn.kind}
-                  state={
-                    stageStep === 'measure'
-                      ? 'folded'
-                      : stageUnfolded
-                        ? 'open'
-                        : 'unfolding'
-                  }
-                  style={flight}
+                  state={stageUnfolded ? 'open' : 'unfolding'}
                   sheet={sheetFor(drawn)}
                 >
                   <BackTag
@@ -1579,15 +1672,26 @@ export function MemoryJarWorld({
         )
       : null;
 
-  const tagLines = drawnToday
-    ? [t('memoryWorlds.jar.tag.drawn'), t('memoryWorlds.jar.tag.tomorrow')]
-    : [t('memoryWorlds.jar.tag.shake'), t('memoryWorlds.jar.tag.me')];
+  /** Today's slip is back in the jar and can come out again. */
+  const again =
+    returnedKey !== null && entries.some((entry) => entry.key === returnedKey);
+  const tagLines = again
+    ? [t('memoryWorlds.jar.tag.drawn'), t('memoryWorlds.jar.tag.again')]
+    : drawnToday
+      ? [t('memoryWorlds.jar.tag.drawn'), t('memoryWorlds.jar.tag.tomorrow')]
+      : [t('memoryWorlds.jar.tag.shake'), t('memoryWorlds.jar.tag.me')];
+  const tagLabel = again
+    ? t('memoryWorlds.jar.tag.againLabel')
+    : drawnToday
+      ? t('memoryWorlds.jar.tag.drawnLabel')
+      : t('memoryWorlds.jar.tag.drawLabel');
 
   return (
     <div
       ref={rootRef}
       className="memory-jar-world"
       data-phase={phase}
+      data-laying={stageClosing ? 'true' : undefined}
       data-drawn={drawn ? 'true' : undefined}
     >
       <WorldHead heading={t('memoryWorlds.jar.heading')} />
@@ -1653,6 +1757,10 @@ export function MemoryJarWorld({
                       return (
                         <span
                           key={slip.key}
+                          ref={(el) => {
+                            if (el) slipEls.current.set(slip.key, el);
+                            else slipEls.current.delete(slip.key);
+                          }}
                           className="memory-jar-slip"
                           data-tone={slip.tone}
                           data-drop={dropping ? 'true' : undefined}
@@ -1678,17 +1786,6 @@ export function MemoryJarWorld({
                 </div>
               ))}
             </div>
-            {phase === 'popping' && fly ? (
-              <span
-                ref={flyingRef}
-                className="memory-jar-flying"
-                data-tone={drawn?.kind ?? fly.tone}
-                style={flyStyle}
-                aria-hidden="true"
-              >
-                <span className="memory-jar-slip-paper" />
-              </span>
-            ) : null}
             <GlassFront
               uid={uid}
               emboss={t('memoryWorlds.jar.emboss')}
@@ -1710,7 +1807,7 @@ export function MemoryJarWorld({
             </span>
             <div className="memory-jar-lid">
               <div ref={lidLooseRef} className="memory-jar-lid-loose">
-                <LidArt uid={uid} />
+                <LidArt />
                 <span ref={tagHangRef} className="memory-jar-tag-hang">
                   <button
                     ref={tagRef}
@@ -1718,11 +1815,7 @@ export function MemoryJarWorld({
                     className="memory-jar-tag"
                     data-today={drawnToday ? 'drawn' : undefined}
                     aria-disabled={shakeable ? undefined : 'true'}
-                    aria-label={
-                      drawnToday
-                        ? t('memoryWorlds.jar.tag.drawnLabel')
-                        : t('memoryWorlds.jar.tag.drawLabel')
-                    }
+                    aria-label={tagLabel}
                     onClick={onTagClick}
                   >
                     <span className="memory-jar-tag-paper" aria-hidden="true">
@@ -1739,7 +1832,13 @@ export function MemoryJarWorld({
         {t('memoryWorlds.jar.hint')}
       </span>
       {showPageSheet && drawn ? (
-        <div ref={drawnRefEl} className="memory-jar-drawn" key={drawn.key}>
+        <div
+          ref={drawnRefEl}
+          className="memory-jar-drawn"
+          key={drawn.key}
+          data-landing={landing ? 'true' : undefined}
+          inert={landing || undefined}
+        >
           <div className="memory-jar-drawn-tilt">
             <FoldedPaper
               innerRef={pagePaperRef}
@@ -1763,11 +1862,12 @@ export function MemoryJarWorld({
           </div>
         </div>
       ) : null}
-      {/* While the slip jumps out, its picture is already loaded and decoded
-          (invisibly), so the stage's panels show it from their first frame. */}
-      {drawn && (phase === 'popping' || phase === 'stage') ? (
+      {/* From the first shake on, the next slip's picture is loaded and
+          decoded (invisibly), so the stage's panels show it from their first
+          frame. */}
+      {preload ? (
         <div className="memory-jar-preload" aria-hidden="true" inert>
-          <div className="memory-jar-sheet">{sheetFor(drawn)(true)}</div>
+          <div className="memory-jar-sheet">{sheetFor(preload)(true)}</div>
         </div>
       ) : null}
       {drawnNote ? (

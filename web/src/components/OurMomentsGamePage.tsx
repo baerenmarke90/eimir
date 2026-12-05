@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { GamesApi } from '../api/generated/apis/GamesApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
@@ -17,6 +17,7 @@ import {
   type PreparedOurMoment,
   selectOurMomentsRound,
 } from '../client/ourMomentsSession';
+import { distinctDays, selectOrderRound } from '../client/ourMomentsOrder';
 import { normalizeClientError } from '../client/problemDetails';
 import { createReferenceApis } from '../client/referenceFlow';
 import { appRoutePath } from '../client/routes';
@@ -25,7 +26,8 @@ import { useRemoteOurMomentsGame } from '../client/useRemoteCoupleGames';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
-import { CoupleGameModes, RemoteOurMomentsView } from './RemoteCoupleGames';
+import { LocalOrderGame, RemoteOurMomentsView } from './OurMomentsOrder';
+import { CoupleGameModes } from './RemoteCoupleGames';
 import { TaskBackLink } from './TaskBackButton';
 import { UiState } from './UiState';
 
@@ -188,7 +190,7 @@ function ActiveOurMomentsSessionView({
   if (snapshot.status === 'finished') {
     return (
       <section
-        className="our-moments-finish eimir-motion-success"
+        className="our-moments-finish eimir-motion-success eimir-motion-success-card"
         aria-labelledby="our-moments-finish-title"
       >
         <p className="eyebrow">{t('games.momentsGame.finishEyebrow')}</p>
@@ -240,7 +242,7 @@ function ActiveOurMomentsSessionView({
 
       {snapshot.status === 'match-reveal' && snapshot.revealedMatch ? (
         <section
-          className="our-moments-match-reveal eimir-motion-success"
+          className="our-moments-match-reveal eimir-motion-success eimir-motion-success-card"
           aria-live="polite"
           aria-labelledby="our-moments-match-title"
         >
@@ -326,7 +328,11 @@ async function loadDefaultSetup({
     spacesApi.getSpaceApiV1SpacesSpaceIdGet({ spaceId }),
   ]);
   const participants = orderParticipants(space.partners, currentAccountId);
-  const selected = selectOurMomentsRound(candidateSet.items);
+  // Up to five Moments from different days for "Was war zuerst?"; without
+  // three different days, Memory on one phone still has its three or four.
+  const ordered = selectOrderRound(candidateSet.items);
+  const selected =
+    ordered.length > 0 ? ordered : selectOurMomentsRound(candidateSet.items);
 
   if (!participants || selected.length < 3) {
     return ownPreparedSetup({ participants, moments: [] });
@@ -463,6 +469,7 @@ export function OurMomentsGamePage({
         <OurMomentsModes
           participants={setup.participants}
           moments={setup.moments}
+          onNewRound={() => void setupQuery.refetch()}
           apiBaseUrl={apiBaseUrl}
           accessToken={accessToken}
           spaceId={spaceId}
@@ -473,10 +480,70 @@ export function OurMomentsGamePage({
   );
 }
 
+type LocalMomentsGame = 'order' | 'memory';
+
+/** On one phone: "Was war zuerst?" or Memory (PO 2026-12-02). */
+function LocalMomentsGames({
+  participants,
+  moments,
+  onNewRound,
+}: {
+  participants: NonNullable<OurMomentsGameSetup['participants']>;
+  moments: OurMomentsGameSetup['moments'];
+  onNewRound: () => void;
+}) {
+  const { t } = useTranslation();
+  const canOrder =
+    distinctDays(moments.map((moment) => moment.effectiveDate)) >= 3;
+  const [game, setGame] = useState<LocalMomentsGame | null>(
+    canOrder ? null : 'memory',
+  );
+  const memorySetup = useMemo(
+    () => ({ participants, moments: selectOurMomentsRound(moments) }),
+    [participants, moments],
+  );
+  const roundKey = moments.map((moment) => moment.memoryId).join(':');
+
+  if (game === 'order') {
+    return (
+      <LocalOrderGame
+        key={roundKey}
+        moments={moments}
+        onNewRound={onNewRound}
+      />
+    );
+  }
+  if (game === 'memory') {
+    return <OurMomentsSessionView setup={memorySetup} />;
+  }
+  return (
+    <section className="order-choice" aria-labelledby="order-choice-title">
+      <h2 id="order-choice-title">{t('games.momentsOrder.chooseTitle')}</h2>
+      <button
+        type="button"
+        className="order-choice-option order-choice-primary"
+        onClick={() => setGame('order')}
+      >
+        <strong>{t('games.momentsOrder.title')}</strong>
+        <span>{t('games.momentsOrder.chooseOrderBody')}</span>
+      </button>
+      <button
+        type="button"
+        className="order-choice-option"
+        onClick={() => setGame('memory')}
+      >
+        <strong>{t('games.momentsOrder.chooseMemory')}</strong>
+        <span>{t('games.momentsOrder.chooseMemoryBody')}</span>
+      </button>
+    </section>
+  );
+}
+
 /** #2048: one phone together or each partner on their own phone. */
 function OurMomentsModes({
   participants,
   moments,
+  onNewRound,
   apiBaseUrl,
   accessToken,
   spaceId,
@@ -484,6 +551,7 @@ function OurMomentsModes({
 }: {
   participants: NonNullable<OurMomentsGameSetup['participants']>;
   moments: OurMomentsGameSetup['moments'];
+  onNewRound: () => void;
   apiBaseUrl: string;
   accessToken: string;
   spaceId: string;
@@ -506,7 +574,11 @@ function OurMomentsModes({
       partnerName={partner.displayName}
       remote={remote}
       renderLocal={() => (
-        <OurMomentsSessionView setup={{ participants, moments }} />
+        <LocalMomentsGames
+          participants={participants}
+          moments={moments}
+          onNewRound={onNewRound}
+        />
       )}
       renderRemote={(onNewGame) => (
         <RemoteOurMomentsView

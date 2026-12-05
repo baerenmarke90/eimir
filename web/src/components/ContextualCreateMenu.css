@@ -38,3 +38,100 @@
 .contextual-create-choice:is(:active, [data-control-pressed]) {
   background: var(--color-surface-subtle);
 }
+
+/* "Spielen" below the create choices (Product Owner, 2026-12-03): starting a
+   game is not adding something new, so it is its own section. */
+.contextual-create-section {
+  margin-top: var(--space-6);
+}
+
+.contextual-create-section-title {
+  margin: 0 0 var(--space-3);
+  font: var(--font-action-label);
+  font-weight: 700;
+}
+
+button.contextual-create-choice {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.contextual-create-choice > .contextual-create-chevron {
+  width: var(--space-5);
+  height: var(--space-5);
+  flex: 0 0 var(--space-5);
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+}
+
+.contextual-create-game {
+  align-items: flex-start;
+}
+
+/* The game's picture from the Games overview, in its tone. */
+.contextual-create-game-art {
+  display: grid;
+  width: var(--space-10);
+  height: var(--space-10);
+  flex: 0 0 var(--space-10);
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--color-person-blue-surface);
+}
+
+.contextual-create-game-art[data-tone="warm"] {
+  background: var(--color-person-rose-surface);
+}
+
+.contextual-create-game-art[data-tone="shared"] {
+  background: linear-gradient(
+    160deg,
+    var(--color-person-rose-surface),
+    var(--color-person-blue-surface)
+  );
+}
+
+.contextual-create-game-art .wir-game-art svg {
+  width: 2rem;
+  height: 1.25rem;
+}
+
+.contextual-create-game-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.contextual-create-game-description {
+  color: var(--color-text-muted);
+  font: var(--font-supporting-copy);
+}
+
+/* The step's Back keeps the 44 px target and overhangs the gutter. */
+.contextual-create-back.back-link {
+  min-width: var(--touch-target-web);
+  min-height: var(--touch-target-web);
+  margin: calc(var(--space-2) * -1) 0 calc(var(--space-2) * -1)
+    calc(var(--space-3) * -1);
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--color-text);
+}
+
+.contextual-create-back.back-link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Disclose option 3 (Motion Contract 4.2): the one bounded size transition
+   while the sheet swaps its view; clipped, at most --duration-transition,
+   and never with reduced motion (the owner then sets no height). */
+.contextual-create-views[data-resizing] {
+  overflow: clip;
+  transition: height var(--duration-transition) var(--easing-standard);
+}

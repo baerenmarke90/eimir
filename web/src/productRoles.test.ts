@@ -23,7 +23,7 @@ const root = css.match(/:root \{([^}]+)\}/)?.[1] ?? '';
 function property(name: string, block = root): string {
   const match = block.match(new RegExp(`--${name}:\\s*([^;]+);`));
   if (!match) throw new Error(`Missing product role: ${name}`);
-  return match[1].trim();
+  return match[1].replace(/\s+/g, ' ').trim();
 }
 
 function resolvedColor(scheme: 'light' | 'dark', role: string): string {
@@ -53,10 +53,10 @@ describe('Product Reference v1 visual roles', () => {
     const heading = tokens.typography.heading2.$value;
     const sizeRem = Number.parseFloat(heading.fontSize) / 16;
     expect(property('font-personal-heading')).toBe(
-      `${tokens.font.weight.semibold.$value} ${sizeRem}rem / ${heading.lineHeight} "Literata", "Georgia", serif`,
+      `${tokens.font.weight.semibold.$value} ${sizeRem}rem / ${heading.lineHeight} "Literata", "Literata Fallback", "Literata Fallback Noto", "Georgia", serif`,
     );
     expect(property('font-utility-heading')).toBe(
-      `${tokens.font.weight.semibold.$value} ${sizeRem}rem / ${heading.lineHeight} "Instrument Sans", "Arial", sans-serif`,
+      `${tokens.font.weight.semibold.$value} ${sizeRem}rem / ${heading.lineHeight} "Instrument Sans", "Instrument Sans Fallback", "Instrument Sans Fallback Roboto", "Arial", sans-serif`,
     );
     expect(property('font-content-heading')).toContain('"Literata"');
     expect(property('font-section-heading')).toContain('"Instrument Sans"');

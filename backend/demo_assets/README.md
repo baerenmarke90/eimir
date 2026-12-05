@@ -8,6 +8,7 @@ The files in this directory are the reproducible local media set for the canonic
 - Preferred providers are Pexels and Pixabay, but provider branding alone is **not** sufficient evidence that a file may be committed to this public repository.
 - The current set uses historical Pixabay files published before **2019-01-09**. Pixabay's current terms describe those older files as CC0 content; the manifest therefore records `CC0 1.0 Universal` plus the Pixabay terms URL as the licensing basis.
 - Do not assume current Pixabay or Pexels standard-license images may be redistributed as standalone repository files. Check the actual terms that apply to the selected asset before adding it.
+- Wikimedia Commons files (`source_provider` `wikimedia-commons`) are accepted only when the file page marks them CC0 or public domain, so no attribution or share-alike duty travels with the fixture. The manifest records the file page as `source_page_url` and `license_basis_url`; `eimir.demo.assets` rejects any other Commons license.
 - Avoid identifiable people, trademarks, logos, or other third-party rights unless those rights have been reviewed separately.
 - Never hotlink a provider CDN from demo data. `source_page_url` is provenance only.
 - Never download stock media during container startup or demo reset.

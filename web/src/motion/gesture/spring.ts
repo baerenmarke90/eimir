@@ -59,3 +59,80 @@ export function sampleSpring(
 export function springDuration(frames: readonly number[]): number {
   return Math.max(0, frames.length - 1) * SPRING_FRAME_MS;
 }
+
+export interface SpringValue {
+  /** The value shown right now. */
+  readonly value: number;
+  /** Stops the settle where it is and returns that value (a new grab). */
+  stop(): number;
+}
+
+/**
+ * Settles one number from `from` to `to` with the settle spring, starting
+ * with the release `velocity` (px/ms), and hands each frame's value to
+ * `write`. For owners whose moved value is not a plain `transform` (a CSS
+ * custom property that several properties read): the gesture writes the
+ * same value while the finger is down. `stop()` keeps the current value, so
+ * the element can be caught mid-settle. Without `requestAnimationFrame` or
+ * with reduced motion the target is written at once.
+ */
+export function settleValue(
+  from: number,
+  to: number,
+  velocity: number,
+  write: (value: number) => void,
+  options: {
+    clamp?: boolean;
+    reducedMotion?: boolean;
+    onDone?: () => void;
+  } = {},
+): SpringValue {
+  let value = from;
+  let frame = 0;
+  const finish = () => {
+    value = to;
+    write(to);
+    options.onDone?.();
+  };
+  const handle: SpringValue = {
+    get value() {
+      return value;
+    },
+    stop() {
+      if (frame && typeof cancelAnimationFrame === 'function')
+        cancelAnimationFrame(frame);
+      frame = 0;
+      return value;
+    },
+  };
+  if (
+    options.reducedMotion ||
+    typeof requestAnimationFrame !== 'function' ||
+    Math.abs(from - to) < 0.5
+  ) {
+    finish();
+    return handle;
+  }
+  const frames = sampleSpring(
+    from,
+    to,
+    velocity,
+    SETTLE_SPRING,
+    options.clamp ?? false,
+  );
+  let start = -1;
+  const tick = (now: number) => {
+    if (start < 0) start = now;
+    const index = Math.floor((now - start) / SPRING_FRAME_MS);
+    if (index >= frames.length - 1) {
+      frame = 0;
+      finish();
+      return;
+    }
+    value = frames[index];
+    write(value);
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  return handle;
+}

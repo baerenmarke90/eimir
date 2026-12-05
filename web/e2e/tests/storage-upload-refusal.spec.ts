@@ -89,7 +89,7 @@ test('a photo the full storage refuses keeps the draft and the rest saves', asyn
   // the words and the other photo stay.
   await page.locator('.photo-draft-stage-remove').first().click();
   await expect(tiles).toHaveCount(1);
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/memories\/composer-created-memories$/);
   const saved = state.resources.get('memories/composer-created-memories');
   if (!saved) throw new Error('The confirmed Memory must be readable.');

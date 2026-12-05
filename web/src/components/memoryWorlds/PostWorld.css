@@ -27,7 +27,7 @@
 .memory-post-world {
   --memory-post-hand: "Caveat", var(--font-display);
   --memory-post-type: "Courier Prime", "Courier New", monospace;
-  --memory-post-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .25 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --memory-post-grain: url("./art/paper-grain.svg");
   /* Shadows are mixed from one warm near-black; highlights from white. */
   --memory-post-shade: #120d08;
   --memory-post-sheen: #fff;
@@ -45,23 +45,17 @@
   --memory-post-desk-edge: #7a512f;
   /* Enamel mailbox. */
   --memory-post-enamel: #3f7d76;
-  --memory-post-enamel-light: #79b2a6;
   --memory-post-enamel-deep: #24504b;
-  --memory-post-enamel-gloss: rgb(255 255 255 / 30%);
   --memory-post-chip: #2b2622;
-  --memory-post-chip-rim: #e9e1cf;
   --memory-post-brass-hi: #f3dc9b;
   --memory-post-brass: #c99b4b;
   --memory-post-brass-deep: #7f5b22;
-  --memory-post-rivet-hi: #f6f1e6;
   --memory-post-rivet: #a9b3ad;
   --memory-post-rivet-lo: #4b5651;
   --memory-post-plate: #f4ecd9;
   --memory-post-plate-ink: #24504b;
-  --memory-post-slot: #17130f;
   --memory-post-cavity: #120f0c;
   --memory-post-flag: #c8432f;
-  --memory-post-flag-deep: #8f2a1d;
   /* Paper. */
   --memory-post-paper: #f3e9d2;
   --memory-post-paper-age: rgb(176 140 82 / 30%);
@@ -79,6 +73,8 @@
   --memory-post-greeting: #a8352b;
   --memory-post-greeting-ink: #fff6e8;
   --memory-post-photo-filter: sepia(0.14) saturate(0.9) contrast(0.97);
+  /* The painted mailbox and flag, dimmed with the room at night. */
+  --memory-post-art-filter: none;
   /* Stamp. */
   --memory-post-stamp-paper: #fbf6ea;
   --memory-post-stamp-ink: #fbf6ea;
@@ -154,9 +150,8 @@
   --memory-post-desk-grain: rgb(0 0 0 / 26%);
   --memory-post-desk-edge: #2f1f14;
   --memory-post-enamel: #2f625c;
-  --memory-post-enamel-light: #578f85;
   --memory-post-enamel-deep: #18393a;
-  --memory-post-enamel-gloss: rgb(255 214 160 / 22%);
+  --memory-post-art-filter: brightness(0.7) saturate(0.88) sepia(0.12);
   --memory-post-plate: #d6ccb6;
   --memory-post-paper: #d6cbb2;
   --memory-post-paper-age: rgb(110 84 46 / 36%);
@@ -197,9 +192,8 @@
     --memory-post-desk-grain: rgb(0 0 0 / 26%);
     --memory-post-desk-edge: #2f1f14;
     --memory-post-enamel: #2f625c;
-    --memory-post-enamel-light: #578f85;
     --memory-post-enamel-deep: #18393a;
-    --memory-post-enamel-gloss: rgb(255 214 160 / 22%);
+    --memory-post-art-filter: brightness(0.7) saturate(0.88) sepia(0.12);
     --memory-post-plate: #d6ccb6;
     --memory-post-paper: #d6cbb2;
     --memory-post-paper-age: rgb(110 84 46 / 36%);
@@ -381,127 +375,35 @@
   background: color-mix(in srgb, var(--memory-post-shade) 30%, transparent);
   filter: blur(9px);
 }
-.memory-post-box-roof {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: -9px;
-  inset-inline: -8px;
-  block-size: 30px;
-  border-radius: 16px 16px 6px 6px;
-  background:
-    linear-gradient(
-      100deg,
-      transparent 10%,
-      var(--memory-post-enamel-gloss) 18%,
-      transparent 28%
-    ),
-    linear-gradient(
-      var(--memory-post-enamel-light),
-      var(--memory-post-enamel) 55%,
-      var(--memory-post-enamel-deep)
-    );
-  box-shadow:
-    0 3px 0 var(--memory-post-enamel-deep),
-    0 6px 7px color-mix(in srgb, var(--memory-post-shade) 26%, transparent);
-}
 .memory-post-box-shell {
   position: absolute;
   z-index: 1;
   inset: 0;
-  border-radius: 16px 16px 12px 12px;
-  background:
-    /* A few chips in the enamel. */
-    radial-gradient(
-      circle at 9% 84%,
-      var(--memory-post-chip) 0 2px,
-      var(--memory-post-chip-rim) 2.5px 3.2px,
-      transparent 3.7px
-    ),
-    radial-gradient(
-      circle at 93% 52%,
-      var(--memory-post-chip) 0 1.4px,
-      var(--memory-post-chip-rim) 1.9px 2.5px,
-      transparent 3px
-    ),
-    radial-gradient(
-      circle at 22% 22%,
-      var(--memory-post-chip) 0 1px,
-      var(--memory-post-chip-rim) 1.5px 2px,
-      transparent 2.4px
-    ),
-    linear-gradient(
-      100deg,
-      transparent 6%,
-      var(--memory-post-enamel-gloss) 14%,
-      transparent 24%
-    ),
-    linear-gradient(
-      90deg,
-      transparent 70%,
-      color-mix(in srgb, var(--memory-post-enamel-deep) 55%, transparent)
-    ),
-    var(--memory-post-enamel);
-  box-shadow:
-    inset 0 0 0 2px
-    color-mix(in srgb, var(--memory-post-enamel-deep) 55%, transparent),
-    inset 3px 0 0
-    color-mix(in srgb, var(--memory-post-enamel-light) 50%, transparent),
-    inset 0 -6px 0
-    color-mix(in srgb, var(--memory-post-enamel-deep) 70%, transparent);
 }
-.memory-post-rivets {
+/* The painted mailbox, roof included (ART.md, "Hero objects"); the plate,
+   the slot's opening and the door are laid over it where it has them. */
+.memory-post-box-shell::before {
+  content: "";
   position: absolute;
-  inset: 0;
-  --memory-post-rivet-dot: radial-gradient(
-    circle at 40% 38%,
-    var(--memory-post-rivet-hi) 0 0.8px,
-    var(--memory-post-rivet) 2px,
-    var(--memory-post-rivet-lo) 3px,
-    transparent 3.5px
-  );
-  background:
-    var(--memory-post-rivet-dot) 8px 26px / 8px 8px no-repeat,
-    var(--memory-post-rivet-dot) calc(100% - 8px) 26px / 8px 8px no-repeat,
-    var(--memory-post-rivet-dot) 8px calc(100% - 10px) / 8px 8px no-repeat,
-    var(--memory-post-rivet-dot) calc(100% - 8px) calc(100% - 10px) / 8px 8px
-    no-repeat;
+  inset: -9px -8px 0;
+  background: url("./art/post-box.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-post-art-filter);
 }
 .memory-post-slot {
   position: absolute;
   inset-block-start: 34px;
   inset-inline: 38px;
   block-size: 10px;
-  border-radius: 5px;
-  background: var(--memory-post-slot);
-  box-shadow:
-    inset 0 2px 3px var(--memory-post-void),
-    0 1px 0 color-mix(in srgb, var(--memory-post-enamel-light) 70%, transparent);
 }
 /* The brass lip above the slot, with a screw at each end. */
+/* The brass lip above the slot, cut from the painting so it can lift. */
 .memory-post-slot-lip {
   position: absolute;
   inset-block-start: -10px;
   inset-inline: -10px;
   block-size: 9px;
-  border-radius: 4px 4px 1px 1px;
-  background:
-    radial-gradient(
-      circle at 6px 50%,
-      var(--memory-post-brass-deep) 0 1.6px,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at calc(100% - 6px) 50%,
-      var(--memory-post-brass-deep) 0 1.6px,
-      transparent 2px
-    ),
-    linear-gradient(
-      var(--memory-post-brass-hi),
-      var(--memory-post-brass) 55%,
-      var(--memory-post-brass-deep)
-    );
-  box-shadow: 0 1px 1px
-    color-mix(in srgb, var(--memory-post-shade) 40%, transparent);
+  background: url("./art/post-lip.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-post-art-filter);
   transform-origin: 50% 0;
 }
 .memory-post-plate {
@@ -545,8 +447,10 @@
   font-style: italic;
   letter-spacing: 0.02em;
 }
+/* Inside the box, over the painted door frame: seen when the door opens. */
 .memory-post-cavity {
   position: absolute;
+  z-index: 1;
   inset-block-end: 16px;
   inset-inline: 18px;
   block-size: 86px;
@@ -619,28 +523,10 @@
   -webkit-backface-visibility: hidden;
 }
 .memory-post-door-face {
-  background:
-    linear-gradient(
-      100deg,
-      transparent 8%,
-      var(--memory-post-enamel-gloss) 16%,
-      transparent 26%
-    ),
-    linear-gradient(
-      color-mix(
-        in srgb,
-        var(--memory-post-enamel-light) 30%,
-        var(--memory-post-enamel)
-      ),
-      var(--memory-post-enamel)
-    );
-  box-shadow:
-    inset 0 0 0 2px
-    color-mix(in srgb, var(--memory-post-enamel-deep) 60%, transparent),
-    inset 0 0 0 7px var(--memory-post-enamel),
-    inset 0 0 0 8px
-    color-mix(in srgb, var(--memory-post-enamel-light) 55%, transparent),
-    0 2px 3px color-mix(in srgb, var(--memory-post-shade) 30%, transparent);
+  background: url("./art/post-door.webp") 0 0 / 100% 100% no-repeat;
+  box-shadow: 0 2px 3px
+    color-mix(in srgb, var(--memory-post-shade) 30%, transparent);
+  filter: var(--memory-post-art-filter);
 }
 .memory-post-door-inside {
   transform: rotateX(180deg);
@@ -654,63 +540,6 @@
         var(--memory-post-void)
       )
     );
-}
-.memory-post-door-knob {
-  position: absolute;
-  inset-block-start: 11px;
-  inset-inline-start: 50%;
-  translate: -50% 0;
-  inline-size: 38px;
-  block-size: 9px;
-  border-radius: 5px;
-  background: linear-gradient(
-    var(--memory-post-brass-hi),
-    var(--memory-post-brass) 50%,
-    var(--memory-post-brass-deep)
-  );
-  box-shadow:
-    0 3px 2px color-mix(in srgb, var(--memory-post-shade) 40%, transparent),
-    inset 0 -1px 0
-    color-mix(in srgb, var(--memory-post-brass-deep) 80%, transparent);
-}
-.memory-post-door-lock {
-  position: absolute;
-  inset-block-start: 40px;
-  inset-inline-start: 50%;
-  translate: -50% 0;
-  inline-size: 16px;
-  block-size: 16px;
-  border-radius: 50%;
-  background:
-    radial-gradient(
-      circle at 50% 38%,
-      var(--memory-post-slot) 0 2px,
-      transparent 2.4px
-    ),
-    linear-gradient(var(--memory-post-slot), var(--memory-post-slot)) 50% 62% /
-    2px 5px no-repeat,
-    radial-gradient(
-      circle at 40% 35%,
-      var(--memory-post-brass-hi),
-      var(--memory-post-brass) 55%,
-      var(--memory-post-brass-deep)
-    );
-  box-shadow: 0 1px 1px
-    color-mix(in srgb, var(--memory-post-shade) 40%, transparent);
-}
-.memory-post-hinge {
-  position: absolute;
-  z-index: 3;
-  inset-block-end: 13px;
-  inset-inline: 30px;
-  block-size: 6px;
-  background:
-    linear-gradient(var(--memory-post-brass-hi), var(--memory-post-brass-deep))
-    0 0 / 22px 100% no-repeat,
-    linear-gradient(var(--memory-post-brass-hi), var(--memory-post-brass-deep))
-    100% 0 / 22px 100% no-repeat;
-  border-radius: 3px;
-  pointer-events: none;
 }
 
 /* The red flag on the side: up means post is waiting. */
@@ -732,14 +561,8 @@
   inset-inline-start: calc(50% - 3px);
   inline-size: 6px;
   block-size: 66px;
-  border-radius: 3px;
-  background: linear-gradient(
-    90deg,
-    var(--memory-post-flag),
-    var(--memory-post-flag-deep)
-  );
-  box-shadow: 1px 2px 3px
-    color-mix(in srgb, var(--memory-post-shade) 30%, transparent);
+  background: url("./art/post-flag-arm.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-post-art-filter);
 }
 .memory-post-flag-plate {
   position: absolute;
@@ -747,31 +570,14 @@
   inset-inline-start: 3px;
   inline-size: 32px;
   block-size: 20px;
-  border-radius: 2px 6px 6px 2px;
-  background:
-    linear-gradient(
-      170deg,
-      color-mix(in srgb, var(--memory-post-sheen) 22%, transparent),
-      transparent 45%
-    ),
-    var(--memory-post-flag);
-  box-shadow:
-    inset 0 -2px 0 var(--memory-post-flag-deep),
-    1px 2px 3px color-mix(in srgb, var(--memory-post-shade) 30%, transparent);
+  background: url("./art/post-flag-plate.webp") 0 0 / 100% 100% no-repeat;
   transform-origin: 0 50%;
 }
 .memory-post-flag-hub {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 40% 35%,
-    var(--memory-post-brass-hi),
-    var(--memory-post-brass) 55%,
-    var(--memory-post-brass-deep)
-  );
-  box-shadow: 0 1px 2px
-    color-mix(in srgb, var(--memory-post-shade) 40%, transparent);
+  background: url("./art/post-flag-hub.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-post-art-filter);
 }
 
 /* A new letter dropping through the slot. */
@@ -1646,6 +1452,10 @@
     rotate(calc(var(--memory-post-cr, 0) * 1deg))
     scale(var(--memory-post-cs, 1));
 }
+/* The card held over the shoebox mouth, on top of the carry transform. */
+.memory-post-card[data-near] .memory-post-carry {
+  scale: 0.8;
+}
 .memory-post-turn {
   position: absolute;
   inset: 0;
@@ -2055,6 +1865,8 @@
   /* The card on the desk overlaps the rim a little. */
   margin-block-start: -22px;
 }
+/* The painted shoebox (ART.md, "Hero objects"): lid, inner back wall and
+   front wall are separate pieces so the lid can lift and the front dip. */
 .memory-post-shoebox-lid {
   position: absolute;
   z-index: 1;
@@ -2062,31 +1874,19 @@
   inset-inline: 10px -6px;
   block-size: 34px;
   rotate: 5deg;
-  border-radius: 4px;
-  background: linear-gradient(
-    var(--memory-post-kraft-hi),
-    var(--memory-post-kraft) 30%,
-    var(--memory-post-kraft-deep)
-  );
-  box-shadow:
-    inset 0 -5px 0 var(--memory-post-kraft-deep),
-    0 4px 6px color-mix(in srgb, var(--memory-post-shade) 22%, transparent);
+  background: url("./art/post-lid.webp") 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(
+      0 4px 5px color-mix(in srgb, var(--memory-post-shade) 22%, transparent)
+    )
+    var(--memory-post-art-filter);
 }
 .memory-post-shoebox-back {
   position: absolute;
   z-index: 1;
   inset-block: 12px 0;
   inset-inline: 0;
-  border-radius: 3px 3px 0 0;
-  background: linear-gradient(
-    color-mix(
-      in srgb,
-      var(--memory-post-kraft-inside) 70%,
-      var(--memory-post-kraft)
-    ),
-    var(--memory-post-kraft-inside)
-  );
-  box-shadow: inset 0 2px 0 var(--memory-post-kraft-hi);
+  background: url("./art/post-shoebox-back.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-post-art-filter);
 }
 .memory-post-shoebox-cards {
   position: absolute;
@@ -2138,6 +1938,16 @@
     ),
     var(--memory-post-paper);
 }
+/* A filed photo keeps its picture, framed like the flying card's front. */
+.memory-post-boxed .memory-world-photo {
+  position: absolute;
+  inset: 4px;
+  inline-size: auto;
+  block-size: auto;
+  aspect-ratio: auto;
+  border-radius: 1px;
+  filter: var(--memory-post-photo-filter);
+}
 /* Writing side up: plain card with its stamp in the corner. */
 .memory-post-boxed[data-side="back"] {
   background:
@@ -2170,27 +1980,19 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 2px 2px 6px 6px;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 3px,
-      color-mix(in srgb, var(--memory-post-kraft-deep) 14%, transparent) 3px 4px
-    ),
-    var(--memory-post-grain),
-    linear-gradient(
-      var(--memory-post-kraft),
-      color-mix(
-        in srgb,
-        var(--memory-post-kraft) 80%,
-        var(--memory-post-kraft-deep)
-      )
-    );
-  box-shadow:
-    inset 0 3px 0 var(--memory-post-kraft-hi),
-    inset 0 -4px 0 var(--memory-post-kraft-deep),
-    0 10px 14px color-mix(in srgb, var(--memory-post-shade) 28%, transparent);
+  background: none;
+  box-shadow: 0 10px 14px
+    color-mix(in srgb, var(--memory-post-shade) 28%, transparent);
   cursor: pointer;
+}
+/* The painted front wall dims at night; the label on it keeps its own colours. */
+.memory-post-shoebox-front::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("./art/post-shoebox-front.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-post-art-filter);
 }
 .memory-post-shoebox-front:disabled {
   cursor: default;
@@ -2309,18 +2111,17 @@
     animation: eimir-motion-memory-post-envelope-away
       var(--memory-post-away-duration) var(--memory-post-curve-away) both;
   }
-  /* Carried by the finger, sprung back, or lifted and sunk into the box. */
-  .memory-post-card[data-carry="drag"] .memory-post-carry {
-    transition: transform var(--memory-post-drag-duration)
+  /* Carried by the finger 1:1 and sprung back with its release velocity
+     (both written by PostWorld.tsx, Motion Contract 4.6); over the shoebox
+     it shrinks a little; lifted and sunk into the box on the clock. */
+  .memory-post-card .memory-post-carry {
+    transition: scale var(--memory-post-drag-duration)
       var(--memory-world-easing-out);
   }
-  .memory-post-card[data-carry="spring"] .memory-post-carry {
-    transition: transform var(--memory-post-spring-duration)
-      var(--memory-post-curve-spring);
-  }
   .memory-post-card[data-carry="lift"] .memory-post-carry {
-    transition: transform var(--memory-post-lift-duration)
-      var(--memory-post-curve-lift);
+    transition:
+      transform var(--memory-post-lift-duration) var(--memory-post-curve-lift),
+      scale var(--memory-post-lift-duration) var(--memory-post-curve-lift);
   }
   .memory-post-card[data-carry="sink"] .memory-post-carry {
     transition: transform var(--memory-post-sink-duration)
@@ -2373,10 +2174,21 @@
       var(--memory-post-wobble-duration) var(--memory-world-easing-out)
       var(--memory-post-wobble-delay) both;
   }
+  /* The filed card lands on the box floor: the box gives a little under it
+     while its lid closes again. */
+  .memory-post-scene[data-phase="delivering"] .memory-post-shoebox {
+    animation: eimir-motion-memory-post-box-settle
+      var(--memory-post-settle-duration) var(--memory-world-easing-out) both;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .memory-post-slot-drop {
     display: none;
+  }
+  /* Without the flight the read card fades calmly into the box. */
+  .memory-post-boxed[data-fresh] {
+    animation: eimir-motion-memory-post-filed-in
+      var(--memory-post-filed-fade-duration) var(--memory-world-easing-out) both;
   }
 }
 

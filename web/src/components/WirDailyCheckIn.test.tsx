@@ -26,10 +26,13 @@ import {
 import type { DailyCheckInsApi } from '../api/generated/apis/DailyCheckInsApi';
 import type { DailyCheckInTodayView } from '../api/generated/models/DailyCheckInTodayView';
 import type { DailyVibe } from '../api/generated/models/DailyVibe';
-import { dailyCheckInTodayQueryKey } from '../client/dailyCheckIn';
+import {
+  DAILY_CHECK_IN_REFRESH_INTERVAL_MS,
+  dailyCheckInTodayQueryKey,
+} from '../client/dailyCheckIn';
+import { PrimaryTabActiveContext } from '../client/primaryTabActive';
 import { ClientProblemError } from '../client/problemDetails';
 import { SNACKBAR_EVENT, type SnackbarEventDetail } from '../client/snackbar';
-import { rememberCheckInRow } from '../client/wirCheckInPrompt';
 import dailyVibe from '../i18n/locales/dailyVibe';
 import wirCheckIn from '../i18n/locales/wirCheckIn';
 import { resetChoreographiesForTests } from '../motion/choreography';
@@ -169,7 +172,6 @@ type HarnessProps = {
   spaceId?: string;
   vibeEnabled?: boolean;
   energyEnabled?: boolean;
-  promptBesidePlus?: boolean;
 };
 
 /** Renders the hook output the way TodayPage wires it to the avatar pair. */
@@ -179,7 +181,6 @@ function Harness({
   spaceId = 'space-1',
   vibeEnabled = true,
   energyEnabled = true,
-  promptBesidePlus = false,
 }: HarnessProps) {
   const checkIn = useWirDailyCheckIn({
     api,
@@ -188,7 +189,6 @@ function Harness({
     partnerName: 'Ben',
     vibeEnabled,
     energyEnabled,
-    promptBesidePlus,
   });
   const [partnerOpen, setPartnerOpen] = useState(false);
   if (!checkIn) return <p data-testid="wir-checkin-inactive" />;
@@ -204,8 +204,6 @@ function Harness({
         ref={checkIn.ownAction.ref}
         onClick={checkIn.ownAction.onActivate}
       />
-      {checkIn.ownBadge}
-      {checkIn.ownPrompt}
       <button
         type="button"
         data-testid="partner-trigger"
@@ -213,7 +211,7 @@ function Harness({
         aria-label={checkIn.partnerAriaLabel ?? 'partner'}
         onClick={() => setPartnerOpen(true)}
       />
-      {checkIn.partnerBadge}
+      {checkIn.band(() => setPartnerOpen(true))}
       {checkIn.panel}
       {partnerOpen ? checkIn.partnerBlock : null}
       <div data-testid="announcement">{checkIn.announcement}</div>
@@ -280,124 +278,208 @@ function payloads(update: ReturnType<typeof vi.fn>) {
   return update.mock.calls.map((call) => call[0].dailyCheckInUpdate);
 }
 
-describe('WirDailyCheckIn daily invitation beside the plus', () => {
-  const PROMPT_DAY_KEY = 'eimir.wir.checkInPromptDay:account-1:space-1';
+describe('WirDailyCheckIn live refresh (#2548 P8)', () => {
+  it('repeats the read only while Wir is shown and reads again on return', async () => {
+    const { api, get } = apiFor(projection());
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      shouldAdvanceTime: true,
+    });
+    try {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const view = (shown: boolean) => (
+        <QueryClientProvider client={queryClient}>
+          <PrimaryTabActiveContext.Provider value={shown}>
+            <Harness api={api} />
+          </PrimaryTabActiveContext.Provider>
+        </QueryClientProvider>
+      );
+      const { rerender } = render(view(true));
+      await loaded();
+      const reads = () => get.mock.calls.length;
+      const initial = reads();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DAILY_CHECK_IN_REFRESH_INTERVAL_MS);
+      });
+      expect(reads()).toBe(initial + 1);
+
+      rerender(view(false));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(
+          DAILY_CHECK_IN_REFRESH_INTERVAL_MS * 4,
+        );
+      });
+      expect(reads()).toBe(initial + 1);
+
+      rerender(view(true));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(reads()).toBe(initial + 2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DAILY_CHECK_IN_REFRESH_INTERVAL_MS);
+      });
+      expect(reads()).toBe(initial + 3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('WirDailyCheckIn day band', () => {
   const promptLine = () => screen.queryByTestId('wir-checkin-own-prompt');
+  const NONE = { state: 'NO_CHECK_IN' } as const;
 
-  function onDay(day: string, values: { ownVibe?: DailyVibe } = {}) {
-    return {
-      ...projection(values),
-      checkedOn: new Date(`${day}T00:00:00.000Z`),
-    };
-  }
+  it('is one prompt across the band while neither of the two said anything', async () => {
+    const { api } = apiFor(
+      projection({ partnerVibe: NONE, partnerEnergy: NONE }),
+    );
+    renderCheckIn({ api });
+    await loaded();
+    const band = screen.getByTestId('wir-day-band');
+    expect(band.getAttribute('data-layout')).toBe('solo');
+    expect(promptLine()?.textContent).toBe(`+ ${wirCheckIn.ownPrompt}`);
+    expect(band.querySelector('.wir-day-divider')).toBeNull();
+    expect(screen.queryByTestId('wir-checkin-partner-badge')).toBeNull();
+    fireEvent.click(promptLine() as HTMLElement);
+    expect(screen.getByTestId('wir-checkin-panel')).toBeTruthy();
+  });
 
-  it('invites beside the plus without holding the row open, then leaves after its hold', async () => {
-    const { api } = apiFor(onDay('2026-11-22'));
+  it('keeps both halves when the partner said something and the own half is empty', async () => {
+    const { api } = apiFor(projection());
+    renderCheckIn({ api });
+    await loaded();
+    const band = screen.getByTestId('wir-day-band');
+    expect(band.getAttribute('data-layout')).toBe('split');
+    expect(band.querySelector('.wir-day-divider')).not.toBeNull();
+    expect(promptLine()?.textContent).toBe(`+ ${wirCheckIn.ownPrompt}`);
+    // The band appeared split: nothing arrives.
+    expect(band.querySelector('.is-arriving')).toBeNull();
+  });
+
+  it('lets the partner half arrive when the first value of the day splits the band', async () => {
+    const { api } = apiFor(
+      projection({ partnerVibe: NONE, partnerEnergy: NONE }),
+    );
+    const { queryClient } = renderCheckIn({ api });
+    await loaded();
+    expect(screen.getByTestId('wir-day-band').getAttribute('data-layout')).toBe(
+      'solo',
+    );
+    act(() => {
+      queryClient.setQueryData(
+        dailyCheckInTodayQueryKey('account-1', 'space-1'),
+        {
+          projection: projection({
+            ownVibe: 'GOOD',
+            partnerVibe: NONE,
+            partnerEnergy: NONE,
+          }),
+          etag: '"today:2"',
+        },
+      );
+    });
+    const band = screen.getByTestId('wir-day-band');
+    await waitFor(() => expect(band.getAttribute('data-layout')).toBe('split'));
+    expect(band.querySelector('.wir-day-divider.is-arriving')).not.toBeNull();
+    expect(
+      screen
+        .getByTestId('wir-checkin-partner-badge')
+        .closest('.wir-day-half')
+        ?.classList.contains('is-arriving'),
+    ).toBe(true);
+  });
+
+  it('keeps the invitation in the own half while the day has no value', async () => {
+    const { api } = apiFor(projection());
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout'],
       shouldAdvanceTime: true,
     });
     try {
-      renderCheckIn({ api, promptBesidePlus: true });
+      renderCheckIn({ api });
       const line = await screen.findByTestId('wir-checkin-own-prompt');
-      expect(line.textContent).toBe(wirCheckIn.ownPrompt);
-      const badge = screen.getByTestId('wir-checkin-own-badge');
-      // The row is closed while the line shows, so nothing below it moves
-      // when the line leaves.
-      expect(badge.getAttribute('data-empty')).toBe('true');
-      expect(badge.textContent).toBe('');
-      expect(window.localStorage.getItem(PROMPT_DAY_KEY)).toBe('2026-11-22');
-
+      expect(line.textContent).toContain(wirCheckIn.ownPrompt);
+      expect(screen.getByTestId('wir-checkin-own-badge').contains(line)).toBe(
+        true,
+      );
+      // It does not leave after a while: the half never stands empty.
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(3600);
+        await vi.advanceTimersByTimeAsync(10_000);
       });
-      expect(promptLine()).toBeNull();
-      expect(badge.getAttribute('data-empty')).toBe('true');
+      expect(promptLine()).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('does not invite again on a later opening of the same day', async () => {
-    window.localStorage.setItem(PROMPT_DAY_KEY, '2026-11-22');
-    const { api } = apiFor(onDay('2026-11-22'));
-    renderCheckIn({ api, promptBesidePlus: true });
+  it('shows the values instead of the invitation once the day has one', async () => {
+    const { api } = apiFor(projection({ ownVibe: 'GOOD' }));
+    renderCheckIn({ api });
     await loaded();
     expect(promptLine()).toBeNull();
+    expect(
+      screen
+        .getByTestId('wir-checkin-own-badge')
+        .querySelector('[data-vibe-icon="GOOD"]'),
+    ).not.toBeNull();
   });
 
-  it('invites again on the next day', async () => {
-    window.localStorage.setItem(PROMPT_DAY_KEY, '2026-11-21');
-    const { api } = apiFor(onDay('2026-11-22'));
-    renderCheckIn({ api, promptBesidePlus: true });
-    expect(await screen.findByTestId('wir-checkin-own-prompt')).not.toBeNull();
-    expect(window.localStorage.getItem(PROMPT_DAY_KEY)).toBe('2026-11-22');
-  });
-
-  it('uses up the day without a line when another device already checked in', async () => {
-    const { api } = apiFor(onDay('2026-11-22', { ownVibe: 'GOOD' }));
-    renderCheckIn({ api, promptBesidePlus: true });
-    await loaded();
-    await waitFor(() =>
-      expect(window.localStorage.getItem(PROMPT_DAY_KEY)).toBe('2026-11-22'),
-    );
-    expect(promptLine()).toBeNull();
-  });
-
-  it('does not show the line from a cached read that a fresh read contradicts', async () => {
-    const { api } = apiFor(onDay('2026-11-22', { ownVibe: 'GOOD' }));
+  it('never shows the invitation from a cached read that a fresh read contradicts for long', async () => {
+    const { api } = apiFor(projection({ ownVibe: 'GOOD' }));
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     queryClient.setQueryData(
       dailyCheckInTodayQueryKey('account-1', 'space-1'),
-      { projection: onDay('2026-11-22'), etag: '"cached"' },
+      { projection: projection(), etag: '"cached"' },
     );
     render(
       <QueryClientProvider client={queryClient}>
-        <Harness api={api} promptBesidePlus />
+        <Harness api={api} />
       </QueryClientProvider>,
     );
-    expect(promptLine()).toBeNull();
-    await waitFor(() =>
-      expect(
-        screen
-          .getByTestId('wir-checkin-own-badge')
-          .querySelector('[data-vibe-icon="GOOD"]'),
-      ).not.toBeNull(),
-    );
-    expect(promptLine()).toBeNull();
+    await waitFor(() => expect(promptLine()).toBeNull());
   });
 
-  it('reserves the row while loading only when today already showed a mark', async () => {
-    const pending = {
-      getDailyCheckInTodayRaw: vi.fn(() => new Promise(() => undefined)),
-    } as unknown as DailyCheckInsApi;
-    const placeholder = () =>
-      document.querySelector('.wir-checkin-badge[data-placeholder]');
-
-    const emptyDay = renderCheckIn({ api: pending, promptBesidePlus: true });
-    expect(placeholder()).toBeNull();
-    emptyDay.unmount();
-
-    rememberCheckInRow('account-1', 'space-1', true);
-    renderCheckIn({ api: pending, promptBesidePlus: true });
-    expect(placeholder()).not.toBeNull();
+  it('puts the own half first and the partner half second in one band', async () => {
+    const { api } = apiFor(projection({ ownVibe: 'GOOD' }));
+    renderCheckIn({ api });
+    await loaded();
+    const band = screen.getByTestId('wir-day-band');
+    const halves = band.querySelectorAll('.wir-checkin-badge');
+    expect(halves).toHaveLength(2);
+    expect(halves[0]).toBe(screen.getByTestId('wir-checkin-own-badge'));
+    expect(halves[1]).toBe(screen.getByTestId('wir-checkin-partner-badge'));
+    // The portraits speak for the band; it adds no second set of controls.
+    expect(band.getAttribute('aria-hidden')).toBe('true');
+    for (const button of band.querySelectorAll('button'))
+      expect(button.tabIndex).toBe(-1);
   });
 
-  it('ends for the day when the check-in is opened', async () => {
-    const { api } = apiFor(onDay('2026-11-22'));
-    renderCheckIn({ api, promptBesidePlus: true });
-    await screen.findByTestId('wir-checkin-own-prompt');
-    fireEvent.click(screen.getByTestId('own-trigger'));
-    expect(promptLine()).toBeNull();
+  it('opens the own sheet from the own half and the partner sheet from the partner half', async () => {
+    const { api } = apiFor(projection());
+    renderCheckIn({ api });
+    await loaded();
+    const [ownHalf, partnerHalf] = screen
+      .getByTestId('wir-day-band')
+      .querySelectorAll('button');
+    fireEvent.click(ownHalf);
+    expect(
+      screen.getByTestId('own-trigger').getAttribute('aria-expanded'),
+    ).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
     await waitFor(() =>
       expect(
         screen.getByTestId('own-trigger').getAttribute('aria-expanded'),
       ).toBe('false'),
     );
-    expect(promptLine()).toBeNull();
+    fireEvent.click(partnerHalf);
+    expect(
+      await screen.findByTestId('wir-checkin-partner-block'),
+    ).not.toBeNull();
   });
 });
 
@@ -425,7 +507,7 @@ describe('WirDailyCheckIn badges and accessible names', () => {
     const { api } = apiFor(projection({ partnerNote: 'Must stay hidden' }));
     renderCheckIn({ api });
     const own = await screen.findByTestId('wir-checkin-own-badge');
-    expect(own.textContent).toBe(`+ ${wirCheckIn.ownPrompt}`);
+    expect(own.textContent).toBe(`+ ${wirCheckIn.ownPrompt}`);
     expect(own.querySelector('[data-vibe-icon]')).toBeNull();
     expect(own.querySelector('.daily-energy-battery-icon')).toBeNull();
     expect(screen.getByTestId('own-trigger').getAttribute('aria-label')).toBe(
@@ -502,7 +584,7 @@ describe('WirDailyCheckIn badges and accessible names', () => {
     );
   });
 
-  it('renders no partner badge or block content for NO_CHECK_IN', async () => {
+  it('holds the partner half with a quiet line and no block content for NO_CHECK_IN', async () => {
     const { api } = apiFor(
       projection({
         ownEnergy: 60,
@@ -512,7 +594,10 @@ describe('WirDailyCheckIn badges and accessible names', () => {
     );
     renderCheckIn({ api });
     await loaded();
-    expect(screen.queryByTestId('wir-checkin-partner-badge')).toBeNull();
+    const half = screen.getByTestId('wir-checkin-partner-badge');
+    expect(half.getAttribute('data-state')).toBe('none');
+    expect(half.querySelector('.wir-day-none')).not.toBeNull();
+    expect(half.textContent).toBe('');
     expect(
       screen.getByTestId('partner-trigger').getAttribute('aria-label'),
     ).toBe(fill(wirCheckIn.partnerNoneAria, { name: 'Ben' }));
@@ -687,7 +772,7 @@ describe('WirDailyCheckIn panel', () => {
     ) as unknown as DailyCheckInsApi['getDailyCheckInTodayRaw'];
     renderCheckIn({ api });
     const placeholder = document.querySelector(
-      '.wir-checkin-badge-own[data-placeholder]',
+      '.wir-day-band[data-placeholder]',
     );
     expect(placeholder).not.toBeNull();
     expect(placeholder?.getAttribute('aria-hidden')).toBe('true');
@@ -1934,25 +2019,5 @@ describe('WirDailyCheckIn when Wir is left', () => {
     await comeBack();
     expect(expanded()).toBe('true');
     expect(await screen.findByText(wirCheckIn.saveError)).not.toBeNull();
-  });
-
-  it('retires the invitation instead of flying it later', async () => {
-    renderKept({ api: apiFor(projection()).api, promptBesidePlus: true });
-    await screen.findByTestId('wir-checkin-own-prompt');
-    await leave();
-    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
-    await comeBack();
-    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
-    quiet();
-  });
-
-  it('does not use up the invitation while a swipe only previews Wir', async () => {
-    surface.setAttribute('data-primary-tab-dragging', 'true');
-    renderKept({ api: apiFor(projection()).api, promptBesidePlus: true });
-    await loaded();
-    await settleDom();
-    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
-    await swipe(false);
-    await screen.findByTestId('wir-checkin-own-prompt');
   });
 });

@@ -2,20 +2,49 @@ import { expect, type Page } from '@playwright/test';
 import contextTags from '../../src/i18n/locales/contextTags';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import photoPlaces from '../../src/i18n/locales/photoPlaces';
 import { expectNaturalTextReflow } from './addAction';
 
-/** Current readers own Back in their native header; other Story owners retain the shell. */
+/**
+ * Current readers own Back in their native header; other Story owners retain
+ * the shell. A create task that was just left still sinks away for a moment in
+ * its inert exit layer (Motion Contract 4.2, `task-close`); its controls are
+ * never a target.
+ */
 export function storyDetailBack(page: Page) {
   return page.locator(
-    '.composer-header .task-back-control:visible, .shell-detail-back:visible',
+    ':is(.composer-header .task-back-control, .shell-detail-back):visible:not(.motion-task-exit-layer *)',
   );
+}
+
+/**
+ * The moment editor starts compact: day, places, people, tags, feeling and
+ * milestone appear after its "add more" tool. Other composers have no such
+ * tool, so this is a no-op there.
+ */
+export async function revealMomentMore(page: Page): Promise<void> {
+  // Only the moment editor's own tool; plan editors have a "more" sheet.
+  const more = page
+    .locator('.moment-editor .composer-tool-row')
+    .getByRole('button', { name: momentEditor.more, exact: true });
+  // The editor may still be rendering right after navigation.
+  if (new URL(page.url()).pathname === '/story/memories/new')
+    await more
+      .or(page.locator('.moment-editor-unfolded, .couple-experience-compose'))
+      .first()
+      .waitFor();
+  if (await more.isVisible()) {
+    await more.click();
+    await expect(more).toHaveCount(0);
+  }
 }
 
 /** Open optional tag writing through the same visible Add action as a person. */
 export async function showContextTags(page: Page): Promise<void> {
   const input = page.getByLabel(contextTags.newLabel, { exact: true });
   if (!(await input.isVisible())) {
+    await revealMomentMore(page);
     const tool = page
       .locator('.composer-tool-row button')
       .filter({ has: page.locator('.eimir-icon-tag') });
@@ -28,6 +57,7 @@ export async function showContextTags(page: Page): Promise<void> {
 }
 
 export async function showMemoryDetails(page: Page): Promise<void> {
+  await revealMomentMore(page);
   if (await page.locator('.page-composer').count()) return;
   await showContextTags(page);
 }
@@ -73,6 +103,7 @@ export async function showHeartEmotions(page: Page): Promise<void> {
 
 /** A bounded Place task keeps the same editor behind its localized toolbar entry. */
 export async function openComposerPlace(page: Page): Promise<void> {
+  await revealMomentMore(page);
   const tool = page
     .locator('.composer-tool-row button')
     .filter({ has: page.locator('.eimir-icon-orte') });
@@ -91,6 +122,7 @@ export async function showComposerDate(
     .getByLabel(label, { exact: true })
     .and(page.locator('input'));
   if (!(await input.isVisible())) {
+    await revealMomentMore(page);
     const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     await page
       .getByRole('button', { name: new RegExp(`^${escaped}:`) })

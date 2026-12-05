@@ -3,6 +3,7 @@ import type { DailyCheckInsApi } from '../api/generated/apis/DailyCheckInsApi';
 import type { DailyCheckInTodayView } from '../api/generated/models/DailyCheckInTodayView';
 import {
   DAILY_CHECK_IN_REFRESH_INTERVAL_MS,
+  dailyCheckInLiveRefreshOptions,
   dailyCheckInTodayQueryKey,
   dailyCheckInTodayQueryOptions,
   loadDailyCheckInToday,
@@ -56,12 +57,30 @@ describe('DailyCheckIn web query contract', () => {
   it('keeps an active Today surface converged with partner Daily Check-in changes', () => {
     const api = {} as DailyCheckInsApi;
     const options = dailyCheckInTodayQueryOptions(api, 'account-1', 'space-1');
-
-    expect(options.refetchInterval).toBe(DAILY_CHECK_IN_REFRESH_INTERVAL_MS);
-    expect(options.refetchInterval).toBe(5_000);
-    expect(options.refetchIntervalInBackground).toBe(false);
+    // The main read follows mount, focus and reconnect; it never polls.
+    expect('refetchInterval' in options).toBe(false);
     expect(options.refetchOnWindowFocus).toBe('always');
     expect(options.refetchOnReconnect).toBe('always');
+
+    const live = dailyCheckInLiveRefreshOptions(
+      api,
+      'account-1',
+      'space-1',
+      true,
+    );
+    expect(live.queryKey).toEqual(options.queryKey);
+    expect(live.refetchInterval).toBe(DAILY_CHECK_IN_REFRESH_INTERVAL_MS);
+    expect(live.refetchInterval).toBe(5_000);
+    expect(live.refetchIntervalInBackground).toBe(false);
+    expect(live.notifyOnChangeProps).toEqual([]);
+  });
+
+  it('stops the periodic read while Wir is not shown (#2548 P8)', () => {
+    const api = {} as DailyCheckInsApi;
+    expect(
+      dailyCheckInLiveRefreshOptions(api, 'account-1', 'space-1', false)
+        .refetchInterval,
+    ).toBe(false);
   });
 
   it('preserves the exact ETag and sends it unchanged as If-Match', async () => {

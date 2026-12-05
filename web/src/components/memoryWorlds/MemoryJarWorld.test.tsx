@@ -107,6 +107,10 @@ function drawnTag() {
   return screen.getByRole('button', { name: jar.tag.drawnLabel });
 }
 
+function againTag() {
+  return screen.getByRole('button', { name: jar.tag.againLabel });
+}
+
 /** The world's own live region (a loading photo may have one too). */
 function announcement() {
   return root().querySelector(':scope > [role="status"]')?.textContent ?? '';
@@ -122,6 +126,43 @@ function hapticKinds() {
 
 function diaryLink(title: string) {
   return screen.getByRole('link', { name: fill(jar.diaryNamed, { title }) });
+}
+
+/** Long enough for the next animation frame under the faked clock. */
+const FRAME_MS = 40;
+
+/** The longest settle spring (90 frames at 60 Hz), with a margin. */
+const SETTLE_MAX_MS = 1600;
+
+/** Today's slip in the page, with a box for the slip and the jar (jsdom has no layout). */
+function slipInPage() {
+  vi.setSystemTime(new Date(2026, 10, 25, 12, 0));
+  window.localStorage.setItem(
+    JAR_DRAW_KEY,
+    JSON.stringify({ day: '2026-11-25', key: 'a' }),
+  );
+  renderJar();
+  const paper = document.querySelector<HTMLElement>(
+    '.memory-jar-drawn .memory-jar-paper',
+  );
+  const jarEl = document.querySelector<HTMLElement>('.memory-jar-jar');
+  if (!paper || !jarEl) throw new Error('no slip');
+  paper.getBoundingClientRect = () =>
+    ({ left: 20, top: 400, width: 300, height: 300 }) as DOMRect;
+  jarEl.getBoundingClientRect = () =>
+    ({ left: 60, top: 0, width: 148.8, height: 204.6 }) as DOMRect;
+  return { paper, back: screen.getByRole('button', { name: jar.backLabel }) };
+}
+
+/** Where the drawn slip's paper is pulled to (px), or null at rest. */
+function paperY() {
+  const paper = document.querySelector<HTMLElement>(
+    '.memory-jar-drawn .memory-jar-paper',
+  );
+  const match = /translate3d\([-\d.]+px, ([-\d.]+)px/u.exec(
+    paper?.style.transform ?? '',
+  );
+  return match ? Number(match[1]) : null;
 }
 
 afterEach(() => {
@@ -199,6 +240,32 @@ describe('the Glas memory world', () => {
     ).toBe('a');
   });
 
+  it('fades the drawn slip into the page with reduced motion, nothing moves', () => {
+    const animate = vi.fn(
+      () =>
+        ({
+          finished: Promise.resolve(),
+          cancel: () => {},
+        }) as unknown as Animation,
+    );
+    HTMLElement.prototype.animate = animate;
+    try {
+      renderJar();
+      fireEvent.click(drawTag());
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.contexts[0]).toBe(
+        document.querySelector('.memory-jar-drawn'),
+      );
+      expect(animate.mock.calls[0]).toEqual([
+        [{ opacity: 0 }, { opacity: 1 }],
+        expect.objectContaining({ duration: JAR_TIMING.calmFade }),
+      ]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+
   it('draws with a tap on the jar', () => {
     renderJar();
     fireEvent.click(jarGroup());
@@ -241,7 +308,7 @@ describe('the Glas memory world', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('puts the slip back into the jar, but draws no second slip today', () => {
+  it("puts the slip back; shaking brings out today's slip again, no other", () => {
     renderJar();
     fireEvent.click(drawTag());
     const back = screen.getByRole('button', { name: jar.backLabel });
@@ -252,12 +319,63 @@ describe('the Glas memory world', () => {
     expect(
       JSON.parse(window.localStorage.getItem(JAR_DRAW_KEY) ?? '{}').returned,
     ).toBe(true);
-    // Keyboard focus comes back to the jar's tag, which says: tomorrow again.
-    expect(document.activeElement).toBe(drawnTag());
+    // Keyboard focus comes back to the jar's tag: today's slip, again.
+    expect(document.activeElement).toBe(againTag());
     expect(root().dataset.drawn).toBeUndefined();
+    vi.mocked(haptic).mockClear();
+    fireEvent.click(againTag());
+    expect(hapticKinds()).toEqual(['commit']);
+    expect(announcement()).toBe(
+      fill(jar.announce.again, { title: 'Thank you' }),
+    );
+    expect(diaryLink('Thank you')).toBeTruthy();
+    expect(
+      JSON.parse(window.localStorage.getItem(JAR_DRAW_KEY) ?? '{}'),
+    ).toEqual(expect.objectContaining({ key: 'a', returned: false }));
+    // Out again, it refuses as before.
     fireEvent.click(drawnTag());
     expect(announcement()).toBe(jar.drawnNote);
+    expect(diaryLink('Thank you')).toBeTruthy();
+    // Back once more, and again it is the same slip.
+    fireEvent.click(screen.getByRole('button', { name: jar.backLabel }));
+    fireEvent.click(jarGroup());
+    expect(diaryLink('Thank you')).toBeTruthy();
+  });
+
+  it("refuses when today's slip is back but gone from the diary", () => {
+    fakeClock();
+    vi.setSystemTime(new Date(2026, 10, 25, 12, 0));
+    window.localStorage.setItem(
+      JAR_DRAW_KEY,
+      JSON.stringify({ day: '2026-11-25', key: 'gone', returned: true }),
+    );
+    renderJar();
+    fireEvent.click(drawnTag());
+    expect(hapticKinds()).toEqual(['refuse']);
+    expect(announcement()).toBe(jar.drawnNote);
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it("brings today's slip out again with the draw motion", () => {
+    window.localStorage.setItem(
+      JAR_DRAW_KEY,
+      JSON.stringify({ day: '2026-11-25', key: 'c', returned: true }),
+    );
+    motionAllowed();
+    fakeClock();
+    vi.setSystemTime(new Date(2026, 10, 25, 12, 0));
+    renderJar();
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(againTag());
+    advance(JAR_TIMING.hardShake);
+    expect(root().dataset.phase).toBe('popping');
+    expect(hapticKinds()).toEqual(['press']);
+    advance(JAR_TIMING.popToStage);
+    expect(root().dataset.phase).toBe('stage');
+    expect(hapticKinds()).toEqual(['press', 'commit']);
+    expect(announcement()).toBe(
+      fill(jar.announce.again, { title: 'Moved in together' }),
+    );
   });
 
   it('draws at once when the phone is shaken with reduced motion', () => {
@@ -314,9 +432,14 @@ describe('the Glas memory world with motion', () => {
     fireEvent.click(tag);
     expect(hapticKinds()).toEqual(['press']);
 
+    // From the first shake on, the next slip's picture is being decoded.
+    expect(document.querySelector('.memory-jar-preload')).toBeTruthy();
     advance(JAR_TIMING.hardShake);
     expect(root().dataset.phase).toBe('popping');
-    expect(document.querySelector('.memory-jar-flying')).toBeTruthy();
+    // The drawn slip stays in the pile until it rises from there.
+    expect(document.querySelectorAll('.memory-jar-slip')).toHaveLength(
+      SLIP_COUNT_MIN,
+    );
     expect(tag.getAttribute('aria-disabled')).toBe('true');
     expect(
       JSON.parse(window.localStorage.getItem(JAR_DRAW_KEY) ?? '{}').key,
@@ -326,6 +449,9 @@ describe('the Glas memory world with motion', () => {
 
     advance(JAR_TIMING.popToStage - JAR_TIMING.popHaptic);
     const stage = screen.getByRole('dialog', { name: jar.stage });
+    expect(document.querySelectorAll('.memory-jar-slip')).toHaveLength(
+      SLIP_COUNT_MIN - 1,
+    );
     expect(stage.getAttribute('aria-modal')).toBe('true');
     expect(root().dataset.phase).toBe('stage');
     expect(announcement()).toBe(
@@ -335,8 +461,13 @@ describe('the Glas memory world with motion', () => {
     expect(document.activeElement).toBe(close);
     const paper = stage.querySelector<HTMLElement>('.memory-jar-paper');
     expect(paper?.dataset.state).toBe('unfolding');
+    expect(document.querySelector('.memory-jar-drawn')).toBeNull();
     advance(JAR_TIMING.stageUnfolded);
     expect(paper?.dataset.state).toBe('open');
+    // At rest, the slip's place in the page is prepared: unseen and inert.
+    const prepared = document.querySelector<HTMLElement>('.memory-jar-drawn');
+    expect(prepared?.dataset.landing).toBe('true');
+    expect(prepared?.hasAttribute('inert')).toBe(true);
     expect(hapticKinds()).toEqual(['press', 'commit', 'threshold', 'moment']);
 
     // Tab stays inside the dialog.
@@ -350,14 +481,86 @@ describe('the Glas memory world with motion', () => {
     // Escape lays the slip down below the jar; focus returns to the tag.
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(stage.dataset.step).toBe('closing');
+    expect(root().dataset.laying).toBe('true');
     expect(
       document.querySelector('.memory-jar-scene')?.getAttribute('data-resize'),
     ).toBe('shrink');
+    // The page's slip waits unseen until the stage's slip lies on it.
+    expect(
+      document.querySelector<HTMLElement>('.memory-jar-drawn')?.dataset.landing,
+    ).toBe('true');
     advance(JAR_TIMING.stageClose);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(root().dataset.phase).toBe('idle');
+    expect(root().dataset.laying).toBeUndefined();
+    expect(
+      document.querySelector<HTMLElement>('.memory-jar-drawn')?.dataset.landing,
+    ).toBeUndefined();
     expect(document.activeElement).toBe(drawnTag());
     expect(diaryLink('Thank you')).toBeTruthy();
+  });
+
+  it('plays the take-out as one timeline and lays it down from wherever it is', () => {
+    motionAllowed();
+    fakeClock();
+    // A layout for jsdom: every element is a 340 × 450 box.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(340);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(450);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 25,
+      top: 200,
+      width: 340,
+      height: 450,
+    } as DOMRect);
+    const played: {
+      el: Element;
+      keyframes: Keyframe[];
+      cancel: ReturnType<typeof vi.fn>;
+    }[] = [];
+    HTMLElement.prototype.animate = function animate(
+      this: HTMLElement,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+    ) {
+      const cancel = vi.fn();
+      played.push({ el: this, keyframes: keyframes as Keyframe[], cancel });
+      return {
+        startTime: null,
+        currentTime: JAR_TIMING.stageUnfolded / 2,
+        finished: new Promise(() => {}),
+        cancel,
+      } as unknown as Animation;
+    };
+    try {
+      renderJar();
+      fireEvent.click(drawTag());
+      advance(JAR_TIMING.hardShake + JAR_TIMING.popToStage);
+      const stage = screen.getByRole('dialog', { name: jar.stage });
+      const paper = stage.querySelector('.memory-jar-paper');
+      const opening = played.filter((call) => stage.contains(call.el));
+      // Scrim, paper, two flaps, two shadows and two attachments.
+      expect(opening).toHaveLength(8);
+      const paperFrames = opening.find((call) => call.el === paper)?.keyframes;
+      expect(paperFrames?.[0].transform).toMatch(/scale\(0\.\d+, 0\.\d+\)/u);
+      expect(paperFrames?.at(-1)?.transform).toContain('scale(1.0000, 1.0000)');
+
+      // Laid down halfway: the opening stops where it is, the laying down
+      // starts from exactly there.
+      fireEvent.keyDown(window, { key: 'Escape' });
+      for (const call of opening) expect(call.cancel).toHaveBeenCalled();
+      const laying = played.slice(opening.length);
+      expect(laying).toHaveLength(8);
+      const layFrames = laying.find((call) => call.el === paper)?.keyframes;
+      const halfway = opening.find((call) => call.el === paper)?.keyframes;
+      const middle = halfway?.[Math.round((halfway.length - 1) / 2)];
+      expect(layFrames?.[0].transform).toBe(middle?.transform);
+      expect(layFrames?.at(-1)?.transform).toContain('rotate(-1.00deg)');
+      advance(JAR_TIMING.stageClose);
+      // The laying down ends on its own clock (its finished promise).
+      expect(screen.getByRole('dialog', { name: jar.stage })).toBeTruthy();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+      vi.restoreAllMocks();
+    }
   });
 
   it('opens the lid after four turns of the finger', () => {
@@ -453,7 +656,7 @@ describe('the Glas memory world with motion', () => {
     expect(
       JSON.parse(window.localStorage.getItem(JAR_DRAW_KEY) ?? '{}').returned,
     ).toBe(true);
-    expect(document.activeElement).toBe(drawnTag());
+    expect(document.activeElement).toBe(againTag());
     expect(
       document.querySelector('.memory-jar-scene')?.getAttribute('data-resize'),
     ).toBe('grow');
@@ -483,7 +686,7 @@ describe('the Glas memory world with motion', () => {
     fireEvent.pointerMove(back, { ...pointer, clientX: 170, clientY: 360 });
     expect(root().dataset.phase).toBe('returning');
     fireEvent.pointerUp(back, { ...pointer, clientX: 170, clientY: 360 });
-    advance(JAR_TIMING.springBack + 50);
+    advance(SETTLE_MAX_MS);
     expect(root().dataset.phase).toBe('idle');
     expect(diaryLink('Thank you')).toBeTruthy();
 
@@ -494,6 +697,97 @@ describe('the Glas memory world with motion', () => {
     fireEvent.click(back);
     advance(JAR_TIMING.fold + JAR_TIMING.carry + JAR_TIMING.dropDone + 100);
     expect(root().dataset.phase).toBe('idle');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('folds on when the slip is flung up, even short of the commit distance', () => {
+    motionAllowed();
+    fakeClock();
+    const { back } = slipInPage();
+    const pointer = { pointerId: 8, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(back, { ...pointer, clientX: 170, clientY: 400 });
+    advance(16);
+    fireEvent.pointerMove(back, { ...pointer, clientX: 170, clientY: 380 });
+    advance(16);
+    fireEvent.pointerMove(back, { ...pointer, clientX: 170, clientY: 352 });
+    advance(16);
+    fireEvent.pointerUp(back, { ...pointer, clientX: 170, clientY: 340 });
+    // 60 px is far below the commit distance; the fling decides.
+    advance(JAR_TIMING.fold + 50);
+    expect(root().dataset.phase).toBe('carrying');
+    advance(JAR_TIMING.carry + JAR_TIMING.dropDone + 100);
+    expect(root().dataset.phase).toBe('idle');
+    expect(announcement()).toBe(jar.announce.back);
+  });
+
+  it('springs a slow, short pull back open', () => {
+    motionAllowed();
+    fakeClock();
+    const { back } = slipInPage();
+    const pointer = { pointerId: 9, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(back, { ...pointer, clientX: 170, clientY: 400 });
+    for (const y of [385, 370, 355, 340]) {
+      advance(200);
+      fireEvent.pointerMove(back, { ...pointer, clientX: 170, clientY: y });
+    }
+    advance(200);
+    fireEvent.pointerUp(back, { ...pointer, clientX: 170, clientY: 340 });
+    expect(root().dataset.phase).toBe('returning');
+    advance(SETTLE_MAX_MS);
+    expect(root().dataset.phase).toBe('idle');
+    expect(paperY()).toBeNull();
+    expect(diaryLink('Thank you')).toBeTruthy();
+  });
+
+  it('catches a slip that springs back and follows the finger from there', () => {
+    motionAllowed();
+    fakeClock();
+    const { back } = slipInPage();
+    const pointer = { pointerId: 10, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(back, { ...pointer, clientX: 170, clientY: 400 });
+    fireEvent.pointerMove(back, { ...pointer, clientX: 170, clientY: 300 });
+    advance(FRAME_MS);
+    expect(paperY()).toBeCloseTo(-100);
+    fireEvent.pointerUp(back, { ...pointer, clientX: 170, clientY: 300 });
+    advance(80);
+    const caughtAt = paperY() ?? 0;
+    expect(caughtAt).toBeGreaterThan(-100);
+    expect(caughtAt).toBeLessThan(0);
+    // The grab stops the spring where the slip is.
+    fireEvent.pointerDown(back, { ...pointer, clientX: 170, clientY: 500 });
+    advance(200);
+    expect(paperY()).toBeCloseTo(caughtAt, 0);
+    expect(root().dataset.phase).toBe('returning');
+    // …and the slip follows on from there without a jump.
+    fireEvent.pointerMove(back, { ...pointer, clientX: 170, clientY: 480 });
+    advance(FRAME_MS);
+    expect(paperY()).toBeCloseTo(caughtAt - 20, 0);
+    fireEvent.pointerUp(back, { ...pointer, clientX: 170, clientY: 480 });
+    advance(SETTLE_MAX_MS);
+    expect(root().dataset.phase).toBe('idle');
+  });
+
+  it('lets the slip follow the finger with reduced motion and lands it at once', () => {
+    fakeClock();
+    const { back } = slipInPage();
+    const pointer = { pointerId: 11, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(back, { ...pointer, clientX: 170, clientY: 400 });
+    fireEvent.pointerMove(back, { ...pointer, clientX: 170, clientY: 340 });
+    advance(FRAME_MS);
+    expect(root().dataset.phase).toBe('returning');
+    expect(paperY()).toBeCloseTo(-60);
+    // Short: back open at once, no spring.
+    fireEvent.pointerUp(back, { ...pointer, clientX: 170, clientY: 340 });
+    expect(root().dataset.phase).toBe('idle');
+    expect(paperY()).toBeNull();
+
+    // Far enough: back in the jar at once.
+    fireEvent.pointerDown(back, { ...pointer, clientX: 170, clientY: 400 });
+    fireEvent.pointerMove(back, { ...pointer, clientX: 170, clientY: 150 });
+    advance(FRAME_MS);
+    fireEvent.pointerUp(back, { ...pointer, clientX: 170, clientY: 150 });
+    expect(root().dataset.phase).toBe('idle');
+    expect(announcement()).toBe(jar.announce.back);
     expect(screen.queryByRole('link')).toBeNull();
   });
 

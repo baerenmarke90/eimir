@@ -696,7 +696,7 @@ test.describe('Cloud Onboarding Entry Flow (#622)', () => {
       }),
     );
 
-    const snackbar = page.locator('.snackbar');
+    const snackbar = page.getByTestId('snackbar');
     await expect(snackbar).toContainText(
       snackbarDe.snackbar.identityLinkUnusable,
     );

@@ -78,6 +78,7 @@ import { ProMark } from './ProMark';
 import { TaskOriginLink } from './TodayDestinationLink';
 import './SettingsPage.css';
 import './PartnerLocation.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 const PERMISSION_KEYS: Record<LocationPermission, string> = {
   granted: 'partnerLocation.permissionGranted',
@@ -661,11 +662,14 @@ export function PartnerLocationSettingsPage({
   }
 
   const header = (
-    <PageHeader
-      eyebrow={t('partnerLocation.settingsEyebrow')}
-      title={t('partnerLocation.settingsTitle')}
-      titleContext={<ProMark label={t('partnerLocation.pro')} />}
-    />
+    <>
+      <PageHeader
+        eyebrow={t('partnerLocation.settingsEyebrow')}
+        title={t('partnerLocation.settingsTitle')}
+        titleContext={<ProMark label={t('partnerLocation.pro')} />}
+      />
+      <FirstVisitTipSlot tip="partnerLocation" />
+    </>
   );
 
   if (status.kind === 'checking') {

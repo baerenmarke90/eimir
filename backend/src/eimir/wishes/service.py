@@ -52,7 +52,15 @@ from eimir.plans import resting
 from eimir.plans.models import Plan
 from eimir.wishes import concealment
 from eimir.wishes import reminders as wish_reminders
-from eimir.wishes.models import Wish, WishDateProposal, WishPayload, WishStatus, shared_privacy
+from eimir.wishes.models import (
+    Wish,
+    WishDateProposal,
+    WishFacts,
+    WishPayload,
+    WishStatus,
+    shared_privacy,
+    stored_facts,
+)
 
 _RECEIPT_RESOURCE_TYPE = CreateReceiptResourceType.WISH.value
 
@@ -132,6 +140,11 @@ def record_event(session: Session, wish: Wish, actor_id: UUID, event_type: Event
     )
 
 
+def _facts_fingerprint(facts: WishFacts | None) -> dict[str, object]:
+    stored = stored_facts(facts)
+    return {"facts": stored.model_dump(mode="json")} if stored is not None else {}
+
+
 def create_wish(
     session: Session,
     context: AuthorizationContext,
@@ -139,6 +152,7 @@ def create_wish(
     title: str,
     description: str | None = None,
     tags: list[str] | None = None,
+    facts: WishFacts | None = None,
     repeat_of: Wish | None = None,
 ) -> Wish:
     """Create a wish in the ``OPEN`` state.
@@ -163,6 +177,7 @@ def create_wish(
             title=_normalize_title(title),
             description=_normalize_description(description),
             tags=tags or [],
+            facts=stored_facts(facts),
         ),
     )
     session.add(wish)
@@ -180,6 +195,7 @@ def create_wish_once(
     title: str,
     description: str | None = None,
     tags: list[str] | None = None,
+    facts: WishFacts | None = None,
 ) -> WishCreateResult:
     """Create a Wish, or return the one an earlier request with this identity created.
 
@@ -189,7 +205,9 @@ def create_wish_once(
     retry from adding the same wish to the shared list twice.
     """
     if idempotency_key is None:
-        wish = create_wish(session, context, title=title, description=description, tags=tags)
+        wish = create_wish(
+            session, context, title=title, description=description, tags=tags, facts=facts
+        )
         return WishCreateResult(wish, created=True)
 
     normalized_title = _normalize_title(title)
@@ -200,6 +218,7 @@ def create_wish_once(
             "title": normalized_title,
             **({"description": normalized_description} if normalized_description else {}),
             **({"tags": tags} if tags else {}),
+            **_facts_fingerprint(facts),
         },
     )
     receipt_id = create_receipts.claim(
@@ -225,7 +244,12 @@ def create_wish_once(
         return WishCreateResult(wish, created=False)
 
     wish = create_wish(
-        session, context, title=normalized_title, description=normalized_description, tags=tags
+        session,
+        context,
+        title=normalized_title,
+        description=normalized_description,
+        tags=tags,
+        facts=facts,
     )
     create_receipts.attach(session, receipt_id, wish.id)
     return WishCreateResult(wish, created=True)
@@ -274,6 +298,7 @@ def repeat_wish_once(
             title=proposal_title,
             description=proposal_description,
             tags=proposal_tags,
+            facts=source.payload.facts,
             repeat_of=source,
         )
         return WishCreateResult(wish, created=True)
@@ -315,6 +340,7 @@ def repeat_wish_once(
         title=proposal_title,
         description=proposal_description,
         tags=proposal_tags,
+        facts=source.payload.facts,
         repeat_of=source,
     )
     create_receipts.attach(session, receipt_id, wish.id)
@@ -339,6 +365,7 @@ def update_wish(
     title: str | None = None,
     description: str | None = None,
     tags: list[str] | None = None,
+    facts: WishFacts | None = None,
 ) -> Wish:
     """Correct authored Wish content.
 
@@ -357,6 +384,7 @@ def update_wish(
             if "description" in changed_fields
             else wish.payload.description,
             "tags": tags if tags is not None else wish.payload.tags,
+            "facts": stored_facts(facts) if "facts" in changed_fields else wish.payload.facts,
         }
     )
 

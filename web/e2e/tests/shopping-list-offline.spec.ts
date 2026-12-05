@@ -1,11 +1,11 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { SNACKBAR_DURATION_MS } from '../../src/client/snackbar';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
-import { SNACKBAR_DURATION_MS } from '../../src/client/snackbar';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
 import { expectToday } from '../support/today';
 
@@ -272,7 +272,6 @@ async function installShoppingMocks(page: Page) {
           { moduleKey: 'keepsake', visible: true },
           { moduleKey: 'relationship_signal', visible: true },
           { moduleKey: 'monthly_highlights', visible: true },
-          { moduleKey: 'recent_shared', visible: true },
           { moduleKey: 'shared_story_summary', visible: true },
         ],
       });
@@ -1354,43 +1353,44 @@ test('suggestions and the finish action reflow at 320px with text enlarged to 20
   expect(results.violations).toEqual([]);
 });
 
-test('a checked entry glides into the cart, and with reduced motion it only appears there', async ({
+test('a checked entry reaches the cart with the cart Flight and no row glide; with reduced motion it only appears there', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installShoppingMocks(page);
   await signIn(page);
   await openList(page);
-  // The marker lives for a short time, so the style is read where it is seen.
-  const seenWith = (
-    property: 'animationName' | 'animationDuration',
-    value: string,
-  ) =>
-    page.waitForFunction(
-      ([name, expected]) => {
-        const element = document.querySelector('[data-arriving="true"]');
-        return (
-          element !== null &&
-          getComputedStyle(element)[name as 'animationName'] === expected
-        );
-      },
-      [property, value] as const,
+  // No list row travels into its new place (Product Owner, 2026-12-03,
+  // #2548): the checkbox feedback and the cart Flight carry the move.
+  const rowGlides = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.shared-list-items > li')].some(
+        (row) =>
+          row.hasAttribute('data-arriving') ||
+          row
+            .getAnimations()
+            .some(
+              (animation) =>
+                (animation as CSSAnimation).animationName ===
+                'eimir-motion-enter-travel',
+            ),
+      ),
     );
 
-  await page
-    .getByRole('button', {
-      name: m5s3.collection.markDone.replace('{{title}}', 'Brot'),
-    })
-    .click();
-  await seenWith('animationName', 'eimir-motion-enter-travel');
+  await markDoneButton(page, 'Brot').click();
+  await expect(page.locator('.shared-list-flight')).toHaveCount(1);
+  expect(await rowGlides()).toBe(false);
+  await expect(page.locator('.shared-list-flight')).toHaveCount(0);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page
-    .getByRole('button', {
-      name: m5s3.collection.markDone.replace('{{title}}', 'Äpfel'),
-    })
-    .click();
-  await seenWith('animationDuration', '0s');
+  await markDoneButton(page, 'Äpfel').click();
+  await expect(page.locator('.shared-list-flight')).toHaveCount(0);
+  expect(await rowGlides()).toBe(false);
+  // Both entries are in the cart all the same.
+  await page.locator('.shared-list-cartbar').click();
+  const cart = page.getByRole('dialog');
+  await expect(cart.getByText('Brot')).toBeVisible();
+  await expect(cart.getByText('Äpfel')).toBeVisible();
 });
 
 for (const view of [
@@ -1639,7 +1639,9 @@ test('with reduced motion the checked entry simply appears in the cart: no flyin
   await markDoneButton(page, 'Brot').click();
 
   await expect(page.locator('.shared-list-cartbar')).toBeVisible();
-  await expect(page.locator('[data-arriving="true"]')).toHaveCount(1);
+  await expect(page.locator('.shared-list-items [data-arriving]')).toHaveCount(
+    0,
+  );
   await expect(page.locator('.shared-list-flight')).toHaveCount(0);
   // The entry is in the cart all the same.
   await page.locator('.shared-list-cartbar').click();

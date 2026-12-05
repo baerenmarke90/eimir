@@ -94,11 +94,22 @@ export const BOOK_SPECIES = [
   'MOONFLOWER',
 ] as const satisfies readonly GardenSpecies[];
 
+/**
+ * Unlocks the garden no longer shows (Product Owner 2026-12-04: no bench).
+ * The server may still grant them; the client never announces or lists them.
+ */
+export const RETIRED_UNLOCKS = [
+  'BENCH',
+] as const satisfies readonly GardenUnlock[];
+
+export function isRetired(unlock: GardenUnlock): boolean {
+  return (RETIRED_UNLOCKS as readonly GardenUnlock[]).includes(unlock);
+}
+
 /** Unlocks that are things in the garden (the rest are new seeds). */
 export const FINDS = [
   'PATH',
   'POND',
-  'BENCH',
   'TREE',
   'MORE_ROOM',
   'BIRDHOUSE',

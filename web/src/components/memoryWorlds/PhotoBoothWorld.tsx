@@ -16,8 +16,13 @@
  * remembers, opening the memory in the diary.
  *
  * Gestures (Motion Contract 4.6): the coin follows the finger and the wet
- * strip swings from it. Their non-gesture alternatives are the coin as a
- * button (tap, Enter, Space) and the strip drying by itself. Subtle haptics
+ * strip swings from it, 1:1 and written once per frame without a React
+ * render per move. Both give way with the shared rubber-band at their edges
+ * and settle on the sampled spring with their release velocity; grabbing a
+ * settling coin or strip stops it where it is. With reduced motion they
+ * still track the finger and only the settle is instant. Their non-gesture
+ * alternatives are the coin as a button (tap, Enter, Space) and the strip
+ * drying by itself. Subtle haptics
  * mark the countdown, each shot and the finished strip. With reduced motion
  * a run shows its finished strip at once. A live region announces each
  * stage. The style switch sits right below the booth's heading.
@@ -43,6 +48,9 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useFitText } from '../../client/fitText';
 import { useTranslation } from '../../i18n';
+import { decideRelease, rubberBand } from '../../motion/gesture/follow';
+import { type SpringValue, settleValue } from '../../motion/gesture/spring';
+import { VelocityTracker } from '../../motion/gesture/velocity';
 import { type HapticKind, haptic } from '../../motion/haptics';
 import { observeVisibility } from '../../motion/visibility';
 import { KeepsakeStampMark } from '../DiscoverKeepsakes';
@@ -756,6 +764,7 @@ const BoothCamera = memo(function BoothCamera({ shot }: { shot: number }) {
         strokeWidth="0.6"
       />
       <circle className="memory-booth-led" cx="185" cy="18" r="3" />
+      <circle className="memory-booth-led-glow" cx="185" cy="18" r="3" />
       <text
         x="166"
         y="35"
@@ -1038,7 +1047,9 @@ function ModernBooth({
         data-digit={stage.kind === 'count' ? stage.digit : undefined}
       >
         <div className="memory-booth-sign" aria-hidden="true">
+          <span className="memory-booth-sign-bulbs" data-row="top" />
           {t('memoryWorlds.booth.modern.sign')}
+          <span className="memory-booth-sign-bulbs" data-row="bottom" />
         </div>
         <div className="memory-booth-panel" aria-hidden="true">
           <div className="memory-booth-window">
@@ -1250,6 +1261,8 @@ const COIN_DRAG_PX = 6;
 const COIN_SNAP_PX = 48;
 const WAVE_START_PX = 8;
 const SWING_MAX_DEG = 16;
+/** Finger travel per degree of swing. */
+const SWING_PX_PER_DEG = 5;
 /** A click right after a drag is not a tap. */
 const CLICK_GUARD_MS = 80;
 
@@ -1344,6 +1357,45 @@ function CabinSampleStrip() {
 
 const DIAL_MINUTES = [0, 1, 2, 3, 4];
 
+/** One coin drag; everything the moves need is measured at pointerdown. */
+interface CoinDrag {
+  id: number;
+  /** Client position at which the coin's offset is zero. */
+  originX: number;
+  originY: number;
+  downX: number;
+  downY: number;
+  lastX: number;
+  lastY: number;
+  moved: boolean;
+  /** The coin's centre at rest and the slot's centre, client px. */
+  restX: number;
+  restY: number;
+  slotX: number;
+  slotY: number;
+  /** Distance to the slot at the grab, and the closest during the drag. */
+  start: number;
+  closest: number;
+  /** Offsets within the scene; beyond them the coin rubber-bands. */
+  bounds: { minX: number; maxX: number; minY: number; maxY: number } | null;
+  vx: VelocityTracker;
+  vy: VelocityTracker;
+}
+
+/** One wave of the wet strip. */
+interface WaveDrag {
+  element: HTMLElement;
+  /** Client x at which the swing is zero. */
+  originX: number;
+  downX: number;
+  last: number;
+  id: number;
+  moved: boolean;
+  /** Drying waved since the last commit to React state. */
+  dried: number;
+  tracker: VelocityTracker;
+}
+
 /**
  * The old cabin from the station: drag the coin into the slot, the curtain
  * closes and four flashes shine through it, the development dial runs for a
@@ -1362,33 +1414,32 @@ function ClassicCabin({
   const [stage, setStage] = useState<CabinStage>({ kind: 'idle' });
   const [animated, setAnimated] = useState(true);
   const [viewing, setViewing] = useState<number | null>(null);
-  const [coinDrag, setCoinDrag] = useState<{ x: number; y: number } | null>(
-    null,
-  );
+  const [dragging, setDragging] = useState(false);
   const [nearSlot, setNearSlot] = useState(false);
   const [coinFlight, setCoinFlight] = useState<{ x: number; y: number } | null>(
     null,
   );
   const [coinBack, setCoinBack] = useState(false);
   const [wet, setWet] = useState(0);
-  const [swing, setSwing] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   const coinRef = useRef<HTMLButtonElement>(null);
   const slotRef = useRef<HTMLSpanElement>(null);
   const outRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
-  const coinStart = useRef<{
-    x: number;
-    y: number;
-    id: number;
-    moved: boolean;
-  } | null>(null);
-  const wave = useRef<{
-    x: number;
-    last: number;
-    id: number;
-    moved: boolean;
-  } | null>(null);
+  // The coin's offset from its rest place; written to `translate` directly.
+  const coinOffset = useRef({ x: 0, y: 0 });
+  const coinDrag = useRef<CoinDrag | null>(null);
+  const coinSettle = useRef<{ x: SpringValue; y: SpringValue } | null>(null);
+  const coinFrame = useRef(0);
+  const nearRef = useRef(false);
+  const wave = useRef<WaveDrag | null>(null);
+  // The fresh strip's swing in degrees; written to `--swing` directly.
+  const swingDeg = useRef(0);
+  const swingSettle = useRef<SpringValue | null>(null);
+  const swingFrame = useRef(0);
+  const wetRef = useRef(wet);
+  wetRef.current = wet;
   const suppressClick = useRef(false);
   const timers = useTimers();
   const revealStrip = useRevealStrip(outRef);
@@ -1444,15 +1495,89 @@ function ClassicCabin({
     haptic('commit');
   };
 
+  const writeCoin = () => {
+    const coin = coinRef.current;
+    if (!coin) return;
+    const { x, y } = coinOffset.current;
+    coin.style.translate = x === 0 && y === 0 ? '' : `${x}px ${y}px`;
+  };
+  const stopCoinSettle = () => {
+    const settle = coinSettle.current;
+    if (!settle) return;
+    coinSettle.current = null;
+    coinOffset.current = { x: settle.x.stop(), y: settle.y.stop() };
+  };
+  /** Back to rest on the settle spring, from the release velocity (px/ms). */
+  const settleCoin = (vx: number, vy: number, instant = false) => {
+    stopCoinSettle();
+    const reducedMotion = instant || prefersReducedMotion();
+    let running = 2;
+    const done = () => {
+      running -= 1;
+      if (running > 0) return;
+      coinSettle.current = null;
+      coinOffset.current = { x: 0, y: 0 };
+      writeCoin();
+    };
+    const offset = coinOffset.current;
+    const x = settleValue(
+      offset.x,
+      0,
+      vx,
+      (value) => {
+        coinOffset.current.x = value;
+        writeCoin();
+      },
+      { reducedMotion, onDone: done },
+    );
+    const y = settleValue(
+      offset.y,
+      0,
+      vy,
+      (value) => {
+        coinOffset.current.y = value;
+        writeCoin();
+      },
+      { reducedMotion, onDone: done },
+    );
+    if (running > 0) coinSettle.current = { x, y };
+  };
+  const setNear = (near: boolean) => {
+    if (near === nearRef.current) return;
+    nearRef.current = near;
+    // Only the threshold crossing renders, not every move.
+    setNearSlot(near);
+    if (near) haptic('threshold');
+  };
+
+  useEffect(
+    () => () => {
+      if (coinFrame.current) cancelAnimationFrame(coinFrame.current);
+      if (swingFrame.current) cancelAnimationFrame(swingFrame.current);
+      coinSettle.current?.x.stop();
+      coinSettle.current?.y.stop();
+      swingSettle.current?.stop();
+    },
+    [],
+  );
+
   const insert = () => {
     if (busyRef.current || strips.length === 0) return;
     busyRef.current = true;
     haptic('press');
+    stopCoinSettle();
+    if (coinFrame.current) cancelAnimationFrame(coinFrame.current);
+    coinFrame.current = 0;
+    coinDrag.current = null;
+    // The next strip hangs still.
+    stopSwingSettle();
+    swingDeg.current = 0;
+    wave.current = null;
     // Fly the coin from where it is into the slot.
     const coinBox = coinRef.current?.getBoundingClientRect();
     const slotBox = slotRef.current?.getBoundingClientRect();
     if (coinBox && slotBox) {
-      const offset = coinDrag ?? { x: 0, y: 0 };
+      const offset = coinOffset.current;
       setCoinFlight({
         x:
           slotBox.left +
@@ -1466,7 +1591,11 @@ function ClassicCabin({
           offset.y,
       });
     }
-    setCoinDrag(null);
+    // The flight's `translate` takes over from the offset the finger left.
+    coinOffset.current = { x: 0, y: 0 };
+    writeCoin();
+    setDragging(false);
+    nearRef.current = false;
     setNearSlot(false);
     const strip = latest ? (latest.strip + 1) % strips.length : 0;
     // A strip still lying below the chute goes into the tin first.
@@ -1502,81 +1631,233 @@ function ClassicCabin({
     }
   };
 
-  const slotDistance = (dx: number, dy: number) => {
-    const coinBox = coinRef.current?.getBoundingClientRect();
-    const slotBox = slotRef.current?.getBoundingClientRect();
-    if (!coinBox || !slotBox || !coinDrag) return Number.POSITIVE_INFINITY;
-    const x = coinBox.left + coinBox.width / 2 - coinDrag.x + dx;
-    const y = coinBox.top + coinBox.height / 2 - coinDrag.y + dy;
-    return Math.hypot(
-      x - (slotBox.left + slotBox.width / 2),
-      y - (slotBox.top + slotBox.height / 2),
+  /** Moves the coin to the pointer (1:1, rubber-banded at the scene's edges). */
+  const trackCoin = (drag: CoinDrag, clientX: number, clientY: number) => {
+    const dx = clientX - drag.originX;
+    const dy = clientY - drag.originY;
+    const { bounds } = drag;
+    const x = bounds ? rubberBand(dx, bounds.minX, bounds.maxX) : dx;
+    const y = bounds ? rubberBand(dy, bounds.minY, bounds.maxY) : dy;
+    coinOffset.current = { x, y };
+    writeCoin();
+    const distance = Math.hypot(
+      drag.restX + x - drag.slotX,
+      drag.restY + y - drag.slotY,
     );
+    drag.closest = Math.min(drag.closest, distance);
+    setNear(distance < COIN_SNAP_PX);
+    return distance;
   };
 
   // The coin follows the finger 1:1; near the slot it snaps in on release.
   const onCoinDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (busy || event.button !== 0) return;
+    // The photo run owns the coin until the strip is out (domain state).
+    if (busy || event.button !== 0 || coinDrag.current) return;
+    const coin = coinRef.current;
+    const slot = slotRef.current;
+    if (!coin || !slot) return;
+    // A grab during the return stops the coin where it is.
+    const caught = coinSettle.current !== null;
+    stopCoinSettle();
+    writeCoin();
     setCoinBack(false);
-    coinStart.current = {
-      x: event.clientX,
-      y: event.clientY,
+    // Measured once per gesture; the moves only read these numbers.
+    const offset = coinOffset.current;
+    const coinBox = coin.getBoundingClientRect();
+    const slotBox = slot.getBoundingClientRect();
+    const sceneBox = sceneRef.current?.getBoundingClientRect();
+    const restX = coinBox.left + coinBox.width / 2 - offset.x;
+    const restY = coinBox.top + coinBox.height / 2 - offset.y;
+    const slotX = slotBox.left + slotBox.width / 2;
+    const slotY = slotBox.top + slotBox.height / 2;
+    const start = Math.hypot(
+      restX + offset.x - slotX,
+      restY + offset.y - slotY,
+    );
+    const half = { x: coinBox.width / 2, y: coinBox.height / 2 };
+    const drag: CoinDrag = {
       id: event.pointerId,
-      moved: false,
+      originX: event.clientX - offset.x,
+      originY: event.clientY - offset.y,
+      downX: event.clientX,
+      downY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      moved: caught,
+      restX,
+      restY,
+      slotX,
+      slotY,
+      start,
+      closest: start,
+      bounds:
+        sceneBox && sceneBox.width > 0 && sceneBox.height > 0
+          ? {
+              minX: sceneBox.left + half.x - restX,
+              maxX: sceneBox.right - half.x - restX,
+              minY: sceneBox.top + half.y - restY,
+              maxY: sceneBox.bottom - half.y - restY,
+            }
+          : null,
+      vx: new VelocityTracker(),
+      vy: new VelocityTracker(),
     };
+    // The native time: React substitutes `Date.now()` for a zero timeStamp.
+    drag.vx.add(event.nativeEvent.timeStamp, event.clientX);
+    drag.vy.add(event.nativeEvent.timeStamp, event.clientY);
+    coinDrag.current = drag;
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // The pointer may already be gone (e.g. a cancelled touch).
     }
-    setCoinDrag({ x: 0, y: 0 });
+    setDragging(true);
   };
   const onCoinMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const start = coinStart.current;
-    if (!start || start.id !== event.pointerId) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.hypot(dx, dy) > COIN_DRAG_PX) start.moved = true;
-    setCoinDrag({ x: dx, y: dy });
-    const near = slotDistance(dx, dy) < COIN_SNAP_PX;
-    if (near !== nearSlot) {
-      setNearSlot(near);
-      if (near) haptic('threshold');
-    }
+    const drag = coinDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    drag.vx.addEvent(event.nativeEvent, 'x');
+    drag.vy.addEvent(event.nativeEvent, 'y');
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    if (
+      Math.hypot(event.clientX - drag.downX, event.clientY - drag.downY) >
+      COIN_DRAG_PX
+    )
+      drag.moved = true;
+    if (coinFrame.current) return;
+    coinFrame.current = requestAnimationFrame(() => {
+      coinFrame.current = 0;
+      if (coinDrag.current === drag) trackCoin(drag, drag.lastX, drag.lastY);
+    });
+  };
+  const endCoinDrag = () => {
+    if (coinFrame.current) cancelAnimationFrame(coinFrame.current);
+    coinFrame.current = 0;
+    coinDrag.current = null;
+    setDragging(false);
   };
   const onCoinUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const start = coinStart.current;
-    if (!start || start.id !== event.pointerId) return;
-    coinStart.current = null;
+    const drag = coinDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    endCoinDrag();
     guardClick();
-    if (!start.moved || nearSlot) {
+    if (!drag.moved) {
       insert();
-    } else {
-      setCoinDrag(null);
-      setNearSlot(false);
+      return;
     }
+    const distance = trackCoin(drag, event.clientX, event.clientY);
+    const release = (tracker: VelocityTracker, p: number) =>
+      tracker.velocity({ t: event.nativeEvent.timeStamp, p });
+    const vx = release(drag.vx, event.clientX);
+    const vy = release(drag.vy, event.clientY);
+    // The drop is target-based: over the slot, or flung toward it.
+    const towardX =
+      (drag.slotX - (drag.restX + coinOffset.current.x)) / distance;
+    const towardY =
+      (drag.slotY - (drag.restY + coinOffset.current.y)) / distance;
+    const along = vx * towardX + vy * towardY;
+    const across = Math.abs(vx * towardY - vy * towardX);
+    const flung =
+      Number.isFinite(along) &&
+      along > across &&
+      decideRelease({
+        travel: drag.start - distance,
+        peak: drag.start - drag.closest,
+        velocity: along,
+        threshold: drag.start - COIN_SNAP_PX,
+      }) === 'commit';
+    if (distance < COIN_SNAP_PX || flung) {
+      insert();
+      return;
+    }
+    setNear(false);
+    settleCoin(vx, vy);
   };
-  const onCoinCancel = () => {
-    coinStart.current = null;
-    setCoinDrag(null);
-    setNearSlot(false);
+  const onCoinCancel = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = coinDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    endCoinDrag();
+    setNear(false);
+    // A cancelled gesture settles to rest at once (Motion Contract 4.6).
+    settleCoin(0, 0, true);
   };
 
   // Waving the wet strip: it swings from the fingers and dries faster.
+  const writeSwing = (element: HTMLElement | null) => {
+    element?.style.setProperty('--swing', `${swingDeg.current}deg`);
+  };
+  const stopSwingSettle = () => {
+    const settle = swingSettle.current;
+    if (!settle) return;
+    swingSettle.current = null;
+    swingDeg.current = settle.stop();
+  };
+  const settleSwing = (
+    element: HTMLElement,
+    velocity: number,
+    instant = false,
+  ) => {
+    stopSwingSettle();
+    const settle = settleValue(
+      swingDeg.current,
+      0,
+      velocity,
+      (value) => {
+        swingDeg.current = value;
+        writeSwing(element);
+      },
+      {
+        reducedMotion: instant || prefersReducedMotion(),
+        onDone: () => {
+          swingSettle.current = null;
+        },
+      },
+    );
+    if (swingDeg.current !== 0) swingSettle.current = settle;
+  };
+  /** Commits the drying in steps, so waving does not render on every move. */
+  const commitDrying = (current: WaveDrag, force: boolean) => {
+    if (current.dried <= 0 || wetRef.current <= 0) return;
+    const next = Math.max(0, wetRef.current - current.dried);
+    if (!force && next > 0 && current.dried < DRY_STEP) return;
+    current.dried = 0;
+    wetRef.current = next;
+    if (next === 0) haptic('success');
+    setWet(next);
+  };
   const onWaveDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || wave.current) return;
+    // A grab during the swing back stops the strip where it is.
+    stopSwingSettle();
+    const tracker = new VelocityTracker();
+    tracker.add(event.nativeEvent.timeStamp, event.clientX);
     wave.current = {
-      x: event.clientX,
+      element: event.currentTarget,
+      originX: event.clientX - swingDeg.current * SWING_PX_PER_DEG,
+      downX: event.clientX,
       last: event.clientX,
       id: event.pointerId,
       moved: false,
+      dried: 0,
+      tracker,
     };
+  };
+  const trackSwing = (current: WaveDrag, clientX: number) => {
+    const limit = SWING_MAX_DEG * SWING_PX_PER_DEG;
+    swingDeg.current =
+      rubberBand(clientX - current.originX, -limit, limit) / SWING_PX_PER_DEG;
+    writeSwing(current.element);
+    commitDrying(current, false);
   };
   const onWaveMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const current = wave.current;
     if (!current || current.id !== event.pointerId) return;
-    const dx = event.clientX - current.x;
-    if (!current.moved && Math.abs(dx) > WAVE_START_PX) {
+    current.tracker.addEvent(event.nativeEvent, 'x');
+    if (
+      !current.moved &&
+      Math.abs(event.clientX - current.downX) > WAVE_START_PX
+    ) {
       current.moved = true;
       try {
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -1585,21 +1866,43 @@ function ClassicCabin({
       }
     }
     if (!current.moved) return;
-    setSwing(Math.max(-SWING_MAX_DEG, Math.min(SWING_MAX_DEG, dx / 5)));
-    const step = Math.abs(event.clientX - current.last);
+    current.dried += Math.abs(event.clientX - current.last) / WAVE_DRY_PX;
     current.last = event.clientX;
-    if (wet > 0) {
-      const next = Math.max(0, wet - step / WAVE_DRY_PX);
-      if (next === 0) haptic('success');
-      setWet(next);
-    }
+    if (swingFrame.current) return;
+    swingFrame.current = requestAnimationFrame(() => {
+      swingFrame.current = 0;
+      if (wave.current === current) trackSwing(current, current.last);
+    });
+  };
+  const endWave = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = wave.current;
+    if (!current || current.id !== event.pointerId) return null;
+    wave.current = null;
+    if (swingFrame.current) cancelAnimationFrame(swingFrame.current);
+    swingFrame.current = 0;
+    return current;
   };
   const onWaveUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const current = wave.current;
-    if (!current || current.id !== event.pointerId) return;
-    wave.current = null;
-    if (current.moved) guardClick();
-    setSwing(0);
+    const current = endWave(event);
+    if (!current) return;
+    if (current.moved) {
+      guardClick();
+      trackSwing(current, event.clientX);
+    }
+    commitDrying(current, true);
+    const velocity = current.moved
+      ? current.tracker.velocity({
+          t: event.nativeEvent.timeStamp,
+          p: event.clientX,
+        })
+      : 0;
+    settleSwing(current.element, velocity / SWING_PX_PER_DEG);
+  };
+  const onWaveCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = endWave(event);
+    if (!current) return;
+    commitDrying(current, true);
+    settleSwing(current.element, 0, true);
   };
   const viewFresh = (run: number) => {
     if (suppressClick.current) return;
@@ -1608,20 +1911,21 @@ function ClassicCabin({
 
   if (strips.length === 0) return null;
 
+  // While the finger is down or the coin settles, its `translate` is written
+  // directly (once per frame), never through React.
   const coinStyle: CSSProperties | undefined = coinFlight
     ? ({
         '--coin-x': `${coinFlight.x}px`,
         '--coin-y': `${coinFlight.y}px`,
       } as CSSProperties)
-    : coinDrag
-      ? { translate: `${coinDrag.x}px ${coinDrag.y}px` }
-      : undefined;
+    : undefined;
 
   return (
     <div ref={rootRef} className="memory-booth-classic">
       <WorldHead heading={t('memoryWorlds.booth.classic.heading')} />
       {styleSwitch}
       <div
+        ref={sceneRef}
         className="memory-booth-cabin-scene"
         data-stage={stage.kind}
         data-primary-tab-swipe-block
@@ -1641,10 +1945,7 @@ function ClassicCabin({
               <span className="memory-booth-cabin-status" data-tone={status}>
                 {t(`memoryWorlds.booth.classic.status.${status}`)}
               </span>
-              <span className="memory-booth-cabin-inside">
-                <span className="memory-booth-cabin-mirror" />
-                <span className="memory-booth-cabin-stool" />
-              </span>
+              <span className="memory-booth-cabin-inside" />
               <span className="memory-booth-cabin-rod" />
               <span
                 className="memory-booth-cabin-curtain"
@@ -1716,7 +2017,7 @@ function ClassicCabin({
           data-state={
             coinFlight
               ? 'inserting'
-              : coinDrag
+              : dragging
                 ? 'dragging'
                 : busy
                   ? 'gone'
@@ -1739,7 +2040,7 @@ function ClassicCabin({
             {t('memoryWorlds.booth.classic.coinValue')}
           </span>
         </button>
-        {!busy && !coinDrag && !fresh ? (
+        {!busy && !dragging && !fresh ? (
           <span className="memory-booth-cabin-hint" aria-hidden="true">
             {t('memoryWorlds.booth.classic.hint')}
           </span>
@@ -1754,13 +2055,11 @@ function ClassicCabin({
             className="memory-booth-cabin-fresh"
             key={fresh.run}
             data-animate={animated ? 'true' : undefined}
-            data-waving={swing !== 0 ? 'true' : undefined}
             data-primary-tab-swipe-block
-            style={{ '--swing': `${swing}deg` } as CSSProperties}
             onPointerDown={onWaveDown}
             onPointerMove={onWaveMove}
             onPointerUp={onWaveUp}
-            onPointerCancel={onWaveUp}
+            onPointerCancel={onWaveCancel}
           >
             <Strip
               strip={stripOf(fresh)}

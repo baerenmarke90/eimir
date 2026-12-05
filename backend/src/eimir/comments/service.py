@@ -33,6 +33,7 @@ from eimir.create_receipts.models import CreateReceiptResourceType
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.heart_moments.models import HeartMoment
 from eimir.identity.models import Account
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.outbox import service as outbox_service
@@ -127,6 +128,11 @@ def _memory_parent(
             memory = require_readable(session, Memory, context, target_id)
         except NotFoundError as error:
             raise _target_not_available() from error
+    # A Moment an open game hides keeps its conversation closed until it is
+    # revealed (#2483); a comment could give its day away.
+    concealment.ensure_visible(
+        session, context, *{memory.id, memory.experience_root_id or memory.id}
+    )
     return CommentParent(
         CommentTarget.MEMORY, memory.experience_root_id or memory.id, memory.owner_id
     )

@@ -2,10 +2,11 @@
  * The arrival of the partner's shared day on Wir.
  *
  * When the partner's feeling, battery or note is new or changed since this
- * device last saw it, the values arrive in ONE movement: they rise together
- * out of the partner's avatar, stay together for a short reading moment and
- * then fly together into their places on the partner badge, which settles in
- * once. A single battery or note only settles in place.
+ * device last saw it, the values arrive in ONE movement: they set off small
+ * from the partner's portrait and fly together into their places in the
+ * partner's half of the day band, which settles in once. They never wait over
+ * the portrait, so the face stays free. A single battery or note only settles
+ * in place.
  *
  * The movement is decoration only: hidden from assistive technology, no
  * pointer events, never blocking, and absent with reduced motion. Every
@@ -15,7 +16,6 @@
 import {
   animateFlight,
   centre,
-  flightEnded,
   landingScale,
   openFlightLayer,
   type Point,
@@ -48,26 +48,6 @@ export function arrivalMode(kinds: readonly FlightKind[]): 'travel' | 'settle' {
   return kinds.length === 1 && kinds[0] !== 'vibe' ? 'settle' : 'travel';
 }
 
-/** Where each value waits during the reading moment, relative to the avatar. */
-export function holdPositions(
-  kinds: readonly FlightKind[],
-): Record<FlightKind, { x: number; y: number; scale: number }> {
-  const positions = {
-    vibe: { x: 0, y: -14, scale: 1.7 },
-    energy: { x: 0, y: 0, scale: 1.1 },
-    note: { x: 0, y: 0, scale: 1.1 },
-  };
-  const others = kinds.filter((kind) => kind !== 'vibe');
-  const below = kinds.includes('vibe');
-  others.forEach((kind, index) => {
-    const side = others.length === 1 ? 0 : index === 0 ? -1 : 1;
-    positions[kind] = below
-      ? { x: side * 50, y: others.length === 1 ? 54 : 48, scale: 1.1 }
-      : { x: side * 32, y: 0, scale: 1.2 };
-  });
-  return positions;
-}
-
 const SCALE_AT_START = 0.2;
 
 /**
@@ -91,15 +71,20 @@ function cloneGlyph(slot: Element): Node | null {
 
 export function startPartnerArrival(
   input: {
-    avatar: Element;
+    /** The partner's portrait; without one the values rise from the band. */
+    origin: Element | null;
     badge: Element | null;
     items: ArrivalItem[];
   },
   hooks: ArrivalHooks,
 ): PartnerArrival | null {
-  const { avatar, badge, items } = input;
+  const { badge, items } = input;
   if (items.length === 0 || !badge) return null;
-  const opened = openFlightLayer(avatar, () => cancel());
+  // A portrait that is not laid out (a design without photos) is no origin.
+  const originRect = input.origin?.getBoundingClientRect();
+  const portrait =
+    input.origin && originRect && originRect.width > 0 ? input.origin : null;
+  const opened = openFlightLayer(badge, () => cancel());
   if (!opened) return null;
   const { layer, roles, track, dispose: disposeLayer } = opened;
   const kinds = items.map((item) => item.kind);
@@ -114,8 +99,8 @@ export function startPartnerArrival(
     disposeLayer();
   };
 
-  const avatarRect = avatar.getBoundingClientRect();
-  const avatarCentre = centre(avatarRect);
+  const startRect = (portrait ?? badge).getBoundingClientRect();
+  const start = centre(startRect);
   const pulseBadge = (strength: number) => {
     track(
       run(
@@ -127,7 +112,7 @@ export function startPartnerArrival(
           { transform: 'scale(1)' },
         ],
         {
-          duration: roles.context * 2,
+          duration: roles.landing,
           easing: roles.standard,
           channel: LANDING_CHANNEL,
         },
@@ -135,7 +120,8 @@ export function startPartnerArrival(
     );
   };
   const celebrate = () => {
-    const rect = badge.getBoundingClientRect();
+    // Around the values, not the whole half of the band.
+    const rect = (badge.firstElementChild ?? badge).getBoundingClientRect();
     pulseRing(layer, rect, roles, 1.9);
     scatterDots(layer, centre(rect), roles, 10);
   };
@@ -152,81 +138,76 @@ export function startPartnerArrival(
       disposeLayer();
       return null;
     }
-    pulseBadge(1.14);
-    const motion =
+    pulseBadge(1.05);
+    const motions =
       item.kind === 'energy'
-        ? run(
-            slot,
-            [
-              { clipPath: 'inset(0 100% 0 0)', opacity: 0 },
-              { clipPath: 'inset(0 0 0 0)', opacity: 1 },
-            ],
-            {
-              duration: roles.context * 1.5,
+        ? [
+            run(slot, [{ opacity: 0 }, { opacity: 1 }], {
+              duration: roles.valueSettle,
               easing: roles.standard,
               channel: LANDING_CHANNEL,
-            },
-          )
-        : run(
-            slot,
-            [
-              { transform: 'scale(0) rotate(-20deg)' },
-              { transform: 'scale(1.35) rotate(10deg)', offset: 0.5 },
-              { transform: 'scale(0.95) rotate(-6deg)', offset: 0.75 },
-              { transform: 'scale(1) rotate(0)' },
-            ],
-            {
-              duration: roles.context * 2,
-              easing: roles.standard,
-              channel: LANDING_CHANNEL,
-            },
-          );
-    moving.push(motion);
+            }),
+            // The level charges from the left on its filled layer (M6). One
+            // keyframe: it ends at the level the stylesheet gives the fill.
+            run(
+              slot.querySelector('.daily-energy-battery-fill'),
+              [{ transform: 'scaleX(0)' }],
+              {
+                duration: roles.valueSettle,
+                easing: roles.standard,
+                channel: LANDING_CHANNEL,
+              },
+            ),
+          ]
+        : [
+            run(
+              slot,
+              [
+                { transform: 'scale(0.9) rotate(-12deg)', opacity: 0 },
+                {
+                  transform: 'scale(1.12) rotate(6deg)',
+                  opacity: 1,
+                  offset: 0.5,
+                },
+                { transform: 'scale(1) rotate(0)', opacity: 1 },
+              ],
+              {
+                duration: roles.landing,
+                easing: roles.standard,
+                channel: LANDING_CHANNEL,
+              },
+            ),
+          ];
+    moving.push(...motions);
     pulseRing(layer, slot.getBoundingClientRect(), roles, 2.2);
     return {
-      done: (motion?.finished ?? Promise.resolve()).then(finish, finish),
+      done: Promise.all(
+        motions.map((motion) => motion?.finished ?? Promise.resolve()),
+      ).then(finish, finish),
       cancel,
     };
   }
 
-  const halo = document.createElement('div');
-  halo.className = 'wir-checkin-flight-ring is-halo';
-  halo.style.left = `${avatarRect.left}px`;
-  halo.style.top = `${avatarRect.top}px`;
-  halo.style.width = `${avatarRect.width}px`;
-  halo.style.height = `${avatarRect.height}px`;
-  layer.append(halo);
-  flightEnded(
-    animateFlight(
-      halo,
-      [
-        { opacity: 0.35, transform: 'scale(0.9)' },
-        { opacity: 0, transform: 'scale(1.55)' },
-      ],
-      { duration: roles.moment || roles.context * 3, easing: roles.enter },
-    ),
-  ).then(() => halo.remove());
-  track(
-    run(
-      avatar,
-      [
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.07)', offset: 0.35 },
-        { transform: 'scale(1)' },
-      ],
-      {
-        duration: roles.context * 2,
-        easing: roles.standard,
-        channel: LANDING_CHANNEL,
-      },
-    ),
-  );
+  if (portrait)
+    track(
+      run(
+        portrait,
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.07)', offset: 0.35 },
+          { transform: 'scale(1)' },
+        ],
+        {
+          duration: roles.landing,
+          easing: roles.standard,
+          channel: LANDING_CHANNEL,
+        },
+      ),
+    );
 
-  const hold = holdPositions(kinds);
-  // Rise together, stay together for a beat, then fly together.
-  const total = roles.context + roles.context + roles.flight;
-  const riseEnd = roles.context / total;
-  const holdEnd = (roles.context * 2) / total;
+  // One movement without a stop: appear small at the origin, then travel.
+  const total = roles.context + roles.flight;
+  const shown = roles.context / 2 / total;
   let landedCount = 0;
 
   const flights = items.flatMap((item, index) => {
@@ -238,15 +219,13 @@ export function startPartnerArrival(
     element.setAttribute('aria-hidden', 'true');
     element.append(glyph);
     layer.append(element);
-    element.style.left = `${avatarCentre.x - element.offsetWidth / 2}px`;
-    element.style.top = `${avatarCentre.y - element.offsetHeight / 2}px`;
+    element.style.left = `${start.x - element.offsetWidth / 2}px`;
+    element.style.top = `${start.y - element.offsetHeight / 2}px`;
     const slotRect = slot.getBoundingClientRect();
     const end: Point = centre(slotRect);
-    const place = hold[item.kind];
-    const waiting = `translate(${place.x}px, ${place.y}px) scale(${place.scale})`;
     const landing = landingScale(element.offsetWidth, slotRect.width);
-    const dx = end.x - avatarCentre.x;
-    const dy = end.y - avatarCentre.y;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
     const animation = animateFlight(
       element,
       [
@@ -255,11 +234,12 @@ export function startPartnerArrival(
           opacity: 0,
           easing: roles.enter,
         },
-        { transform: waiting, opacity: 1, offset: riseEnd },
         {
-          transform: waiting,
+          transform: `translate(${dx * shown}px, ${dy * shown}px) scale(${
+            SCALE_AT_START + (landing - SCALE_AT_START) * shown
+          })`,
           opacity: 1,
-          offset: holdEnd,
+          offset: shown,
           easing: roles.standard,
         },
         {
@@ -277,7 +257,7 @@ export function startPartnerArrival(
           element.remove();
           hooks.onLand(item.kind);
           landedCount += 1;
-          if (landedCount === 1) pulseBadge(1.22);
+          if (landedCount === 1) pulseBadge(1.06);
           if (landedCount === items.length) celebrate();
         },
         () => element.remove(),
@@ -303,10 +283,10 @@ export function startPartnerArrival(
         farewell,
         [
           { transform: 'scale(1)', opacity: 1 },
-          { transform: 'scale(0)', opacity: 0 },
+          { transform: 'scale(0.9)', opacity: 0 },
         ],
         {
-          duration: roles.context / 2,
+          duration: roles.tail,
           easing: roles.standard,
           fill: 'forwards',
         },

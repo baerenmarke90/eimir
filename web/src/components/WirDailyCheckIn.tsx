@@ -16,26 +16,22 @@ import {
   DailyVibe,
   type DailyVibe as DailyVibeValue,
 } from '../api/generated/models/DailyVibe';
-import { dailyCheckInTodayQueryOptions } from '../client/dailyCheckIn';
+import {
+  dailyCheckInLiveRefreshOptions,
+  dailyCheckInTodayQueryOptions,
+} from '../client/dailyCheckIn';
+import {
+  usePrimaryTabActive,
+  usePrimaryTabReturn,
+} from '../client/primaryTabActive';
 import { ClientProblemError } from '../client/problemDetails';
 import { postSnackbar } from '../client/snackbar';
 import { refreshSpaceConfiguration } from '../client/spaceConfiguration';
-import {
-  checkInPromptDue,
-  checkInRowExpected,
-  markCheckInPromptDay,
-  rememberCheckInRow,
-} from '../client/wirCheckInPrompt';
 import { useTranslation } from '../i18n';
 import { haptic } from '../motion/haptics';
 import { prefersReducedMotion } from '../motion/reducedMotion';
 import { useStageHold, useStagePhase } from '../motion/stage';
-import {
-  isVisibleNow,
-  observeViewSettled,
-  observeVisibility,
-  viewSettled,
-} from '../motion/visibility';
+import { observeViewSettled, viewSettled } from '../motion/visibility';
 import { BatteryIcon } from './DailyEnergyBattery';
 import { DailyVibeIcon } from './DailyVibeIcon';
 import { EimirIcon } from './EimirIcon';
@@ -45,7 +41,6 @@ import {
   type PartnerArrival,
   startPartnerArrival,
 } from './partnerArrival';
-import { type PromptFlight, startPromptFlight } from './promptFlight';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import {
   type FlightItem,
@@ -54,7 +49,6 @@ import {
   startSendFlight,
 } from './sendFlight';
 import { useDailyCheckInWrite } from './useDailyCheckInWrite';
-import { useViewportClamp } from './useViewportClamp';
 import { WIR_STAGE } from './wirStageMotion';
 import './WirDailyCheckIn.css';
 import '../motion/motion.css';
@@ -86,6 +80,9 @@ const DEFAULT_ENERGY_DRAFT = 50;
 /** A write that never settles must not keep the sheet waiting forever. */
 const FLIGHT_WAIT_LIMIT = 8000;
 const NO_KINDS: ReadonlySet<FlightKind> = new Set();
+/** Where the partner's news sets off from; the day band when there is none. */
+const PARTNER_PORTRAIT_SELECTOR =
+  '.partner-avatar-slot-secondary, [data-day-origin="partner"]';
 
 interface OwnDay {
   vibe: DailyVibeValue | null;
@@ -252,24 +249,23 @@ function writeArrivalSeen(key: string, value: ArrivalSeen): void {
   }
 }
 
-/**
- * How long the line stays before it sinks into the plus. It arrives with the
- * names during the Wir opening (fully shown after about 1.5 s), so this keeps
- * it readable for about two seconds.
- */
-const PROMPT_HOLD_MS = 3600;
-
 export type PartnerDayState = 'visible' | 'hidden' | 'none' | 'off';
 
 export interface WirDailyCheckIn {
   ownAction: PartnerAvatarAction;
   ownAriaLabel: string;
-  ownBadge: ReactNode;
-  /** The day's invitation beside the plus; null unless it is showing. */
-  ownPrompt: ReactNode;
+  /** The viewer's day: feeling and battery, or the invitation to share. */
+  ownHalf: ReactNode;
+  /** The partner's day, as far as it is shared with the viewer. */
+  partnerHalf: ReactNode;
+  /**
+   * Both halves next to each other as one band under the head. Pass the partner
+   * action so a press on the partner's half opens the partner sheet. Heads
+   * whose own controls already are two halves place the halves themselves.
+   */
+  band: (onPartnerActivate?: () => void) => ReactNode;
   /** Whether the viewer has set a mood or energy value today. */
   ownHasValue: boolean;
-  partnerBadge: ReactNode;
   partnerAriaLabel: string | null;
   partnerState: PartnerDayState;
   panel: ReactNode;
@@ -284,7 +280,6 @@ export function useWirDailyCheckIn({
   partnerName,
   vibeEnabled,
   energyEnabled,
-  promptBesidePlus = false,
 }: {
   api?: DailyCheckInsApi;
   accountId?: string;
@@ -292,11 +287,6 @@ export function useWirDailyCheckIn({
   partnerName: string;
   vibeEnabled: boolean;
   energyEnabled: boolean;
-  /**
-   * The hero has a plus on the own ring: the invitation sits beside it and
-   * takes no room in the layout. Other heroes show it in the badge row.
-   */
-  promptBesidePlus?: boolean;
 }): WirDailyCheckIn | null {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -312,7 +302,7 @@ export function useWirDailyCheckIn({
     ...queryOptions,
     enabled: queryOptions.enabled && active,
   });
-  // #2147: the Wir opening waits briefly for today's state under the names.
+  // #2147: the Wir opening waits briefly for today's state in the day band.
   useStageHold(WIR_STAGE, active && dailyQuery.isLoading);
   // The partner's news arrives after the opening, never during it (M15).
   const openingPhase = useStagePhase(WIR_STAGE);
@@ -361,7 +351,11 @@ export function useWirDailyCheckIn({
   const arrivalRef = useRef<PartnerArrival | null>(null);
   // Bumped when Wir is shown again while partner news waits for it.
   const [viewReturned, setViewReturned] = useState(0);
-  const partnerBadgeRef = useRef<HTMLSpanElement | null>(null);
+  // State, not a ref: the arrival below must run again once the badge is
+  // there, since the check-in can load after the partner's values (#2147).
+  const [partnerBadge, setPartnerBadge] = useState<HTMLSpanElement | null>(
+    null,
+  );
   const pageVisible = useSyncExternalStore(
     subscribeVisibility,
     visibilitySnapshot,
@@ -492,7 +486,7 @@ export function useWirDailyCheckIn({
     // While the opening runs, another tab is shown or a swipe moves Wir, the
     // news waits; values that will travel stay hidden meanwhile, so they never
     // show first and then fly in again.
-    const own = partnerBadgeRef.current;
+    const own = partnerBadge;
     const away = kinds.length > 0 && own !== null && !viewSettled(own);
     if (openingBusy || away) {
       if (
@@ -506,21 +500,21 @@ export function useWirDailyCheckIn({
         if (settled) setViewReturned((count) => count + 1);
       });
     }
+    // Without its badge the news cannot land yet: it stays unseen until the
+    // badge is there, instead of being marked seen and never shown.
+    const badge = partnerBadge;
+    if (kinds.length > 0 && !badge) return;
     // From now on this state counts as seen: it never plays twice.
     writeArrivalSeen(arrivalKey, current);
-    if (kinds.length === 0) return;
-    const badge = partnerBadgeRef.current;
-    const avatar =
-      badge?.closest('.partner-avatar-slot') ?? badge?.parentElement;
-    if (!badge || !avatar) return;
+    if (kinds.length === 0 || !badge) return;
     const slotOf = (kind: FlightKind) =>
-      kind === 'note'
-        ? (badge.parentElement?.querySelector('[data-flight-slot="note"]') ??
-          null)
-        : badge.querySelector(`[data-flight-slot="${kind}"]`);
+      badge.querySelector(`[data-flight-slot="${kind}"]`);
     const arrival = startPartnerArrival(
       {
-        avatar,
+        origin:
+          badge
+            .closest('.today-page')
+            ?.querySelector(PARTNER_PORTRAIT_SELECTOR) ?? null,
         badge,
         items: kinds.map((kind) => ({ kind, slot: () => slotOf(kind) })),
       },
@@ -553,6 +547,7 @@ export function useWirDailyCheckIn({
     openingBusy,
     pageVisible,
     panelOpen,
+    partnerBadge,
     partnerEnergyValue,
     partnerNote,
     partnerState,
@@ -868,92 +863,7 @@ export function useWirDailyCheckIn({
     energyWrite.reset,
   ]);
 
-  // The "Wie geht's?" line opens the day's check-in: once per check-in day, at
-  // the first opening of Wir on this device (`client/wirCheckInPrompt.ts`). It
-  // waits for a fresh read, so a value set on another device never flashes the
-  // line, and for Wir to be really on screen, so a kept tab does not use it up
-  // unseen. It holds for a moment and then sinks into the plus.
-  const ownDayHasValue = Boolean(ownVibe) || ownEnergy !== null;
-  const promptDay =
-    projection && dailyQuery.isFetchedAfterMount
-      ? projection.checkedOn.toISOString().slice(0, 10)
-      : null;
-  const promptScope = `${account}:${spaceId}:${promptDay}`;
-  const [promptRun, setPromptRun] = useState<{
-    scope: string;
-    /** Arrives after the opening, so it brings its own short entrance. */
-    late: boolean;
-  } | null>(null);
-  const [ownViewVisible, setOwnViewVisible] = useState(false);
   const hasOwnBadge = Boolean(snapshot);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the badge element exists once today's state has loaded.
-  useEffect(() => {
-    const badge = ownBadgeRef.current;
-    if (!badge) return;
-    let visible = false;
-    const update = () => setOwnViewVisible(visible && viewSettled(badge));
-    const stopVisibility = observeVisibility(badge, (state) => {
-      visible = state.visible;
-      update();
-    });
-    const stopSettled = observeViewSettled(badge, update);
-    return () => {
-      stopVisibility();
-      stopSettled();
-    };
-  }, [hasOwnBadge]);
-  useEffect(() => {
-    if (!promptDay || !ownViewVisible || openingPhase === 'waiting') return;
-    if (!checkInPromptDue(account, spaceId, promptDay)) return;
-    markCheckInPromptDay(account, spaceId, promptDay);
-    if (ownDayHasValue || panelOpen) return;
-    setPromptRun({ scope: promptScope, late: !openingBusy });
-  }, [
-    account,
-    openingBusy,
-    openingPhase,
-    ownDayHasValue,
-    ownViewVisible,
-    panelOpen,
-    promptDay,
-    promptScope,
-    spaceId,
-  ]);
-  // What the next load of today may reserve room for under the names.
-  const rowHasMark =
-    ownDayHasValue || partnerState === 'visible' || partnerState === 'hidden';
-  useEffect(() => {
-    if (accountId && promptDay)
-      rememberCheckInRow(accountId, spaceId, rowHasMark);
-  }, [accountId, promptDay, rowHasMark, spaceId]);
-  const promptShown =
-    promptRun?.scope === promptScope && !ownDayHasValue && !panelOpen;
-  // Opening the sheet or saving a value ends the invitation for today.
-  useEffect(() => {
-    if (promptRun && !promptShown) setPromptRun(null);
-  }, [promptRun, promptShown]);
-  useEffect(() => {
-    if (!promptShown) return;
-    let flight: PromptFlight | null = null;
-    const settle = () => setPromptRun(null);
-    const timer = window.setTimeout(() => {
-      const stack = ownBadgeRef.current?.closest('.partner-avatar-stack');
-      const source = stack?.querySelector<HTMLElement>('.wir-stage-prompt');
-      const target = stack?.querySelector<HTMLElement>(
-        '.wir-stage-gesture-own',
-      );
-      flight =
-        source && target && isVisibleNow(source).visible
-          ? startPromptFlight(source, target)
-          : null;
-      if (flight) void flight.finished.then(settle);
-      else settle();
-    }, PROMPT_HOLD_MS);
-    return () => {
-      window.clearTimeout(timer);
-      flight?.cancel();
-    };
-  }, [promptShown]);
 
   // Leaving Wir (another tab, a task, Back or a swipe) ends every movement of
   // the day at once: a kept page is only hidden, so nothing unmounts here. The
@@ -966,7 +876,6 @@ export function useWirDailyCheckIn({
     setArrivalLanding(NO_KINDS);
     setArrivalOldVibe(null);
     setFlightLanding(NO_KINDS);
-    setPromptRun(null);
     if (panelOpen) closePanel();
     else if (flightRef.current) cancelFlight();
   };
@@ -982,6 +891,23 @@ export function useWirDailyCheckIn({
       }
     });
   }, [hasOwnBadge]);
+
+  // Neither of the two has said anything today: the band is one prompt.
+  const soloBand =
+    Boolean(snapshot) &&
+    !ownVibe &&
+    ownEnergy === null &&
+    !ownNote &&
+    (partnerState === 'none' || partnerState === 'off');
+  // The partner half arrives when the band splits while Wir is shown, never
+  // when the band first appears (then it belongs to the Wir opening, #2147).
+  const shownSolo = useRef(soloBand);
+  const [splitArriving, setSplitArriving] = useState(false);
+  useLayoutEffect(() => {
+    if (shownSolo.current === soloBand) return;
+    shownSolo.current = soloBand;
+    setSplitArriving(!soloBand);
+  }, [soloBand]);
 
   if (!active || !accountId || !api) return null;
 
@@ -1152,16 +1078,18 @@ export function useWirDailyCheckIn({
     onLanded: (kind: FlightKind) =>
       setFlightLanding((current) => withoutKind(current, kind)),
   };
-  const ownBadge = loaded ? (
-    <ClampedBadge
+  const partnerSlotState = {
+    hidden: arrivalHidden,
+    landing: arrivalLanding,
+    onLanded: (kind: FlightKind) =>
+      setArrivalLanding((current) => withoutKind(current, kind)),
+  };
+  const ownHalf = loaded ? (
+    <span
+      ref={ownBadgeRef}
       className="wir-checkin-badge wir-checkin-badge-own"
-      badgeRef={ownBadgeRef}
       data-pending={ownPending ? 'true' : undefined}
-      data-empty={
-        !ownHasValue && (promptBesidePlus || !promptShown) ? 'true' : undefined
-      }
       data-testid="wir-checkin-own-badge"
-      data-motion-join=""
       aria-hidden="true"
     >
       <BadgeContent
@@ -1171,7 +1099,11 @@ export function useWirDailyCheckIn({
         {ownHasValue ? (
           <>
             {ownVibe ? (
-              <FlightSlot kind="vibe" {...slotState}>
+              <FlightSlot
+                kind="vibe"
+                className="wir-checkin-slot wir-day-face"
+                {...slotState}
+              >
                 <DailyVibeIcon value={ownVibe} className="wir-checkin-glyph" />
               </FlightSlot>
             ) : null}
@@ -1181,9 +1113,12 @@ export function useWirDailyCheckIn({
               </FlightSlot>
             ) : null}
           </>
-        ) : promptBesidePlus ? null : (
-          <span className="wir-checkin-prompt">
-            <span aria-hidden="true">+</span> {t('wirCheckIn.ownPrompt')}
+        ) : (
+          <span
+            className="wir-checkin-prompt"
+            data-testid="wir-checkin-own-prompt"
+          >
+            {`+\u00a0${t('wirCheckIn.ownPrompt')}`}
           </span>
         )}
       </BadgeContent>
@@ -1196,101 +1131,124 @@ export function useWirDailyCheckIn({
           <EimirIcon name="nachrichten" />
         </FlightSlot>
       ) : null}
-    </ClampedBadge>
-  ) : dailyQuery.isLoading &&
-    (!promptBesidePlus || checkInRowExpected(accountId, spaceId)) ? (
-    // While today's state loads, a row that will show a mark keeps its place,
-    // so a late value never pushes the quote and the modules down (#2147). An
-    // empty day reserves nothing, so the quote never has to move up again.
-    <span
-      className="wir-checkin-badge wir-checkin-badge-own"
-      data-placeholder="true"
-      aria-hidden="true"
-    />
+    </span>
   ) : null;
-
-  const ownPrompt =
-    promptBesidePlus && promptShown ? (
-      <span
-        className="wir-checkin-prompt wir-stage-prompt"
-        data-testid="wir-checkin-own-prompt"
-        data-motion-join=""
-        data-arrival={promptRun?.late ? 'late' : undefined}
-        aria-hidden="true"
-        onAnimationEnd={() =>
-          // Removed once played, so a kept tab shown again does not replay it.
-          setPromptRun((run) => (run ? { ...run, late: false } : run))
-        }
+  const partnerHalf = loaded ? (
+    <span
+      ref={setPartnerBadge}
+      className="wir-checkin-badge wir-checkin-badge-partner"
+      data-state={partnerState}
+      data-testid="wir-checkin-partner-badge"
+      aria-hidden="true"
+    >
+      <BadgeContent
+        changeKey={`${partnerState}:${revealKey}:${partnerVibeValue}:${partnerEnergyValue === null}`}
+        className={`wir-checkin-badge-content${revealKey > 0 && partnerState === 'visible' ? ' is-revealed' : ''}`}
       >
-        {t('wirCheckIn.ownPrompt')}
-      </span>
-    ) : null;
-
-  const partnerSlotState = {
-    hidden: arrivalHidden,
-    landing: arrivalLanding,
-    onLanded: (kind: FlightKind) =>
-      setArrivalLanding((current) => withoutKind(current, kind)),
-  };
-  const partnerBadge =
-    partnerState === 'visible' || partnerState === 'hidden' ? (
-      <>
-        <ClampedBadge
-          className="wir-checkin-badge wir-checkin-badge-partner"
-          badgeRef={partnerBadgeRef}
-          data-state={partnerState}
-          data-testid="wir-checkin-partner-badge"
-          data-motion-join=""
-          aria-hidden="true"
-        >
-          <BadgeContent
-            changeKey={`${partnerState}:${revealKey}:${partnerVibeValue}:${partnerEnergyValue === null}`}
-            className={`wir-checkin-badge-content${revealKey > 0 && partnerState === 'visible' ? ' is-revealed' : ''}`}
-          >
-            {partnerState === 'hidden' ? (
-              <EimirIcon name="privatsphaere" className="wir-checkin-lock" />
-            ) : (
-              <>
-                {partnerVibeValue ? (
-                  <FlightSlot kind="vibe" {...partnerSlotState}>
+        {partnerState === 'hidden' ? (
+          <span className="wir-checkin-slot wir-day-face">
+            <EimirIcon name="privatsphaere" className="wir-checkin-lock" />
+          </span>
+        ) : partnerState === 'visible' ? (
+          <>
+            {partnerVibeValue ? (
+              <FlightSlot
+                kind="vibe"
+                className="wir-checkin-slot wir-day-face"
+                {...partnerSlotState}
+              >
+                <DailyVibeIcon
+                  value={partnerVibeValue}
+                  className="wir-checkin-glyph"
+                />
+                {arrivalOldVibe && arrivalHidden.has('vibe') ? (
+                  <span
+                    className="wir-checkin-farewell"
+                    data-flight-farewell="true"
+                  >
                     <DailyVibeIcon
-                      value={partnerVibeValue}
+                      value={arrivalOldVibe}
                       className="wir-checkin-glyph"
                     />
-                    {arrivalOldVibe && arrivalHidden.has('vibe') ? (
-                      <span
-                        className="wir-checkin-farewell"
-                        data-flight-farewell="true"
-                      >
-                        <DailyVibeIcon
-                          value={arrivalOldVibe}
-                          className="wir-checkin-glyph"
-                        />
-                      </span>
-                    ) : null}
-                  </FlightSlot>
+                  </span>
                 ) : null}
-                {partnerEnergyValue !== null ? (
-                  <FlightSlot kind="energy" {...partnerSlotState}>
-                    <BatteryIcon value={partnerEnergyValue} />
-                  </FlightSlot>
-                ) : null}
-              </>
-            )}
-          </BadgeContent>
-        </ClampedBadge>
-        {partnerNote && noteSeen.unread ? (
-          <FlightSlot
-            key={`dot:${revealKey}`}
-            kind="note"
-            className={`wir-checkin-note-dot${revealKey > 0 ? ' is-new' : ''}`}
-            testId="wir-checkin-note-dot"
-            {...partnerSlotState}
-          >
-            <EimirIcon name="nachrichten" />
-          </FlightSlot>
-        ) : null}
-      </>
+              </FlightSlot>
+            ) : null}
+            {partnerEnergyValue !== null ? (
+              <FlightSlot kind="energy" {...partnerSlotState}>
+                <BatteryIcon value={partnerEnergyValue} />
+              </FlightSlot>
+            ) : null}
+          </>
+        ) : (
+          <span className="wir-day-none" />
+        )}
+      </BadgeContent>
+      {partnerNote && noteSeen.unread ? (
+        <FlightSlot
+          key={`dot:${revealKey}`}
+          kind="note"
+          className={`wir-checkin-note-dot${revealKey > 0 ? ' is-new' : ''}`}
+          testId="wir-checkin-note-dot"
+          {...partnerSlotState}
+        >
+          <EimirIcon name="nachrichten" />
+        </FlightSlot>
+      ) : null}
+    </span>
+  ) : null;
+  // In the band the halves repeat what the portraits already say and do, so
+  // they are a pointer shortcut only: assistive technology and the keyboard
+  // use the portraits, which carry the spoken summary. While neither of the
+  // two has said anything today, the band is one prompt across its width:
+  // an empty partner half would say nothing.
+  const arrived = () => setSplitArriving(false);
+  const band = (onPartnerActivate?: () => void) =>
+    loaded ? (
+      <div
+        className="wir-day-band"
+        data-testid="wir-day-band"
+        data-layout={soloBand ? 'solo' : 'split'}
+        data-motion-join=""
+        aria-hidden="true"
+      >
+        <button
+          type="button"
+          tabIndex={-1}
+          className="wir-day-half wir-day-half-own"
+          onClick={ownAction.onActivate}
+        >
+          {ownHalf}
+        </button>
+        {soloBand ? null : (
+          <>
+            <span
+              className={`wir-day-divider${splitArriving ? ' is-arriving' : ''}`}
+              onAnimationEnd={arrived}
+            />
+            <button
+              type="button"
+              tabIndex={-1}
+              className={`wir-day-half${splitArriving ? ' is-arriving' : ''}`}
+              disabled={!onPartnerActivate}
+              onClick={onPartnerActivate}
+              onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) arrived();
+              }}
+            >
+              {partnerHalf}
+            </button>
+          </>
+        )}
+      </div>
+    ) : dailyQuery.isLoading ? (
+      // The band keeps its place while today's state loads, so a late value
+      // never pushes the quote and the modules down (#2147).
+      <div
+        className="wir-day-band"
+        data-placeholder="true"
+        aria-hidden="true"
+      />
     ) : null;
 
   const offline = !online;
@@ -1574,24 +1532,65 @@ export function useWirDailyCheckIn({
   return {
     ownAction,
     ownAriaLabel,
-    ownBadge,
-    ownPrompt,
+    ownHalf,
+    partnerHalf,
+    band,
     ownHasValue,
-    partnerBadge,
     partnerAriaLabel,
     partnerState,
     panel,
     partnerBlock,
     announcement: (
-      <span className="sr-only" role="status" aria-live="polite">
-        {announcementText}
-      </span>
+      <>
+        <span className="sr-only" role="status" aria-live="polite">
+          {announcementText}
+        </span>
+        <DailyCheckInLiveRefresh
+          api={api}
+          accountId={account}
+          spaceId={spaceId}
+          enabled={active}
+        />
+      </>
     ),
   };
 }
 
 /**
- * One value on the own badge. While its value is still travelling from the
+ * Repeats today's read while Wir is shown, and reads once when Wir is shown
+ * again (a kept tab does not mount again). Renders nothing; only it, not the
+ * Wir page, re-renders when the tab is shown or parked (#2548 P8).
+ */
+function DailyCheckInLiveRefresh({
+  api,
+  accountId,
+  spaceId,
+  enabled,
+}: {
+  api?: DailyCheckInsApi;
+  accountId: string;
+  spaceId: string;
+  enabled: boolean;
+}) {
+  const shown = usePrimaryTabActive();
+  const options = dailyCheckInLiveRefreshOptions(
+    api,
+    accountId,
+    spaceId,
+    shown,
+  );
+  const { refetch } = useQuery({
+    ...options,
+    enabled: options.enabled && enabled,
+  });
+  usePrimaryTabReturn(() => {
+    if (options.enabled && enabled) void refetch();
+  });
+  return null;
+}
+
+/**
+ * One value in a half of the day band. While its value is still travelling from the
  * sheet it keeps its place but stays invisible; when it arrives it settles in.
  */
 function FlightSlot({
@@ -1626,7 +1625,6 @@ function FlightSlot({
   );
 }
 
-/** Keeps an avatar badge inside the viewport at any text size (#1790 A). */
 /**
  * The badge's values. They settle in only when they change while Wir is
  * shown (a new value, a reveal), never when the badge first appears: then
@@ -1658,37 +1656,6 @@ function BadgeContent({
       onAnimationEnd={(event) => {
         if (event.target === event.currentTarget) setChangedKey(null);
       }}
-    >
-      {children}
-    </span>
-  );
-}
-
-function ClampedBadge({
-  className,
-  children,
-  badgeRef,
-  ...data
-}: {
-  className: string;
-  children: ReactNode;
-  badgeRef?: { current: HTMLSpanElement | null };
-  'data-pending'?: string;
-  'data-state'?: string;
-  'data-testid'?: string;
-  'data-motion-join'?: string;
-  'aria-hidden'?: 'true';
-}) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useViewportClamp(ref);
-  return (
-    <span
-      ref={(node) => {
-        ref.current = node;
-        if (badgeRef) badgeRef.current = node;
-      }}
-      className={className}
-      {...data}
     >
       {children}
     </span>

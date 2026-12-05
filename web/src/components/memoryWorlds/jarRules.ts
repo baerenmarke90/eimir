@@ -24,7 +24,10 @@ export function jarDay(date: Date): string {
 
 interface StoredDraw {
   key: string;
-  /** The slip was put back into the jar; today's draw is still used up. */
+  /**
+   * The slip was put back into the jar. Today's draw stays used up: the jar
+   * gives out this same slip again, never another one.
+   */
   returned: boolean;
 }
 
@@ -50,6 +53,12 @@ function readStoredDraw(now: Date): StoredDraw | null {
 export function readTodayDraw(now: Date = new Date()): string | null {
   const draw = readStoredDraw(now);
   return draw && !draw.returned ? draw.key : null;
+}
+
+/** The key of the slip drawn today that was put back into the jar, if any. */
+export function readReturnedDraw(now: Date = new Date()): string | null {
+  const draw = readStoredDraw(now);
+  return draw?.returned ? draw.key : null;
 }
 
 /**
@@ -82,8 +91,27 @@ function writeDraw(draw: StoredDraw, now: Date): void {
 }
 
 /**
- * The next slip to draw: the lead on the first draw, afterwards any other
- * than the one just put back.
+ * The slip the jar gives out now, or null while it refuses. Without a draw
+ * today a new slip is picked; once today's slip is back in the jar, it comes
+ * out again (Product Owner, 2026-12-03), and while it is out, or when it is
+ * no longer among `entries` (deleted or hidden), the jar refuses: never
+ * another slip on the same day.
+ */
+export function nextJarSlip(
+  entries: readonly MemoryWorldEntry[],
+  lastKey: string | null,
+  now: Date = new Date(),
+  random: () => number = Math.random,
+): MemoryWorldEntry | null {
+  const draw = readStoredDraw(now);
+  if (!draw) return pickNextSlip(entries, lastKey, random);
+  if (!draw.returned) return null;
+  return entries.find((entry) => entry.key === draw.key) ?? null;
+}
+
+/**
+ * A new slip to draw: the lead on the first draw, afterwards any other
+ * than the last one (e.g. yesterday's, when the jar stays open overnight).
  */
 export function pickNextSlip(
   entries: readonly MemoryWorldEntry[],

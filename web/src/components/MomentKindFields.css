@@ -1,0 +1,100 @@
+/* Feeling or milestone in the one moment editor. A pressed feeling takes the
+ * feeling's own colour, a pressed milestone the milestone colour. */
+.moment-kind-fields {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.moment-feeling-choice {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.moment-feeling-choice > legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.moment-kind-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+button.moment-kind-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--touch-target-web);
+  max-inline-size: 100%;
+  /* The feeling picker's own spacing: a long feeling fits at 320 px with
+     200 % text without breaking inside the word. */
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: var(--font-action-label);
+  text-align: start;
+  /* A long feeling ("Wertgeschätzt") wraps between words, never inside one. */
+  overflow-wrap: break-word;
+  hyphens: manual;
+  transition:
+    background-color var(--duration-feedback) var(--easing-standard),
+    color var(--duration-feedback) var(--easing-standard),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
+}
+.moment-kind-chip > :is(.heart-emotion-icon, .eimir-icon) {
+  display: inline-grid;
+  flex: none;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  color: var(--color-text-secondary);
+}
+.moment-kind-chip svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+/* The feeling page defines its on-accent colour; light accents in the dark
+   theme carry the page colour instead of white. */
+button.moment-feeling-chip[aria-pressed="true"] {
+  background: var(--heart-emotion-action, var(--heart-emotion-accent));
+  color: var(--heart-emotion-on-accent, var(--color-on-accent));
+}
+button.moment-milestone-chip[aria-pressed="true"] {
+  --moment-milestone-on: var(--color-on-accent);
+  background: var(--color-story-milestone);
+  color: var(--moment-milestone-on);
+}
+/* The dark milestone green is light: it carries dark words. */
+:root[data-theme="dark"] button.moment-milestone-chip[aria-pressed="true"] {
+  --moment-milestone-on: var(--color-background);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) button.moment-milestone-chip[aria-pressed="true"] {
+    --moment-milestone-on: var(--color-background);
+  }
+}
+button.moment-kind-chip[aria-pressed="true"]
+  > :is(.heart-emotion-icon, .eimir-icon) {
+  color: inherit;
+}
+.moment-kind-fields .composer-audience {
+  display: contents;
+}
+@media (forced-colors: active) {
+  button.moment-kind-chip[aria-pressed="true"] {
+    outline: 2px solid ButtonText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.moment-kind-chip {
+    transition: none;
+  }
+}

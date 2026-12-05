@@ -149,7 +149,7 @@ describe('PicturePingPongPage', () => {
       await screen.findByRole('button', { name: games.pingPong.newPicture }),
     );
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
-    expect(api.start).toHaveBeenCalledWith('SQUIGGLE');
+    expect(api.start).toHaveBeenCalledWith();
     expect(await screen.findByText(games.pingPong.turnYou)).toBeTruthy();
   });
 
@@ -181,25 +181,7 @@ describe('PicturePingPongPage', () => {
     expect(screen.queryByText(games.pingPong.coupleRequiredTitle)).toBeNull();
   });
 
-  it('lets the opener start on a blank page instead of the squiggle', async () => {
-    const api = services({ picture: undefined });
-    renderPage(api);
-    const squiggle = await screen.findByRole('radio', {
-      name: new RegExp(games.pingPong.starterSquiggle),
-    });
-    expect((squiggle as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: new RegExp(games.pingPong.starterBlank),
-      }),
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: games.pingPong.newPicture }),
-    );
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith('BLANK'));
-  });
-
-  it('asks for the starting choice before a new picture after a finished one', async () => {
+  it('starts a new picture right away after a finished one, without a starter choice', async () => {
     const api = services(
       state({ status: 'FINISHED', drawerId: null, turnsDone: 6 }),
     );
@@ -207,16 +189,8 @@ describe('PicturePingPongPage', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: games.pingPong.newPicture }),
     );
-    expect(api.start).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: new RegExp(games.pingPong.starterBlank),
-      }),
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: games.pingPong.startAction }),
-    );
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith('BLANK'));
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
   it('shows the partner’s hand-over live while both have the page open', async () => {
@@ -425,5 +399,47 @@ describe('PicturePingPongPage', () => {
       localized(games.pingPong.turnPartner, { name: 'Alex' }),
     );
     expect(document.querySelector('.pingpong-distance')).toBeNull();
+  });
+});
+
+describe('PicturePingPongPage flight end (#2548)', () => {
+  /** jsdom has no AnimationEvent, so React listens for the prefixed name. */
+  function animationEnd(element: Element) {
+    fireEvent(element, new Event('webkitAnimationEnd', { bubbles: true }));
+  }
+
+  async function sendTurn(api: PicturePingPongServices) {
+    renderPage(api);
+    await screen.findByText(games.pingPong.turnYou);
+    drawStroke([40, 40], [200, 200]);
+    fireEvent.click(screen.getByRole('button', { name: /Alex schicken/ }));
+    await screen.findByText(
+      localized(games.pingPong.turnPartner, { name: 'Alex' }),
+    );
+  }
+
+  afterEach(() => {
+    delete (HTMLElement.prototype as { getAnimations?: unknown }).getAnimations;
+  });
+
+  it('removes the flyer when its own flight ends, not its chip’s arc', async () => {
+    await sendTurn(services(state()));
+    const flyer = screen.getByTestId('pingpong-flyer');
+
+    const chip = flyer.querySelector('.pingpong-flyer-chip');
+    if (!chip) throw new Error('chip not found');
+    animationEnd(chip);
+    expect(screen.getByTestId('pingpong-flyer')).toBe(flyer);
+
+    animationEnd(flyer);
+    expect(screen.queryByTestId('pingpong-flyer')).toBeNull();
+  });
+
+  it('ends the flight at once when no flight animation runs', async () => {
+    (
+      HTMLElement.prototype as { getAnimations?: () => Animation[] }
+    ).getAnimations = () => [];
+    await sendTurn(services(state()));
+    expect(screen.queryByTestId('pingpong-flyer')).toBeNull();
   });
 });

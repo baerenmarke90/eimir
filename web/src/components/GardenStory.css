@@ -17,12 +17,6 @@
   --garden-memory-engraving: #5d5344;
 }
 
-/* A tapped piece sways once, gently, like a plant touched in passing. */
-.garden-scene .garden-memory-swaying {
-  animation: eimir-motion-garden-memory-sway var(--duration-gesture-moment)
-    var(--garden-spring) both;
-}
-
 .garden-memory-target {
   cursor: pointer;
   outline: none;

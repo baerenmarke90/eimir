@@ -77,8 +77,10 @@
   text-decoration: none;
   transition: background-color var(--duration-feedback) var(--easing-standard);
 }
-.chapter-entry:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .chapter-entry:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .chapter-entry:focus-visible {
   outline: 3px solid var(--color-focus);
@@ -127,8 +129,10 @@
   border-radius: var(--radius-large);
   background: var(--color-surface);
 }
-.chapter-group[data-section="NOW"] .chapter-entry:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .chapter-group[data-section="NOW"] .chapter-entry:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .chapter-group[data-section="NOW"] .chapter-entry-photo {
   inline-size: 100%;
@@ -179,8 +183,10 @@
 .chapter-turn .chapter-entry {
   background: var(--color-surface);
 }
-.chapter-turn .chapter-entry:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .chapter-turn .chapter-entry:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .chapter-turn .chapter-entry-photo {
   --chapter-tile: clamp(3.5rem, 16vw, 4rem);
@@ -263,8 +269,10 @@
   font: var(--font-action-label);
   text-decoration: none;
 }
-.chapter-place:hover > span {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .chapter-place:hover > span {
+    text-decoration: underline;
+  }
 }
 .chapter-place:focus-visible {
   outline: 3px solid var(--color-focus);

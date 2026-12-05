@@ -1,4 +1,3 @@
-import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +9,7 @@ import relationshipComponents from '../../src/i18n/locales/relationshipComponent
 import localeFixtures from '../fixtures/locales/de';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { fulfillEmptyMomentPlaces } from '../support/photoSources';
 
 const fillCopy = (template: string, values: Record<string, string | number>) =>
@@ -79,7 +79,6 @@ const ACCEPTED_ORDER = [
   '.today-section-retrospective',
   '.today-section-living',
   '.today-section-monthly',
-  '.today-section-recent',
 ] as const;
 
 const UPCOMING = [
@@ -1144,6 +1143,49 @@ test.describe('Today R4: the living home of a relationship', () => {
       geometry.portraits[1].left,
     );
 
+    // The portraits lie on the stage (Product Owner, 2026-12-05): each photo
+    // fills its ring's box, the ring lies over the photo's edge, the photo
+    // casts a shadow and the heart catches the same light.
+    const depth = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll('.wir-stage .partner-avatar-stack > *'),
+      ].map((column) => {
+        // A portrait without adornments is its own column.
+        const photo = column.matches('.partner-avatar')
+          ? column
+          : column.querySelector('.partner-avatar');
+        const ring = getComputedStyle(column, '::before');
+        const box = column.getBoundingClientRect();
+        const rect = photo?.getBoundingClientRect();
+        return {
+          ringLeft: box.left + Number.parseFloat(ring.left),
+          ringTop: box.top + Number.parseFloat(ring.top),
+          ringWidth: Number.parseFloat(ring.width),
+          ringZ: Number(ring.zIndex),
+          photoLeft: rect?.left ?? Number.NaN,
+          photoTop: rect?.top ?? Number.NaN,
+          photoWidth: rect?.width ?? Number.NaN,
+          photoZ: Number(photo ? getComputedStyle(photo).zIndex : Number.NaN),
+          shadow: photo ? getComputedStyle(photo).boxShadow : 'none',
+        };
+      }),
+    );
+    expect(depth).toHaveLength(2);
+    for (const portrait of depth) {
+      expect(Math.abs(portrait.ringLeft - portrait.photoLeft)).toBeLessThan(1);
+      expect(Math.abs(portrait.ringTop - portrait.photoTop)).toBeLessThan(1);
+      expect(Math.abs(portrait.ringWidth - portrait.photoWidth)).toBeLessThan(
+        1,
+      );
+      expect(portrait.ringZ).toBeGreaterThan(portrait.photoZ);
+      expect(portrait.shadow).not.toBe('none');
+    }
+    expect(
+      await page
+        .locator('.wir-bridge-line svg')
+        .evaluate((node) => getComputedStyle(node).filter),
+    ).toContain('drop-shadow');
+
     await expectNoHorizontalOverflow(page);
     await expectNoWcagViolations(page);
     await capture(page, testInfo, 'connected-390-light');
@@ -1228,7 +1270,6 @@ test.describe('Today R4: the living home of a relationship', () => {
         moment: read('.today-moment-figure'),
         living: read('.today-living'),
         monthly: read('.today-monthly-tile'),
-        trace: read('.today-section-recent .activity-rows'),
       };
     });
 
@@ -1239,11 +1280,8 @@ test.describe('Today R4: the living home of a relationship', () => {
     // Both stay borderless.
     expect(grammar.agenda?.shadow).toBe('none');
     expect(grammar.agenda?.border).toBe('0px');
-    expect(grammar.trace?.border).toBe('0px');
-    // The trace is one calm card of rows, never a tile per entry.
-    await expect(
-      page.locator('.today-section-recent .activity-rows'),
-    ).toHaveCount(1);
+    // The last activities live on Neues, not on Wir.
+    await expect(page.locator('.today-section-recent')).toHaveCount(0);
     await page.locator('.today-agenda-row').first().hover();
     await expect(page.locator('.today-agenda-row').first()).toHaveCSS(
       'box-shadow',
@@ -1392,31 +1430,14 @@ test.describe('Today R4: the living home of a relationship', () => {
         );
 
     const monthlyHrefs = await hrefsOf('.today-monthly-tile[href]');
-    const traceHrefs = await hrefsOf(
-      '.today-section-recent .activity-open[href]',
-    );
-
     expect(monthlyHrefs.length).toBeGreaterThan(0);
-    expect(traceHrefs.length).toBeGreaterThan(0);
 
-    // No memory may be reachable as both a thumbnail up there and a row down
-    // here: whatever the strip claimed is featured content.
-    const shared = monthlyHrefs.filter((href) => traceHrefs.includes(href));
-    expect(shared, 'A memory must not appear in both sections').toEqual([]);
-
-    // Concretely: every photo of the month is in the strip and none of them
-    // is repeated below.
+    // Every photo of the month is in the strip. The last activities that
+    // once repeated them below now live on Neues.
     for (const photo of STRIP_PHOTOS) {
-      const href = `/story/memories/${photo.id}`;
-      expect(monthlyHrefs).toContain(href);
-      expect(traceHrefs).not.toContain(href);
+      expect(monthlyHrefs).toContain(`/story/memories/${photo.id}`);
     }
-
-    // Content the strip cannot take is still offered by the trace, so the
-    // exclusion did not simply empty the section.
-    await expect(
-      page.locator('.today-section-recent').getByText(TRACE_ONLY.titleOrText),
-    ).toBeVisible();
+    await expect(page.locator('.today-section-recent')).toHaveCount(0);
 
     await expectNormativeOrder(page);
   });
@@ -1744,8 +1765,6 @@ test.describe('Today R4: the living home of a relationship', () => {
       'today-moment',
       'today-living-action',
       'today-monthly-tile',
-      'activity-open',
-      'today-recent-activity-link',
     ];
 
     for (let i = 0; i < 60; i += 1) {
@@ -1777,7 +1796,7 @@ test.describe('Today R4: the living home of a relationship', () => {
     ).toHaveAttribute('aria-label', /.+/);
 
     // No focus trap: focus keeps advancing out of the page content.
-    await expect(page.locator('.today-section-recent')).toBeVisible();
+    await expect(page.locator('.today-section-monthly')).toBeVisible();
   });
 
   test('conveys the whole composition with reduced motion, animating nothing', async ({
@@ -1801,8 +1820,12 @@ test.describe('Today R4: the living home of a relationship', () => {
       ].map((node) => getComputedStyle(node).transitionDuration),
     );
     expect(transitions.length).toBeGreaterThan(0);
-    for (const duration of transitions) {
-      expect(duration).toBe('0s');
+    // A press eases several properties (`scale`, `filter`), so each element
+    // lists one duration per property; every one of them must be zero.
+    for (const durations of transitions) {
+      for (const duration of durations.split(',')) {
+        expect(duration.trim()).toBe('0s');
+      }
     }
 
     // Content is fully opaque without waiting for a reveal animation.
@@ -1846,11 +1869,8 @@ test.describe('Today R4: the living home of a relationship', () => {
       page.locator('.today-section-upcoming .today-section-link'),
     ).toHaveAttribute('href', '/plan');
 
-    // Full activity navigation stays reachable from the secondary trace.
-    const activityLink = page.locator('.today-recent-activity-link');
-    await expect(activityLink).toHaveAttribute('href', '/today/activity');
-    await activityLink.click();
-    await expect(page).toHaveURL(/\/today\/activity$/);
+    // The last activities live on Neues, reached from Mehr.
+    await expect(page.locator('.today-recent-activity-link')).toHaveCount(0);
   });
 
   test('never shows the internal `keepsake` term to users', async ({

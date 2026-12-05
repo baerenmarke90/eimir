@@ -40,14 +40,38 @@ export interface TearPose {
   rot: number;
   /** Torn by a control: plays its own tug before the flight. */
   auto: boolean;
+  /**
+   * The ticket's own release speed away from the roll, px/ms (the finger's
+   * speed times `TEAR_FOLLOW`). The flight starts at least this fast, so the
+   * ticket continues from the finger without a visible change of speed
+   * (Motion Contract 4.6).
+   */
+  velocity?: number;
 }
 
 /** Flight samples (the path is sampled; the keyframes are linear between). */
 const FLIGHT_SAMPLES = 10;
 
 /**
+ * The sideways path of the flight as `a·t + b·t²` over the flight's
+ * normalized time, covering `distance`: by default it starts at 1.2 times
+ * its mean speed and slows a little; a faster release starts at the
+ * release speed (at most twice the mean speed, so it never turns back).
+ */
+export function flightPath(
+  distance: number,
+  velocity = 0,
+  duration: number = SCRATCH_TIMING.flight,
+): { a: number; b: number } {
+  const release = Math.max(0, velocity) * duration;
+  const a = Math.min(2 * distance, Math.max(1.2 * distance, release));
+  return { a, b: distance - a };
+}
+
+/**
  * The keyframes of the flight: sideways and falling with gravity from where
- * the finger let go, fading out in its second half.
+ * the finger let go, at least as fast as it was let go, fading out in its
+ * second half.
  */
 export function tearFrames(pose: TearPose, width: number): Keyframe[] {
   const { dir, auto } = pose;
@@ -75,9 +99,10 @@ export function tearFrames(pose: TearPose, width: number): Keyframe[] {
     flightFrom = 0.42;
   }
   const distance = width * 1.25 + 80;
+  const { a, b } = flightPath(distance, auto ? 0 : pose.velocity);
   for (let index = auto ? 1 : 0; index <= FLIGHT_SAMPLES; index += 1) {
     const t = index / FLIGHT_SAMPLES;
-    const x = startX + dir * distance * t * (1.2 - 0.2 * t);
+    const x = startX + dir * (a * t + b * t * t);
     const y = -36 * t + 380 * t * t;
     const rot = startRot + dir * 34 * t;
     frames.push({

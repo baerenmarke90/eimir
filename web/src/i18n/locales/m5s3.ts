@@ -40,7 +40,6 @@ const m5s3 = {
     segmentWishes: 'Wünsche',
     wishesEmpty:
       'Noch keine Wünsche festgehalten. Sammelt hier, was ihr irgendwann gemeinsam erleben möchtet.',
-    createdBy: 'Idee von {{name}}',
     scheduledMeta: '{{status}} → {{date}}',
     nextHeading: 'Als Nächstes',
     laterHeading: 'Danach',
@@ -51,7 +50,6 @@ const m5s3 = {
     wishFromYou: 'Von dir',
     wishFrom: 'Von {{name}}',
     wishInMonth: 'im {{month}}',
-    wishMenu: 'Wünsche sortieren',
     wishSort: 'Sortieren',
     wishSortNewest: 'Neueste zuerst',
     wishSortTitle: 'Von A bis Z',
@@ -62,22 +60,16 @@ const m5s3 = {
   },
   wish: {
     createHeading: 'Neuer Wunsch',
-    createIntro:
-      'Ein Termin gehört erst dazu, wenn ihr daraus einen Plan macht.',
     intentionLabel: 'Was wünscht ihr euch?',
     titleHint: 'Was wünscht ihr euch?',
     descriptionPlaceholder: 'Was macht diesen Wunsch für euch besonders?',
     loading: 'Wunsch wird geladen …',
     detailEyebrow: 'Gemeinsamer Wunsch',
     menu: 'Menü des Wunsches',
-    planTitle: 'Titel des Plans',
-    convertHeading: 'Daraus einen Plan machen',
-    convertIntro:
-      'Gebt eurem Wunsch einen konkreten Platz in eurer Planung. Datum und Uhrzeit bleiben optional; ohne eigenen Plantitel wird der Wunschtitel übernommen.',
-    convert: 'Als Plan weiterführen',
-    converting: 'Wird umgewandelt …',
-    completeHeading: 'Schon erlebt?',
-    actionsHeading: 'Wunsch weiterführen',
+    planAction: 'Planen',
+    planHint: 'Termin und Ort festlegen',
+    experiencedAction: 'Erlebt',
+    experiencedHint: 'als Moment festhalten',
     reminder: {
       action: 'Daran erinnern',
       edit: 'Erinnerung ändern',
@@ -93,21 +85,11 @@ const m5s3 = {
       offline: 'Du bist offline. Zum Speichern brauchst du eine Verbindung.',
       notification: 'Du wolltest dich an einen Wunsch erinnern lassen.',
     },
-    completeIntro:
-      'Wenn dieser Wunsch einfach so Wirklichkeit geworden ist, könnt ihr ihn direkt als erfüllt markieren.',
-    complete: 'Als erfüllt markieren',
-    completing: 'Wird abgeschlossen …',
-    completePending: 'Wunsch wird als erfüllt gespeichert …',
-    completionTitle: 'Wunsch erfüllt',
-    completionIntro:
-      'Möchtet ihr daraus auch eine Erinnerung für eure gemeinsame Geschichte festhalten?',
-    createMemory: 'Erinnerung daraus festhalten',
     deleteConsequence:
       'Der Wunsch wird gelöscht. Bereits separat vorhandene Inhalte werden dadurch nicht verändert.',
     completedBody: 'Aus diesem Wunsch wurde Wirklichkeit.',
     status: {
       OPEN: 'Offen',
-      PLANNED: 'Als Plan weitergeführt',
     },
   },
   plan: {
@@ -127,8 +109,6 @@ const m5s3 = {
     titleMissing: 'Gebt eurem Plan noch einen Namen.',
     descriptionPlaceholder: 'Wie stellt ihr euch das vor?',
     loading: 'Plan wird geladen …',
-    lifecycleHeading: 'Wo steht ihr gerade?',
-    actionsHeading: 'Plan verwalten',
     scheduleFacts: 'Termin und Erlebnisdatum',
     plannedDate: 'Datum',
     plannedTime: 'Uhrzeit',
@@ -165,7 +145,6 @@ const m5s3 = {
       '„{{title}}“ ist geschafft. Das habt ihr zusammen erreicht.',
     deleteConsequence:
       'Der Plan wird gelöscht. Ein verknüpfter Ort oder andere eigenständige Inhalte bleiben erhalten.',
-    notesHeading: 'Notizen',
     statusPillPlanned: 'geplant',
     status: {
       IDEA: 'Idee',
@@ -176,18 +155,13 @@ const m5s3 = {
   planStory: {
     readHeading: 'Diesen Tag festhalten',
     linksHeading: 'Momente zu diesem Plan',
-    plansHeading: 'Verknüpfte Pläne',
     addPlan: 'Plan verknüpfen',
     noPlans: 'Hier gibt es noch keine passenden Pläne.',
-    heartMomentAction: 'Herzmoment festhalten',
     loadingSource: 'Plan und Ort werden übernommen …',
     intro:
       'Möchtet ihr diesen Moment in eurer gemeinsamen Geschichte festhalten?',
-    memoryAction: 'Erinnerung festhalten',
-    milestoneAction: 'Meilenstein festhalten',
-    menuMemory: 'Als Erinnerung festhalten',
-    menuHeartMoment: 'Als Herzmoment festhalten',
-    menuMilestone: 'Als Meilenstein festhalten',
+    momentAction: 'Moment festhalten',
+    menuMoment: 'Als Moment festhalten',
     later: 'Später',
   },
   map: {
@@ -218,7 +192,6 @@ const m5s3 = {
   },
   planImage: {
     photoNumber: 'Foto {{number}}',
-    remove: 'Bild entfernen',
     failed: 'Das Planbild konnte nicht geladen werden.',
   },
   place: {
@@ -240,7 +213,6 @@ const m5s3 = {
     detailEyebrow: 'Gemeinsamer Ort',
     menu: 'Menü des Ortes',
     name: 'Name',
-    address: 'Adresse',
     street: 'Straße und Hausnummer',
     postalCode: 'Postleitzahl',
     city: 'Stadt',

@@ -181,10 +181,6 @@
   .planen-panel > .wish-sort {
     transition: translate var(--duration-context) var(--easing-standard);
   }
-
-  .planen-panel:has(> .planen-search:not(.is-closing)) > .wish-sort {
-    transition-duration: calc(var(--duration-sequence-beat) * 1.5);
-  }
 }
 
 /* All three scopes keep one line beside the two controls, and none of them
@@ -203,4 +199,32 @@
   .wish-selection-entry:hover {
     background: var(--color-surface-raised);
   }
+}
+
+/* The filter symbol beside the search (#2593): the count of active quick-fact
+   filters sits on its edge, like a notification mark. */
+.wish-filter-trigger {
+  position: relative;
+}
+
+.wish-filter-trigger .eimir-icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.wish-filter-count {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-1));
+  inset-inline-end: calc(-1 * var(--space-1));
+  min-inline-size: 1.15rem;
+  block-size: 1.15rem;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-action-emphasis);
+  color: var(--color-on-action-emphasis);
+  font: var(--font-supporting-copy);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
 }

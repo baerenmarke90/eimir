@@ -1,0 +1,163 @@
+/* Each world on its painted stage ("Lichtzimmer"). The worlds drew their
+   own place (a wall, a sky, a desk, a meadow) as a panel; on the stage the
+   painting is that place now, so the panels step back here and the world's
+   objects stand in the painting's light. Only presentation changes: every
+   object, control, gesture and state of the worlds stays as it was.
+
+   The fallback colours are the paintings' average colours (ART.md), shown
+   for the moment before a painting has loaded. */
+
+.memory-world-stage-root[data-stage-world="stack"] {
+  --memory-stage-fallback: #d7914a;
+  --memory-stage-light-strength: 0.6;
+}
+.memory-world-stage-root[data-stage-world="cloud"] {
+  --memory-stage-fallback: #cdb8b7;
+  --memory-stage-light-strength: 0.5;
+}
+.memory-world-stage-root[data-stage-world="mochi"] {
+  --memory-stage-fallback: #afc29e;
+  --memory-stage-light-strength: 0.45;
+}
+.memory-world-stage-root[data-stage-world="booth"] {
+  --memory-stage-fallback: #ae7e4a;
+  --memory-stage-light-strength: 0.5;
+}
+.memory-world-stage-root[data-stage-world="album"] {
+  --memory-stage-fallback: #cc935c;
+  --memory-stage-light-strength: 0.55;
+}
+.memory-world-stage-root[data-stage-world="stars"] {
+  --memory-stage-fallback: #693925;
+  --memory-stage-light-strength: 0.5;
+}
+.memory-world-stage-root[data-stage-world="post"] {
+  --memory-stage-fallback: #db9257;
+  --memory-stage-light-strength: 0.6;
+}
+.memory-world-stage-root[data-stage-world="crate"] {
+  --memory-stage-fallback: #6c4824;
+  --memory-stage-light-strength: 0.55;
+}
+.memory-world-stage-root[data-stage-world="scratch"] {
+  --memory-stage-fallback: #766073;
+  --memory-stage-light-strength: 0.5;
+}
+.memory-world-stage-root[data-stage-world="jar"] {
+  --memory-stage-fallback: #b4ae92;
+  --memory-stage-light-strength: 0.55;
+}
+.memory-world-stage-root[data-stage-world="fridge"] {
+  --memory-stage-fallback: #b2b583;
+  --memory-stage-light-strength: 0.5;
+}
+
+/* A dark glass (a display that is off) mirrors the room's light. */
+.memory-world-stage-root {
+  --memory-stage-glass-glare: rgb(255 226 186 / 16%);
+  --memory-stage-glass-glare-soft: rgb(255 226 186 / 6%);
+}
+
+/* ---------- Momentwolke: the bubbles float in the painted sky ---------- */
+.memory-world-stage-root .memory-cloud-stage {
+  background: none;
+  box-shadow: none;
+}
+
+/* ---------- Mochis: the painted meadow is their lawn ---------- */
+.memory-world-stage-root .memory-mochi-scene {
+  background: none;
+  box-shadow: none;
+}
+.memory-world-stage-root
+  :is(.memory-mochi-sky-body, .memory-mochi-cloud, .memory-mochi-hill) {
+  background: none;
+  box-shadow: none;
+}
+.memory-world-stage-root .memory-mochi-sky-body,
+.memory-world-stage-root .memory-mochi-cloud {
+  visibility: hidden;
+}
+
+/* ---------- Post: the painted wall and desk ---------- */
+.memory-world-stage-root .memory-post-scene {
+  background: none;
+  box-shadow: none;
+}
+.memory-world-stage-root .memory-post-desk {
+  background: none;
+  box-shadow: none;
+}
+.memory-world-stage-root .memory-post-opener {
+  /* The painting has its own pen on the desk. */
+  visibility: hidden;
+}
+
+/* ---------- Fotoautomat: the booth stands in the tiled hall ---------- */
+.memory-world-stage-root .memory-booth {
+  box-shadow:
+    inset 0 0 0 3px var(--memory-booth-chrome),
+    inset 0 0 0 5px
+    color-mix(in srgb, var(--memory-booth-dark) 18%, transparent),
+    inset 0 -12px 18px
+    color-mix(in srgb, var(--memory-booth-dark) 24%, transparent),
+    0 30px 40px -16px rgb(20 12 6 / 60%);
+}
+
+/* ---------- Glückslos, Glas: the painting brings its own lamp light ---- */
+.memory-world-stage-root .memory-scratch-scene::before,
+.memory-world-stage-root .memory-jar-scene::before {
+  display: none;
+}
+
+/* Momentwolke: the centre memory's colour still glows behind it, now as
+   light in the painted sky; the panel's sheen, rim and veiled edge are
+   gone, so the bubbles float in the open evening. */
+.memory-world-stage-root :is(.memory-cloud-sheen, .memory-cloud-vignette) {
+  display: none;
+}
+.memory-world-stage-root .memory-cloud-rim,
+.memory-world-stage-root .memory-cloud-rim::after {
+  box-shadow: none;
+}
+.memory-world-stage-root .memory-cloud-glow-tilt {
+  /* A round light around the centre memory that is fully faded out where
+     the cloud's clip begins, so no panel outline remains. The glow itself
+     reaches past the stage (`inset: -22%`) and drifts; the mask lies on the
+     stage-sized wrapper instead, whose ellipse ends exactly at the stage's
+     sides, top and bottom. A mask on the glow ended outside the clip: its
+     light was cut off at the stage's sides as a pale box (#2595). The
+     wrapper's tilt moves it by a few pixels only, where the mask is
+     already near zero. */
+  -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent);
+  mask-image: radial-gradient(closest-side, #000 30%, transparent);
+}
+.memory-world-stage-root .memory-cloud-glow[data-on="true"] {
+  opacity: 0.5;
+}
+
+/* Plattenkiste: the display is off until the record plays; on the stage it
+   is dark glass that mirrors the evening lamp, not an empty black panel. */
+.memory-world-stage-root .memory-crate-sign:not([data-lit="true"]) {
+  background:
+    linear-gradient(
+      118deg,
+      transparent 0 18%,
+      var(--memory-stage-glass-glare) 24%,
+      var(--memory-stage-glass-glare-soft) 34%,
+      transparent 42%,
+      transparent 56%,
+      var(--memory-stage-glass-glare-soft) 60%,
+      transparent 66%
+    ),
+    radial-gradient(
+      120% 90% at 96% 0,
+      var(--memory-stage-glass-glare) 0,
+      transparent 60%
+    ),
+    linear-gradient(
+      180deg,
+      var(--memory-crate-screen-top),
+      var(--memory-crate-screen-low)
+    );
+}

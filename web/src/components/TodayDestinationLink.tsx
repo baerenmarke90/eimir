@@ -10,6 +10,7 @@ export function TaskOriginLink({
   ariaLabel,
   ariaLabelledBy,
   ariaDescribedBy,
+  title,
   children,
   selectedKey,
   previewControls = false,
@@ -20,6 +21,8 @@ export function TaskOriginLink({
   ariaLabel?: string;
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
+  /** For a labeled add action: its label, as `AddActionLink` sets it. */
+  title?: string;
   children: ReactNode;
   selectedKey?: string;
   previewControls?: boolean;
@@ -37,6 +40,7 @@ export function TaskOriginLink({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
+      title={title}
       data-task-item-key={selectedKey}
       onClick={followWithOrigin}
     >

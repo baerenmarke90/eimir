@@ -7,6 +7,8 @@ Authorized content for a Wir tile, read afresh; never stored in the notice.
 
 Name | Type
 ------------ | -------------
+`coverAttachmentId` | string
+`coverHasThumbnail` | boolean
 `items` | Array&lt;string&gt;
 `moreItems` | number
 `reaction` | string
@@ -19,6 +21,8 @@ import type { WirNoticePreview } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "coverAttachmentId": null,
+  "coverHasThumbnail": null,
   "items": null,
   "moreItems": null,
   "reaction": null,

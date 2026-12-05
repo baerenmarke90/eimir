@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { DiarySheetGround, useDiarySheet } from './DiarySheet';
+import type { HeartEmotionValue } from './HeartEmotionVisual';
 import { PageHeader } from './PageHeader';
 import './FreeComposer.css';
 
@@ -92,6 +93,8 @@ export function StoryCreatePageShell({
   cardClassName,
   labelledBy,
   diaryDay,
+  heartEmotion = null,
+  pageRef,
   children,
 }: {
   header: ReactNode;
@@ -99,12 +102,21 @@ export function StoryCreatePageShell({
   cardClassName?: string;
   labelledBy: string;
   diaryDay?: string | null;
+  /**
+   * A chosen feeling colours the page (on the diary page: the slip) without
+   * replacing the page, so the words being written keep their place.
+   */
+  heartEmotion?: HeartEmotionValue | null;
+  /** The page element; the owner colours the browser chrome from it. */
+  pageRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }) {
   const sheet = useDiarySheet(diaryDay !== undefined);
   return (
     <div
-      className={`page page-reading create-page free-composer ${pageClassName ?? ''}${sheet?.className ?? ''}`.trim()}
+      ref={pageRef}
+      className={`page page-reading create-page free-composer ${pageClassName ?? ''}${heartEmotion ? ' heart-emotion-page heart-emotion-compose' : ''}${sheet?.className ?? ''}`.trim()}
+      data-heart-emotion={heartEmotion ?? undefined}
     >
       {sheet ? (
         <DiarySheetGround background={sheet.background} day={diaryDay} />

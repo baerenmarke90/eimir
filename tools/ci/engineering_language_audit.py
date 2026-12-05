@@ -96,6 +96,10 @@ EXCLUDED_PLATFORM_PATHS = {
     # build; it lists upstream file names (for example libavutil/des.c, the DES
     # cipher) that the German-marker check would misread.
     Path("tools/media/built-sources.txt"),
+    # Verbatim third-party licence texts shipped with the PixiJS garden world;
+    # "The MIT License" would otherwise read as the German word "mit". The
+    # licence wording must stay unmodified, so the file is out of scope.
+    Path("web/public/licenses/pixijs-NOTICE.txt"),
     # Generated solely from the audited, bundled localization resource contract.
     Path("web/public/offline-language.js"),
     Path("web/public/webview-unsupported.js"),
@@ -116,6 +120,9 @@ EXCLUDED_PLATFORM_PREFIXES = (
     Path("web/e2e/test-results"),
     Path("web/src/api/generated"),
     Path("web/src/i18n/locales"),
+    # Localized Google Play listing copy and screenshot captions (android/store/README.md).
+    Path("android/fastlane/metadata/android"),
+    Path("android/store/locales"),
 )
 
 # Common German grammar is safe to use for comments/docstrings because those
@@ -423,6 +430,11 @@ ALLOWED_LOCALIZED_TEXTS = (
     "%1$s hat bei „Unsere Momente“ gespielt. Schau mal rein.",
     "Alex hat bei „Unsere Momente“ gespielt. Schau mal rein.",
     "Zum Spiel",
+    # Exact #2483 reminder a day before a stalled two-phone game ends, and its fixtures.
+    "Noch ein Tag: %1$s wartet beim Wunschdetektiv auf dich.",
+    "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+    "Noch ein Tag: %1$s wartet bei „Unsere Momente“ auf dich.",
+    "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
     # Exact #1744 native push copy for a ready recap and its encrypted fixtures.
     "Euer Rückblick ist fertig.",
     "Euer Rückblick auf %2$s ist fertig.",

@@ -1,12 +1,31 @@
 import type { TFunction } from 'i18next';
+import type { AuthorSummary } from '../api/generated/models/AuthorSummary';
 import type { NotificationItem } from '../api/generated/models/NotificationItem';
-import { authorDisplayName } from './authorPresentation';
+import { authorFirstName } from './authorPresentation';
+import { concealedTitle } from './discreetPlans';
 import { recapNoticeTitle } from './recaps';
 
+/** Plan and wish-date notices that name the item they are about. */
+const TITLED_KINDS: ReadonlySet<string> = new Set([
+  'PLAN_CREATED',
+  'PLAN_CHANGED',
+  'PLAN_CANCELLED',
+  'WISH_DATE_PROPOSED',
+  'WISH_DATE_COUNTERED',
+  'WISH_DATE_ACCEPTED',
+]);
+
+/**
+ * The line a notice reads as. A person is named like everywhere else in the
+ * app: the reader's nickname for the partner, else the first name, never the
+ * full display name. `nameOf` passes the nickname rule (`relationshipLabel`);
+ * without it the first name is used.
+ */
 export function getNotificationItemTitle(
   item: NotificationItem,
   t: TFunction,
   currentAccountId?: string,
+  nameOf?: (actor: AuthorSummary) => string,
 ): string {
   if (item.kind === 'ONCE_MESSAGE_RECEIVED')
     return t('onceMessages.notification');
@@ -22,7 +41,9 @@ export function getNotificationItemTitle(
   const actorName = isOwn
     ? t('m5s5.activity.you')
     : item.actor
-      ? authorDisplayName(item.actor)
+      ? item.actor.isFormerMember
+        ? authorFirstName(item.actor)
+        : (nameOf?.(item.actor) ?? authorFirstName(item.actor))
       : undefined;
   // #2405: only inside the app, and without pressure or details.
   if (item.kind === 'SPACE_DELETION_PROPOSED')
@@ -42,7 +63,29 @@ export function getNotificationItemTitle(
         name: actorName ?? t('m5s5.today.relationshipSignal.partnerFallback'),
       },
     );
-  const targetTitle = item.target?.title;
+  const targetTitle = item.target?.concealed
+    ? concealedTitle(item.target.title, t)
+    : item.target?.title || undefined;
+  if (targetTitle && TITLED_KINDS.has(item.kind))
+    return t(`m5s5.notificationAction.${item.kind}_WITH_TARGET`, {
+      name: actorName ?? t('m5s5.today.relationshipSignal.partnerFallback'),
+      target: targetTitle,
+    });
+  // A stalled game ends in a day; only the partner it waits on hears it (#2483).
+  if (
+    item.kind === 'COUPLE_GAME_EXPIRING' &&
+    (item.targetType === 'WISH_DETECTIVE_GAME' ||
+      item.targetType === 'OUR_MOMENTS_GAME')
+  ) {
+    return t(
+      item.targetType === 'WISH_DETECTIVE_GAME'
+        ? 'coupleExperiences.notifications.COUPLE_GAME_EXPIRING_WISH_DETECTIVE'
+        : 'coupleExperiences.notifications.COUPLE_GAME_EXPIRING_OUR_MOMENTS',
+      {
+        name: actorName ?? t('m5s5.today.relationshipSignal.partnerFallback'),
+      },
+    );
+  }
   // One notice kind for the remote couple games; the target names the game.
   // It never carries answers, clues, guesses, wishes or moments.
   if (item.kind === 'COUPLE_GAME_TURN') {

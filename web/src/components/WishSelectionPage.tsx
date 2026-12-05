@@ -58,6 +58,7 @@ import { type TaskOriginMetadata, useTaskOrigin } from '../client/taskOrigin';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { withoutHiddenWishes } from '../client/wishConcealment';
+import { wishFactsFromDateIdea } from '../client/wishFacts';
 import {
   ownIdeaSelectionIds,
   ownSelectionIds,
@@ -66,6 +67,7 @@ import {
   wishSelectionSourceToken,
 } from '../client/wishSelection';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { prefersReducedMotion } from '../motion/reducedMotion';
 import { AddActionButton, AddActionLink } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
 import { DateIdeaFacts } from './DateIdeaFacts';
@@ -492,9 +494,7 @@ function WishSelectionTask({
         (vars.action === 'REQUEST_RANDOM' &&
           saved.decision?.method === 'RANDOM')
       ) {
-        const reduced =
-          typeof window !== 'undefined' &&
-          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const reduced = prefersReducedMotion();
         if (!reduced) {
           setRevealing(true);
           window.setTimeout(() => setRevealing(false), 1200);
@@ -1076,6 +1076,7 @@ function WishSelectionTask({
                       title: idea.wishTitle,
                       description: idea.description,
                       dateIdeaId: idea.id,
+                      facts: wishFactsFromDateIdea(idea),
                     },
                   });
                 }}
@@ -1532,7 +1533,7 @@ function WishSelectionTask({
 
       {activeMode === 'view' ? (
         <div
-          className={`wish-selection-results${shareConfirmed ? ' eimir-motion-success' : ''}`}
+          className={`wish-selection-results${shareConfirmed ? ' eimir-motion-success eimir-motion-success-card' : ''}`}
         >
           {paused ? (
             <section
@@ -1605,7 +1606,7 @@ function WishSelectionTask({
                 </ul>
               ) : null}
               {chosen && !revealing ? (
-                <div className="wish-selection-chosen eimir-motion-success">
+                <div className="wish-selection-chosen eimir-motion-success eimir-motion-success-card">
                   {resultCard(
                     chosen,
                     t(

@@ -114,6 +114,7 @@ import {
 import { useTransientFlag } from './useTransientFlag';
 import './SharedPlanningPages.css';
 import './SharedContentPages.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 type Props = {
   apis: Pick<SharedPlanningApis, 'collections'>;
@@ -216,14 +217,6 @@ function CollectionProductDetail({
     relationshipLabel,
   } = usePartnerNickname();
   const partnerId = partnerState?.partnerId ?? null;
-  // The entry that was just checked or put back arrives in its new place with
-  // a short glide; the rest of the list does not move (#1808).
-  const [arrivingId, setArrivingId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!arrivingId) return;
-    const timer = window.setTimeout(() => setArrivingId(null), 700);
-    return () => window.clearTimeout(timer);
-  }, [arrivingId]);
   // A checked entry flies from its row into the cart (#1808). The flight is
   // started after the render that shows the cart, so even the first entry of a
   // trip, which makes the cart bar appear, has a place to fly to.
@@ -936,7 +929,7 @@ function CollectionProductDetail({
       : [];
   // Focus stays in the entry field, unlike a tap on the entry's own toggle.
   const putBack = (item: CollectionItemDetail, quantity: string | null) =>
-    entries.putBack(item, quantity, () => setArrivingId(item.id));
+    entries.putBack(item, quantity);
   // Directly below what is still open, before the cart.
   const suggestionChips =
     suggestionsShown.length > 0 ? (
@@ -988,7 +981,6 @@ function CollectionProductDetail({
       id: targetItem.id,
       completed: !targetItem.completed,
     };
-    setArrivingId(targetItem.id);
     const row =
       collection.kind === 'SHOPPING' && !targetItem.completed
         ? document.querySelector<HTMLElement>(
@@ -1153,6 +1145,10 @@ function CollectionProductDetail({
           }
         />
       ) : null}
+      <FirstVisitTipSlot
+        tip="shopping"
+        eligible={shopping && !embedded && !inSheet}
+      />
 
       {collectionQuery.error ? (
         <ProblemState
@@ -1328,7 +1324,6 @@ function CollectionProductDetail({
                       added={markerFor(item, 'added')}
                       taken={markerFor(item, 'taken')}
                       embedded={embedded}
-                      arriving={arrivingId === item.id}
                       onDelete={(targetItem) => {
                         const index = items.findIndex(
                           (item) => item.id === targetItem.id,

@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { WishQuickFacts } from './WishQuickFacts';
+import {
+    WishQuickFactsFromJSON,
+    WishQuickFactsFromJSONTyped,
+    WishQuickFactsToJSON,
+    WishQuickFactsToJSONTyped,
+} from './WishQuickFacts';
+
 /**
  * Wish content correction. Explicit null clears the description.
  * 
@@ -29,6 +37,12 @@ export interface WishUpdate {
      * @memberof WishUpdate
      */
     description?: string | null;
+    /**
+     * Replaces all facts when supplied; null clears them.
+     * @type {WishQuickFacts}
+     * @memberof WishUpdate
+     */
+    facts?: WishQuickFacts | null;
     /**
      * 
      * @type {Array<string>}
@@ -61,6 +75,7 @@ export function WishUpdateFromJSONTyped(json: any, ignoreDiscriminator: boolean)
     return {
         
         'description': json['description'] === undefined ? undefined : json['description'] === null ? null : json['description'],
+        'facts': json['facts'] === undefined ? undefined : json['facts'] === null ? null : WishQuickFactsFromJSON(json['facts']),
         'tags': json['tags'] == null ? undefined : json['tags'],
         'title': json['title'] == null ? undefined : json['title'],
     };
@@ -78,6 +93,7 @@ export function WishUpdateToJSONTyped(value?: WishUpdate | null, ignoreDiscrimin
     return {
         
         'description': value['description'],
+        'facts': WishQuickFactsToJSON(value['facts']),
         'tags': value['tags'],
         'title': value['title'],
     };

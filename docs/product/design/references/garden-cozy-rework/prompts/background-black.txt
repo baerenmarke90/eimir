@@ -1,0 +1,1 @@
+The whole background is flat pure black #000000, perfectly even: no texture, no vignette, no ground. Paint every effect as light on black: soft glowing edges are welcome. No text, no labels, no grid lines, no borders.

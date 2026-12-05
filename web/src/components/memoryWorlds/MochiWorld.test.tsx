@@ -293,6 +293,84 @@ describe('MochiWorld', () => {
     expect(announcement()).toBe(rising('cuddle', 'By the lake'));
   });
 
+  it('lets a pushed mochi give way beyond its reach and settle home without a render per move', () => {
+    vi.useFakeTimers({
+      toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    const { scene } = renderMochis();
+    const own = scene.querySelector<HTMLElement>(
+      '.memory-mochi[data-person="own"]',
+    );
+    if (!own) throw new Error('missing mochi');
+    const drag = () =>
+      Number(own.style.getPropertyValue('--memory-mochi-drag'));
+    fireEvent.pointerDown(own, { pointerId: 1, clientX: 100, clientY: 300 });
+    // Far towards the other one: rubber-banded, not clamped at 46 px.
+    fireEvent.pointerMove(own, { pointerId: 1, clientX: 300, clientY: 300 });
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
+    expect(drag()).toBeGreaterThan(46);
+    expect(drag()).toBeLessThanOrEqual(46 + 48);
+    expect(own.dataset.dragging).toBe('true');
+    // Far away from it: rubber-banded beyond 24 px as well.
+    fireEvent.pointerMove(own, { pointerId: 1, clientX: -100, clientY: 300 });
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
+    expect(drag()).toBeLessThan(-24);
+    expect(drag()).toBeGreaterThanOrEqual(-24 - 48);
+    // Without matchMedia motion is reduced: the settle home is instant.
+    fireEvent.pointerUp(own, { pointerId: 1, clientX: -100, clientY: 300 });
+    expect(drag()).toBe(0);
+    expect(own.dataset.dragging).toBeUndefined();
+  });
+
+  it('catches a mochi that springs home where it is', () => {
+    vi.useFakeTimers({
+      // Frozen clocks: the pointer samples share one time, so the release
+      // carries no velocity and the settle is deterministic.
+      toFake: [
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'Date',
+        'performance',
+      ],
+    });
+    motionAllowed();
+    const { scene } = renderMochis();
+    const own = scene.querySelector<HTMLElement>(
+      '.memory-mochi[data-person="own"]',
+    );
+    if (!own) throw new Error('missing mochi');
+    const drag = () =>
+      Number(own.style.getPropertyValue('--memory-mochi-drag'));
+    fireEvent.pointerDown(own, { pointerId: 1, clientX: 100, clientY: 300 });
+    fireEvent.pointerMove(own, { pointerId: 1, clientX: 80, clientY: 300 });
+    fireEvent.pointerUp(own, { pointerId: 1, clientX: 80, clientY: 300 });
+    act(() => {
+      for (let frame = 0; frame < 8; frame += 1) vi.advanceTimersToNextFrame();
+    });
+    const shown = drag();
+    expect(shown).toBeLessThan(0);
+    expect(shown).toBeGreaterThan(-20);
+    // A new finger holds it there, and it follows that finger from there.
+    fireEvent.pointerDown(own, { pointerId: 2, clientX: 200, clientY: 300 });
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(drag()).toBe(shown);
+    expect(own.dataset.dragging).toBe('true');
+    fireEvent.pointerMove(own, { pointerId: 2, clientX: 205, clientY: 300 });
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
+    expect(drag()).toBeCloseTo(shown + 5);
+    fireEvent.pointerCancel(own, { pointerId: 2, clientX: 205, clientY: 300 });
+    expect(drag()).toBe(0);
+    expect(own.dataset.dragging).toBeUndefined();
+  });
+
   it('plays an action with motion and takes no second one until it ended', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     motionAllowed();

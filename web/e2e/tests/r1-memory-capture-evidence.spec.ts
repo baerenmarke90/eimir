@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
 import { addComposerMedia } from '../support/mediaIntake';
@@ -266,7 +267,7 @@ async function openMemoryCreate(page: Page): Promise<void> {
   await expect(page.getByLabel(de.login.email)).toHaveCount(0);
   await page.goto('/story/memories/new');
   await expect(
-    page.getByRole('heading', { name: de.memory.heading }),
+    page.getByRole('heading', { name: momentEditor.heading }),
   ).toBeVisible();
 }
 
@@ -295,7 +296,7 @@ test.describe('R1 Memory Create evidence', () => {
     await page.setViewportSize({ width: 390, height: 900 });
     await openMemoryCreate(page);
     await page
-      .getByLabel(de.memory.bodyLabel, { exact: true })
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
       .fill('Wir haben heute den ganzen Nachmittag am See verbracht.');
     await page.screenshot({
       path: test.info().outputPath('r1-text-only-390-light.png'),
@@ -342,7 +343,7 @@ test.describe('R1 Memory Create evidence', () => {
         page.getByRole('button', { name: new RegExp(de.memory.photoReady) }),
       ).toBeVisible();
       await page
-        .getByLabel(de.memory.bodyLabel, { exact: true })
+        .getByLabel(momentEditor.bodyLabel, { exact: true })
         .fill('Wir haben heute den ganzen Nachmittag am See verbracht.');
       await showMemoryDetails(page);
       await page
@@ -378,10 +379,10 @@ test.describe('R1 Memory Create evidence', () => {
     await openMemoryCreate(page);
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await expect(
-      page.getByLabel(de.memory.bodyLabel, { exact: true }),
+      page.getByLabel(momentEditor.bodyLabel, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: de.memory.save }),
+      page.getByRole('button', { name: de.common.save, exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: test.info().outputPath('r1-200pct-text-390-light.png'),
@@ -404,9 +405,11 @@ test.describe('R1 Memory Create evidence', () => {
     await page.setViewportSize({ width: 390, height: 900 });
     await openMemoryCreate(page);
     await page
-      .getByLabel(de.memory.bodyLabel, { exact: true })
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
       .fill('Ein Nachmittag, den wir nie vergessen werden.');
-    await page.getByRole('button', { name: de.memory.save }).click();
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY_ID}`));
     await page.screenshot({
       path: test.info().outputPath('r1-confirmed-result-390-light.png'),

@@ -1,16 +1,34 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { PlanDetail } from '../api/generated/models/PlanDetail';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import { beforeAll, describe, expect, it, type Mock, vi } from 'vitest';
 import type { WishDetail } from '../api/generated/models/WishDetail';
-import type { WishToPlanResponse } from '../api/generated/models/WishToPlanResponse';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { planDetailPath } from '../client/routes';
-import type { SharedPlanningApis } from '../client/sharedPlanning';
-import { localDateTimeInput } from '../client/sharedPlanning';
+import {
+  MEMORY_CREATE_ROUTE,
+  PLAN_CREATE_ROUTE,
+  planDetailPath,
+  wishDetailPath,
+} from '../client/routes';
+import {
+  localDateTimeInput,
+  type SharedPlanningApis,
+} from '../client/sharedPlanning';
+import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import { wishPlanDateLabel } from '../client/wishJourney';
 import { i18n } from '../i18n';
 import { WishProductPage } from './WishProductPage';
@@ -42,57 +60,43 @@ function completedWish(): WishDetail {
   };
 }
 
-function convertedPlan(): PlanDetail {
-  return {
-    capabilities: { canComment: false, canDelete: false, canEdit: true },
-    createdAt: new Date('2026-09-12T09:00:00Z'),
-    createdBy: 'account-anna',
-    creator: { id: 'account-anna', displayName: 'Anna' },
-    description: 'The authoritative converted Plan.',
-    experiencedOn: null,
-    id: 'plan-authoritative',
-    placeId: null,
-    plannedEnd: null,
-    plannedOn: null,
-    plannedStart: null,
-    sourceWishId: OPEN_WISH.id,
-    spaceId: 'space-1',
-    status: 'IDEA',
-    title: 'Authoritative northern lights Plan',
-    updatedAt: new Date('2026-09-12T09:00:00Z'),
-    version: 1,
-  };
-}
-
-function conversionResponse(): WishToPlanResponse {
-  return {
-    wish: {
-      ...OPEN_WISH,
-      status: 'PLANNED',
-      updatedAt: new Date('2026-09-12T09:00:00Z'),
-      version: 2,
-    },
-    plan: convertedPlan(),
-  };
-}
-
 function LocationProbe() {
   const location = useLocation();
+  const navigate = useNavigate();
   return (
-    <output aria-label="current-location">
-      {location.pathname}
-      {location.search}
-    </output>
+    <>
+      <output aria-label="current-location">
+        {location.pathname}
+        {location.search}
+      </output>
+      <output aria-label="current-state">
+        {JSON.stringify(location.state ?? null)}
+      </output>
+      <button type="button" onClick={() => navigate(-1)}>
+        history-back
+      </button>
+    </>
   );
 }
 
+const ACCOUNT = 'account-anna';
+const INSTANCE = 'https://api.example.test';
+
 function renderWish(
   wish: WishDetail,
-  completeWish = vi.fn().mockResolvedValue(completedWish()),
-  places: Array<{ id: string; name: string }> = [],
-  convertWishToPlan = vi.fn().mockResolvedValue(conversionResponse()),
-  deleteWish = vi.fn().mockResolvedValue(undefined),
-  proposedStart: Date | null = null,
+  {
+    completeWish = vi.fn().mockResolvedValue(completedWish()),
+    deleteWish = vi.fn().mockResolvedValue(undefined),
+    getRestingPlan = vi.fn(() => new Promise<never>(() => {})),
+    signedIn = true,
+    proposedStart = null,
+  }: {
+    proposedStart?: Date | null;
+    completeWish?: Mock<(input: unknown) => Promise<WishDetail>>;
+    deleteWish?: ReturnType<typeof vi.fn>;
+    getRestingPlan?: ReturnType<typeof vi.fn>;
+    signedIn?: boolean;
+  } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -104,14 +108,10 @@ function renderWish(
     authorSummaryQueryKeys.wishDetail('space-1', wish.id),
     wish,
   );
-  queryClient.setQueryData(
-    authorSummaryQueryKeys.placeOptions('space-1'),
-    places,
-  );
 
   let serverWish = wish;
   const apis = {
-    plans: { convertWishToPlan },
+    plans: { getRestingPlan },
     wishes: {
       completeWish: async (input: unknown) => {
         const result = await completeWish(input);
@@ -124,8 +124,8 @@ function renderWish(
         canPropose: true,
         proposal: proposedStart && {
           id: 'proposal-1',
-          proposedBy: 'account-anna',
-          recipientId: 'account-ben',
+          proposedBy: 'account-ben',
+          recipientId: ACCOUNT,
           plannedStart: proposedStart,
           counter: false,
         },
@@ -144,23 +144,21 @@ function renderWish(
               <WishProductPage
                 apis={apis}
                 spaceId="space-1"
-                {...(proposedStart
-                  ? {
-                      accountId: 'account-anna',
-                      apiBaseUrl: 'https://api.example.test',
-                    }
+                {...(signedIn
+                  ? { accountId: ACCOUNT, apiBaseUrl: INSTANCE }
                   : {})}
               />
             }
           />
+          <Route path={PLAN_CREATE_ROUTE} element={<LocationProbe />} />
           <Route path="/plan/plans/:planId" element={<LocationProbe />} />
-          <Route path="/story/memories/new" element={<LocationProbe />} />
+          <Route path={MEMORY_CREATE_ROUTE} element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 
-  return { completeWish, convertWishToPlan, deleteWish, queryClient };
+  return { apis, completeWish, deleteWish, getRestingPlan, queryClient };
 }
 
 beforeAll(() => {
@@ -172,42 +170,105 @@ beforeAll(() => {
   };
 });
 
-/** "Continue the wish" (complete it or turn it into a plan) lives in the menu. */
-function openContinue() {
-  fireEvent.click(
-    screen.getByRole('button', { name: i18n.t('m5s3.wish.menu') }),
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: i18n.t('m5s3.wish.actionsHeading') }),
+/** The titles of the item menu rows, in order. */
+function menuRowTitles() {
+  return Array.from(
+    document.querySelectorAll('.item-menu-option strong'),
+    (title) => title.textContent,
   );
 }
 
+/** The item menu row whose title (not its hint) is `title`. */
+function menuRow(title: string) {
+  const row = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.item-menu-option'),
+  ).find((button) => button.querySelector('strong')?.textContent === title);
+  if (!row) throw new Error(`No menu row "${title}"`);
+  return row;
+}
+
+async function openMenu(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    screen.getByRole('button', { name: i18n.t('m5s3.wish.menu') }),
+  );
+  await waitFor(() => expect(menuRowTitles().length).toBeGreaterThan(0));
+}
+
+function currentState() {
+  return JSON.parse(
+    screen.getByLabelText('current-state').textContent ?? 'null',
+  ) as Record<string, unknown> | null;
+}
+
 describe('WishProductPage actions menu', () => {
-  it('offers Edit first and Delete last in the menu and nowhere else', async () => {
+  it('offers Plan, We did it, Edit, Remind and Delete for an open wish and nothing in the body', async () => {
     const user = userEvent.setup();
     renderWish(OPEN_WISH);
-    expect(
-      screen.queryByRole('button', { name: i18n.t('common.edit') }),
-    ).toBeNull();
-    await user.click(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.menu') }),
-    );
-    const rows = (await screen.findAllByRole('button'))
-      .filter((button) => button.classList.contains('item-menu-option'))
-      .map((button) => button.textContent);
-    expect(rows).toEqual([
+    for (const name of [
       i18n.t('common.edit'),
-      i18n.t('m5s3.wish.actionsHeading'),
-      i18n.t('common.delete'),
-    ]);
+      i18n.t('m5s3.wish.planAction'),
+      i18n.t('m5s3.wish.experiencedAction'),
+    ])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    await openMenu(user);
+    await waitFor(() =>
+      expect(menuRowTitles()).toEqual([
+        i18n.t('m5s3.wish.planAction'),
+        i18n.t('m5s3.wish.experiencedAction'),
+        i18n.t('common.edit'),
+        i18n.t('m5s3.wish.reminder.action'),
+        i18n.t('common.delete'),
+      ]),
+    );
+    expect(menuRow(i18n.t('m5s3.wish.planAction')).textContent).toContain(
+      i18n.t('m5s3.wish.planHint'),
+    );
+    expect(
+      menuRow(i18n.t('m5s3.wish.experiencedAction')).textContent,
+    ).toContain(i18n.t('m5s3.wish.experiencedHint'));
 
-    await user.click(screen.getByText(i18n.t('common.edit')));
+    await user.click(menuRow(i18n.t('common.edit')));
     await screen.findByRole('button', {
       name: i18n.t('m5s3.common.saveChanges'),
     });
     expect(
       screen.queryByRole('button', { name: i18n.t('common.delete') }),
     ).toBeNull();
+  });
+
+  it('hides Plan while the wish has a resting plan but keeps We did it', async () => {
+    const user = userEvent.setup();
+    const { getRestingPlan } = renderWish({
+      ...OPEN_WISH,
+      hasRestingPlan: true,
+    });
+    await openMenu(user);
+    await waitFor(() => expect(getRestingPlan).toHaveBeenCalled());
+    expect(menuRowTitles()).not.toContain(i18n.t('m5s3.wish.planAction'));
+    expect(menuRowTitles()[0]).toBe(i18n.t('m5s3.wish.experiencedAction'));
+  });
+
+  it('offers neither Plan nor We did it for a completed wish', async () => {
+    const user = userEvent.setup();
+    renderWish(completedWish());
+    await openMenu(user);
+    expect(menuRowTitles()).toEqual([
+      i18n.t('common.edit'),
+      i18n.t('common.delete'),
+    ]);
+  });
+
+  it('offers neither Plan nor We did it to a partner who cannot edit', async () => {
+    const user = userEvent.setup();
+    renderWish({
+      ...OPEN_WISH,
+      capabilities: { canComment: false, canDelete: true, canEdit: false },
+    });
+    await openMenu(user);
+    expect(menuRowTitles()).not.toContain(i18n.t('m5s3.wish.planAction'));
+    expect(menuRowTitles()).not.toContain(
+      i18n.t('m5s3.wish.experiencedAction'),
+    );
   });
 
   it('deletes only after the confirmation sheet', async () => {
@@ -276,111 +337,195 @@ describe('WishProductPage actions menu', () => {
   });
 });
 
-describe('WishProductPage conversion', () => {
-  it('opens the authoritative converted Plan while preserving request semantics', async () => {
+describe('WishProductPage plan action', () => {
+  it('opens the plan editor with this wish linked and saves nothing by itself', async () => {
     const user = userEvent.setup();
-    const completeWish = vi.fn().mockResolvedValue(completedWish());
-    const response = conversionResponse();
-    const convertWishToPlan = vi.fn().mockResolvedValue(response);
-    const { queryClient } = renderWish(
-      OPEN_WISH,
-      completeWish,
-      [],
-      convertWishToPlan,
-    );
+    const { completeWish } = renderWish(OPEN_WISH);
+    await openMenu(user);
+    await user.click(menuRow(i18n.t('m5s3.wish.planAction')));
 
-    openContinue();
-    await user.type(
-      screen.getByLabelText(i18n.t('m5s3.wish.planTitle')),
-      'Requested Plan title',
+    await waitFor(() =>
+      expect(screen.getByLabelText('current-location').textContent).toBe(
+        PLAN_CREATE_ROUTE,
+      ),
     );
-    await user.click(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.convert') }),
-    );
-
-    await waitFor(() => {
-      expect(convertWishToPlan).toHaveBeenCalledWith({
+    // Only identifiers travel in history state; the editor loads the wish.
+    expect(currentState()).toEqual({
+      sourceWish: {
+        id: OPEN_WISH.id,
         spaceId: 'space-1',
-        wishId: OPEN_WISH.id,
-        ifMatch: '1',
-        wishToPlan: {
-          title: 'Requested Plan title',
-          description: undefined,
-          placeId: undefined,
-          schedule: undefined,
-        },
-      });
+        accountId: ACCOUNT,
+        instance: INSTANCE,
+        draft: {},
+      },
     });
     expect(completeWish).not.toHaveBeenCalled();
-    expect(
-      queryClient.getQueryData(
-        authorSummaryQueryKeys.planDetail('space-1', response.plan.id),
-      ),
-    ).toEqual(response.plan);
-    expect((await screen.findByLabelText('current-location')).textContent).toBe(
-      `/plan/plans/${response.plan.id}`,
+  });
+
+  it('suggests the pending date proposal as the plan day', async () => {
+    const user = userEvent.setup();
+    const start = new Date();
+    start.setDate(start.getDate() + 9);
+    start.setHours(19, 30, 0, 0);
+    const { apis } = renderWish(OPEN_WISH, { proposedStart: start });
+    await waitFor(() =>
+      expect(apis.wishes.getWishDateProposal).toHaveBeenCalled(),
     );
+    await openMenu(user);
+    // Let the proposal settle while the menu is open.
+    await act(async () => {});
+    await user.click(menuRow(i18n.t('m5s3.wish.planAction')));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('current-location').textContent).toBe(
+        PLAN_CREATE_ROUTE,
+      ),
+    );
+    expect(
+      (currentState()?.sourceWish as { draft?: unknown } | undefined)?.draft,
+    ).toEqual({ plannedOn: localDateTimeInput(start).slice(0, 10) });
+  });
+
+  it('ignores a proposal whose moment has passed', async () => {
+    const user = userEvent.setup();
+    const { apis } = renderWish(OPEN_WISH, {
+      proposedStart: new Date(Date.now() - 86_400_000),
+    });
+    await waitFor(() =>
+      expect(apis.wishes.getWishDateProposal).toHaveBeenCalled(),
+    );
+    await openMenu(user);
+    await act(async () => {});
+    await user.click(menuRow(i18n.t('m5s3.wish.planAction')));
+    await waitFor(() =>
+      expect(screen.getByLabelText('current-location').textContent).toBe(
+        PLAN_CREATE_ROUTE,
+      ),
+    );
+    expect(
+      (currentState()?.sourceWish as { draft?: unknown } | undefined)?.draft,
+    ).toEqual({});
+  });
+
+  it('offers no Plan row without a signed-in account and instance', async () => {
+    const user = userEvent.setup();
+    renderWish(OPEN_WISH, { signedIn: false });
+    await openMenu(user);
+    expect(menuRowTitles()).not.toContain(i18n.t('m5s3.wish.planAction'));
+    expect(menuRowTitles()[0]).toBe(i18n.t('m5s3.wish.experiencedAction'));
   });
 });
 
-describe('WishProductPage proposed date', () => {
-  function inDays(days: number) {
-    const start = new Date();
-    start.setDate(start.getDate() + days);
-    start.setHours(19, 30, 0, 0);
-    return start;
+const PLAN_SUGGESTION = {
+  title: 'Northern lights trip',
+  description: 'From the date idea',
+  plannedOn: '2026-10-03',
+};
+
+/** Starts "plan now" on a known wish, as a date idea does. */
+function PlanNowStarter() {
+  const { captureOrigin } = useTaskOrigin();
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        navigate(wishDetailPath(OPEN_WISH.id), {
+          state: {
+            taskOriginKey: captureOrigin({
+              planningConvertDraft: PLAN_SUGGESTION,
+            }),
+          },
+        })
+      }
+    >
+      plan-now
+    </button>
+  );
+}
+
+describe('WishProductPage plan suggestion (planningConvertDraft)', () => {
+  function renderSuggestion(wish: WishDetail) {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    queryClient.setQueryData(
+      authorSummaryQueryKeys.wishDetail('space-1', wish.id),
+      wish,
+    );
+    const apis = {
+      plans: {},
+      wishes: {
+        getWish: vi.fn(async () => wish),
+        getWishDateProposal: vi.fn(async () => ({
+          canPropose: true,
+          proposal: null,
+        })),
+        getWishReminder: vi.fn(async () => ({ remindAt: null, version: 0 })),
+      },
+    } as unknown as SharedPlanningApis;
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/today']}>
+          <TaskOriginProvider accountId={ACCOUNT} spaceId="space-1">
+            <Routes>
+              <Route path="/today" element={<PlanNowStarter />} />
+              <Route
+                path="/plan/wishes/:wishId"
+                element={
+                  <WishProductPage
+                    apis={apis}
+                    spaceId="space-1"
+                    accountId={ACCOUNT}
+                    apiBaseUrl={INSTANCE}
+                  />
+                }
+              />
+              <Route path={PLAN_CREATE_ROUTE} element={<LocationProbe />} />
+            </Routes>
+          </TaskOriginProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
   }
-  const dateField = () =>
-    screen.getByLabelText<HTMLInputElement>(i18n.t('m5s3.plan.plannedDate'));
-  const timeField = () =>
-    screen.getByLabelText<HTMLInputElement>(i18n.t('m5s3.plan.plannedTime'));
 
-  it('suggests the pending proposal in the Plan form and saves nothing by itself', async () => {
-    const start = inDays(9);
-    const convert = vi.fn().mockResolvedValue(conversionResponse());
-    renderWish(OPEN_WISH, undefined, [], convert, undefined, start);
-    openContinue();
-    await waitFor(() => expect(timeField().value).toBe('19:30'));
-    expect(dateField().value).toBe(localDateTimeInput(start).slice(0, 10));
-    expect(convert).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.convert') }),
+  it('sends "plan now" on a known wish straight to the plan editor with the suggestion', async () => {
+    renderSuggestion(OPEN_WISH);
+    fireEvent.click(screen.getByRole('button', { name: 'plan-now' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('current-location').textContent).toBe(
+        PLAN_CREATE_ROUTE,
+      ),
     );
-    await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
-    expect(convert.mock.calls[0][0].wishToPlan.schedule.plannedStart).toEqual(
-      start,
-    );
+    const state = currentState();
+    expect(state?.sourceWish).toEqual({
+      id: OPEN_WISH.id,
+      spaceId: 'space-1',
+      accountId: ACCOUNT,
+      instance: INSTANCE,
+      draft: PLAN_SUGGESTION,
+    });
+    expect(typeof state?.taskOriginKey).toBe('string');
+
+    // The wish page was replaced: Back leaves the editor for where "plan now"
+    // started instead of bouncing into the editor again.
+    fireEvent.click(screen.getByRole('button', { name: 'history-back' }));
+    expect(
+      await screen.findByRole('button', { name: 'plan-now' }),
+    ).toBeTruthy();
   });
 
-  it('lets the suggestion be removed', async () => {
-    const convert = vi.fn().mockResolvedValue(conversionResponse());
-    renderWish(OPEN_WISH, undefined, [], convert, undefined, inDays(9));
-    openContinue();
-    await waitFor(() => expect(timeField().value).toBe('19:30'));
-    fireEvent.change(dateField(), { target: { value: '' } });
-    fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.convert') }),
-    );
-    await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
-    expect(convert.mock.calls[0][0].wishToPlan.schedule).toBeUndefined();
-  });
+  it('stays on a wish that is no longer open', async () => {
+    renderSuggestion({ ...OPEN_WISH, status: 'PLANNED', version: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'plan-now' }));
 
-  it('stays empty once the proposed moment has passed', async () => {
-    renderWish(OPEN_WISH, undefined, [], undefined, undefined, inDays(-1));
-    openContinue();
-    await waitFor(() => expect(dateField().disabled).toBe(false));
-    expect(dateField().value).toBe('');
+    await screen.findByRole('heading', { name: OPEN_WISH.title });
+    expect(screen.queryByLabelText('current-location')).toBeNull();
   });
 });
 
 describe('WishProductPage direct completion', () => {
-  it('reads conversion places from the canonical selector cache', () => {
-    renderWish(OPEN_WISH, undefined, [{ id: 'place-lake', name: 'Lake' }]);
-    openContinue();
-
-    expect(screen.getByRole('option', { name: 'Lake' })).toBeTruthy();
-  });
-
   it('replaces the status word with the journey path and leads a planned wish to its plan (#1790 F2)', () => {
     const day = new Date('2026-11-21T00:00:00Z');
     renderWish({
@@ -396,7 +541,6 @@ describe('WishProductPage direct completion', () => {
       },
     });
 
-    expect(screen.queryByText(i18n.t('m5s3.wish.status.PLANNED'))).toBeNull();
     const path = screen.getByRole('list', {
       name: i18n.t('wishJourney.pathLabel'),
     });
@@ -411,85 +555,50 @@ describe('WishProductPage direct completion', () => {
     expect(toPlan.getAttribute('href')).toBe(
       planDetailPath('plan-authoritative'),
     );
-    expect(
-      screen.queryByRole('button', { name: i18n.t('m5s3.wish.complete') }),
-    ).toBeNull();
-  });
-
-  it('offers direct completion only while the Wish is open', () => {
-    renderWish(OPEN_WISH);
-    openContinue();
-
-    expect(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.complete') }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.convert') }),
-    ).toBeTruthy();
-  });
-
-  it('completes server-side, focuses the continuation, and restores focus when dismissed', async () => {
-    const user = userEvent.setup();
-    const completeWish = vi.fn().mockResolvedValue(completedWish());
-    const { convertWishToPlan } = renderWish(OPEN_WISH, completeWish);
-    openContinue();
-
-    await user.click(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.complete') }),
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('m5s3.wish.menu') }),
     );
+    expect(menuRowTitles()).not.toContain(i18n.t('m5s3.wish.planAction'));
+    expect(menuRowTitles()).not.toContain(
+      i18n.t('m5s3.wish.experiencedAction'),
+    );
+  });
 
-    await waitFor(() => {
-      expect(completeWish).toHaveBeenCalledWith({
+  it('opens the moment editor with the wish linked and completion deferred to the save, without Wish text in the URL', async () => {
+    const user = userEvent.setup();
+    const { completeWish, queryClient } = renderWish(OPEN_WISH);
+    await openMenu(user);
+    await user.click(menuRow(i18n.t('m5s3.wish.experiencedAction')));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('current-location').textContent).toBe(
+        MEMORY_CREATE_ROUTE,
+      ),
+    );
+    expect(currentState()).toEqual({
+      sourceWish: {
+        id: OPEN_WISH.id,
+        title: OPEN_WISH.title,
         spaceId: 'space-1',
-        wishId: OPEN_WISH.id,
-        ifMatch: '1',
-      });
+        accountId: ACCOUNT,
+        instance: INSTANCE,
+        completeOnSave: true,
+      },
     });
-    expect(convertWishToPlan).not.toHaveBeenCalled();
-
-    const heading = await screen.findByRole('heading', {
-      name: i18n.t('m5s3.wish.completionTitle'),
-    });
-    await waitFor(() => expect(document.activeElement).toBe(heading));
+    // The moment editor completes the wish once the moment is saved; the tap
+    // itself changes nothing.
+    expect(completeWish).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.createMemory') }),
-    ).toBeTruthy();
-
-    await user.click(
-      screen.getByRole('button', { name: i18n.t('common.done') }),
-    );
-
-    expect(screen.getByText(i18n.t('m5s3.wish.completedBody'))).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: i18n.t('m5s3.common.back') }),
-    );
+      queryClient.getQueryData<WishDetail>(
+        authorSummaryQueryKeys.wishDetail('space-1', OPEN_WISH.id),
+      )?.status,
+    ).toBe('OPEN');
   });
 
-  it('hands completion to the canonical Memory composer without publishing Wish text in the URL', async () => {
-    const user = userEvent.setup();
-    renderWish(OPEN_WISH);
-    openContinue();
-
-    await user.click(
-      screen.getByRole('button', { name: i18n.t('m5s3.wish.complete') }),
-    );
-    await user.click(
-      await screen.findByRole('button', {
-        name: i18n.t('m5s3.wish.createMemory'),
-      }),
-    );
-
-    expect(screen.getByLabelText('current-location').textContent).toBe(
-      '/story/memories/new',
-    );
-  });
-
-  it('does not infer a Memory continuation when an already-completed Wish is reloaded', () => {
+  it('shows a reloaded completed wish as experienced without leaving for the moment editor', () => {
     renderWish(completedWish());
 
     expect(screen.getByText(i18n.t('m5s3.wish.completedBody'))).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: i18n.t('m5s3.wish.createMemory') }),
-    ).toBeNull();
+    expect(screen.queryByLabelText('current-location')).toBeNull();
   });
 });

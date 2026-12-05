@@ -556,7 +556,7 @@ describe('Memory delete response and task ownership', () => {
       .setup()
       .click(screen.getByRole('link', { name: 'Open first editor' }));
     const save = await screen.findByRole('button', {
-      name: memoryProduct.save,
+      name: de.common.save,
     });
     expect(save.hasAttribute('disabled')).toBe(true);
     const form = (save as HTMLButtonElement).form;
@@ -579,7 +579,7 @@ describe('Memory save response ownership for sensitive-media editing', () => {
     const s = setup('edit');
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: memoryProduct.save }));
+      .click(await screen.findByRole('button', { name: de.common.save }));
     await waitFor(() => expect(s.update).toHaveBeenCalledTimes(1));
     s.switchScope({ accountId: 'account-2' });
     const replacement = {
@@ -606,7 +606,7 @@ describe('Memory save response ownership for sensitive-media editing', () => {
     const s = setup('edit');
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: memoryProduct.save }));
+      .click(await screen.findByRole('button', { name: de.common.save }));
     await waitFor(() => expect(s.update).toHaveBeenCalledTimes(1));
     await s.leave();
     await act(async () => s.updateResponse.resolve({ ...memory, version: 2 }));

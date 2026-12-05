@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -126,6 +127,95 @@ function motionAllowed() {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
+}
+
+/** Animation frames that run only when the test steps them. */
+function manualFrames() {
+  const queue = new Map<number, FrameRequestCallback>();
+  let id = 0;
+  let now = 0;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    id += 1;
+    queue.set(id, callback);
+    return id;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
+    queue.delete(handle);
+  });
+  return {
+    step(frames = 1) {
+      for (let frame = 0; frame < frames; frame += 1) {
+        now += 16;
+        const callbacks = [...queue.values()];
+        queue.clear();
+        act(() => {
+          for (const callback of callbacks) callback(now);
+        });
+      }
+    },
+  };
+}
+
+/** One pointer event on the book; `timeStamp` drives the release velocity. */
+function pointer(type: string, x: number, t: number, y = 200) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    pointerId: { value: 1 },
+    clientX: { value: x },
+    clientY: { value: y },
+    timeStamp: { value: t },
+    button: { value: 0 },
+  });
+  act(() => {
+    document.querySelector('.memory-album-book')?.dispatchEvent(event);
+  });
+}
+
+/** A drag through `xs` (one pointer sample every `gap` ms), released at the last one. */
+function drag(xs: number[], gap: number, start = 0) {
+  xs.forEach((x, i) => {
+    const type =
+      i === 0
+        ? 'pointerdown'
+        : i === xs.length - 1
+          ? 'pointerup'
+          : 'pointermove';
+    pointer(type, x, start + i * gap);
+  });
+}
+
+const leafOf = (page: string) =>
+  document.querySelector<HTMLElement>(
+    `.memory-album-leaf[data-page="${page}"]`,
+  );
+
+const partOf = (leaf: HTMLElement | null, name: string) =>
+  leaf?.querySelector<HTMLElement>(`[data-album-fx="${name}"]`) ?? null;
+
+/** jsdom lays nothing out: the turn falls back to this page width. */
+const PAGE_WIDTH = 320;
+
+/**
+ * The painted turn angle of a leaf (0 at rest), read back from its fold:
+ * the mask slides left by the folded width, `w · (1 - cos a) / 2`.
+ */
+function angleOf(leaf: HTMLElement | null) {
+  const match = /translate3d\((-?[\d.]+)px/u.exec(
+    partOf(leaf, 'fold')?.style.transform ?? '',
+  );
+  if (!match) return 0;
+  const folded = -Number(match[1]);
+  return (Math.acos(1 - (2 * folded) / PAGE_WIDTH) * 180) / Math.PI;
+}
+
+/** Every inline style a turn wrote on the leaf and its parts. */
+function turnStyles(leaf: HTMLElement | null) {
+  return [
+    leaf,
+    ...(leaf?.querySelectorAll<HTMLElement>('[data-album-fx]') ?? []),
+  ]
+    .map((element) => element?.style.transform ?? '')
+    .join('');
 }
 
 afterEach(() => {
@@ -309,8 +399,8 @@ describe('PhotoAlbumWorld', () => {
     const cover = document.querySelector('.memory-album-leaf');
     expect(cover?.getAttribute('data-invite')).toBeNull();
     fireEvent.keyDown(book(1, 11), { key: 'ArrowRight' });
-    // The leaving page only fades: no rotation is written.
-    expect((cover as HTMLElement).style.transform).not.toContain('rotateY');
+    // The leaving page only fades: no fold or flap is written.
+    expect(turnStyles(cover as HTMLElement)).toBe('');
     await screen.findByText(
       announcement(2, 11, `${rediscovery.season.summer} 2025`),
     );
@@ -322,7 +412,7 @@ describe('PhotoAlbumWorld', () => {
     const cover = document.querySelector<HTMLElement>('.memory-album-leaf');
     expect(cover?.getAttribute('data-invite')).toBe('true');
     fireEvent.keyDown(book(1, 11), { key: 'ArrowRight' });
-    expect(cover?.style.transform).toContain('rotateY');
+    expect(partOf(cover, 'flap')?.style.transform).toContain('rotateY');
     expect(cover?.getAttribute('data-invite')).toBeNull();
     await screen.findByText(
       announcement(2, 11, `${rediscovery.season.summer} 2025`),
@@ -335,5 +425,119 @@ describe('PhotoAlbumWorld', () => {
     renderAlbum(seasons);
     fireEvent.keyDown(book(1, 11), { key: 'ArrowLeft' });
     expect(book(1, 11)).toBeTruthy();
+  });
+
+  it('turns the page on a short, fast fling and changes the page at release', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    // 55 px in 48 ms: far short of the commit distance, but a fling.
+    drag([250, 240, 215, 200, 195], 12);
+    expect(book(2, 11)).toBeTruthy();
+    // The leaf settles from where the finger let go, then rests.
+    const cover = leafOf('cover');
+    expect(angleOf(cover)).toBeGreaterThan(0);
+    expect(angleOf(cover)).toBeLessThan(180);
+    frames.step(120);
+    expect(turnStyles(cover)).toBe('');
+  });
+
+  it('cancels a slow, short drag and lays the page back down', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    drag([250, 240, 215, 200, 195], 250);
+    expect(book(1, 11)).toBeTruthy();
+    frames.step(120);
+    expect(turnStyles(leafOf('cover'))).toBe('');
+    expect(book(1, 11)).toBeTruthy();
+  });
+
+  it('catches a settling page where it is and continues the drag without a jump', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    drag([250, 240, 215, 200, 195], 12);
+    expect(book(2, 11)).toBeTruthy();
+    frames.step(4);
+    const cover = leafOf('cover');
+    const settling = angleOf(cover);
+    expect(settling).toBeGreaterThan(0);
+    expect(settling).toBeLessThan(180);
+
+    // The grab stops the settle: no frame moves the leaf any more.
+    pointer('pointerdown', 100, 1000);
+    frames.step(10);
+    expect(angleOf(cover)).toBeCloseTo(settling, 2);
+    // Dragging takes the leaf over from its pose, without a jump.
+    pointer('pointermove', 110, 1250);
+    expect(angleOf(cover)).toBeCloseTo(settling, 2);
+    // Pulled far back, slowly, the page turns back to the cover.
+    pointer('pointermove', 300, 1500);
+    pointer('pointermove', 420, 1750);
+    pointer('pointerup', 420, 2000);
+    expect(book(1, 11)).toBeTruthy();
+    frames.step(120);
+    expect(turnStyles(cover)).toBe('');
+  });
+
+  it('lets go of a caught page without a drag, and it settles on', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    drag([250, 240, 215, 200, 195], 12);
+    frames.step(3);
+    pointer('pointerdown', 100, 1000);
+    pointer('pointerup', 100, 1050);
+    frames.step(120);
+    expect(turnStyles(leafOf('cover'))).toBe('');
+    expect(book(2, 11)).toBeTruthy();
+  });
+
+  it('keeps a page turned past the spine in view: folded, with its reverse', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    const cover = leafOf('cover');
+    // Grabbed 250 px from the spine and pulled slowly to 120 degrees:
+    // the outer edge lies beyond the spine, the fold a quarter page in.
+    const grab = 250;
+    const dx = -grab * (1 - Math.cos((120 * Math.PI) / 180));
+    pointer('pointerdown', grab, 0);
+    pointer('pointermove', grab - 12, 250);
+    pointer('pointermove', grab + dx, 500);
+    frames.step();
+    expect(angleOf(cover)).toBeCloseTo(120, 0);
+    const flap = partOf(cover, 'flap');
+    expect(flap?.style.opacity).toBe('1');
+    // The flap hangs at the fold, inside the page, and shows the reverse.
+    expect(flap?.style.transform).toMatch(
+      new RegExp(`^translate3d\\(${PAGE_WIDTH / 4}px,`, 'u'),
+    );
+    expect(flap?.style.transform).toMatch(/rotateY\(-1[5-7]\d\.\d+deg\)/u);
+    // The front stays in place: its mask and the page slide against each other.
+    expect(partOf(cover, 'front')?.style.transform).toBe(
+      `translate3d(${(PAGE_WIDTH * 3) / 4}px, 0px, 0px)`,
+    );
+    // The edge lies beyond the spine: no shadow beside it on the page.
+    expect(partOf(cover, 'lip')?.style.opacity).toBe('0');
+    pointer('pointercancel', grab + dx, 750);
+    frames.step(120);
+    expect(turnStyles(cover)).toBe('');
+  });
+
+  it('follows the finger with reduced motion and only lands at once', () => {
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    const cover = leafOf('cover');
+    pointer('pointerdown', 250, 0);
+    pointer('pointermove', 240, 250);
+    pointer('pointermove', 150, 500);
+    frames.step();
+    expect(angleOf(cover)).toBeGreaterThan(0);
+    // A slow release past the commit distance lands at once.
+    pointer('pointerup', 50, 750);
+    expect(book(2, 11)).toBeTruthy();
+    expect(turnStyles(cover)).toBe('');
   });
 });

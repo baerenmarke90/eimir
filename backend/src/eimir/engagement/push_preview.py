@@ -21,6 +21,7 @@ from eimir.engagement.models import (
 )
 from eimir.i18n import account_locale, text
 from eimir.identity.models import Account
+from eimir.memories import concealment as memory_concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.outbox.models import OutboxEvent
@@ -301,6 +302,12 @@ def _encode(value: dict[str, object]) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def _first_name(display_name: str) -> str:
+    """The first word of a display name, like the app's own name rule."""
+    trimmed = display_name.strip()
+    return trimmed.split()[0] if trimmed else trimmed
+
+
 def _recipient_nickname_for(
     session: Session, context: AuthorizationContext, actor_id: object
 ) -> str:
@@ -350,10 +357,14 @@ def for_notification(
         if not neutral and notification.actor_id is not None
         else None
     )
-    name = _label(actor.display_name, 80) if actor is not None and actor.is_active else ""
+    # A person is named as everywhere in the app: the first name, never the
+    # full display name.
+    name = (
+        _label(_first_name(actor.display_name), 80) if actor is not None and actor.is_active else ""
+    )
     if actor is not None and actor.is_active:
         # The recipient's own private nickname for their partner wins over the
-        # partner's display name. The preview is encrypted for the recipient's
+        # partner's first name. The preview is encrypted for the recipient's
         # own devices, so it never reaches anyone else.
         nickname = _recipient_nickname_for(session, context, actor.id)
         if nickname:
@@ -370,7 +381,11 @@ def for_notification(
         # its detail. Up to v2 the device preview had no title either (M4-D41,
         # #1790 F3); v3 shows the list title the creator chose for overviews,
         # which is the preview title, never the real one (#2158).
-        concealed = bool(presentation.concealed_targets(session, {target}))
+        concealed = bool(presentation.concealed_targets(session, {target})) or (
+            # A Moment an open game hides shows neither its title nor its words (#2483).
+            target_type is EngagementTarget.MEMORY
+            and notification.target_id in memory_concealment.hidden_memory_ids(session, context)
+        )
         if detailed and target_type in PLUGIN_ENGAGEMENT_TARGETS:
             # Plugin targets (the garden) name only closed codes the device localizes.
             detail = loaded_plugins().push_preview_detail(

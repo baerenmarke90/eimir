@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useReturnTo } from '../client/historyEntries';
+import { usePartnerText } from '../client/partnerNickname';
 import {
   PRIVATE_AREA_ROOT_PATH,
   PRIVATE_COLLECTIONS_PATH,
@@ -10,7 +11,6 @@ import {
 } from '../client/privateArea';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
-import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
 import {
@@ -22,6 +22,7 @@ import {
 } from './ItemActions';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { BackSlotHost, TaskBackButton, TaskBackLink } from './TaskBackButton';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 export function PrivateAreaFrame({
   children,
@@ -77,6 +78,7 @@ export function PrivateAreaFrame({
         </div>
       )}
       {!editorFirst && navigation}
+      <FirstVisitTipSlot tip="private" eligible={!editorFirst && !itemFirst} />
       {children}
       {editorFirst && navigation}
     </div>
@@ -334,10 +336,7 @@ export function PrivateItemLabel({ children }: { children: ReactNode }) {
 /** The quiet privacy line below a private item's name. */
 export function PrivateItemPrivacy() {
   const { t } = useTranslation();
-  const partnerText = usePartnerText();
   return (
-    <p className="private-item-privacy">
-      {partnerText('privateArea.entry.privacy')}
-    </p>
+    <p className="private-item-privacy">{t('privateArea.entry.privacy')}</p>
   );
 }

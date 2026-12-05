@@ -182,6 +182,14 @@ button.composer-chip {
   animation: eimir-motion-enter-grow var(--duration-transition)
     var(--easing-enter);
 }
+/* A removed chip leaves (Exit, Motion Contract 4.12) before the rest close
+   the gap; `useDepartingItems` keeps it for `--duration-context`. */
+button.composer-chip[data-departing] {
+  pointer-events: none;
+  --motion-exit-to-scale: 0.96;
+  animation: eimir-motion-exit-leave var(--duration-context) var(--easing-exit)
+    forwards;
+}
 .composer-chip > span {
   min-inline-size: 0;
 }
@@ -740,4 +748,16 @@ body:has(.page-composer)
     var(--color-surface-raised) 45%,
     var(--composer-ground)
   );
+}
+
+/* The rarer tools behind "Add more": the same tools in one row. */
+.composer-more-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.composer-more-tools > .composer-tool-slot {
+  display: flex;
+  flex: 1 1 0;
+  min-inline-size: var(--touch-target-comfortable);
 }

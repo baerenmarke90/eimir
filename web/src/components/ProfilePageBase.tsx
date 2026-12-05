@@ -28,7 +28,6 @@ import {
   SENTIMENTS,
 } from '../client/profilePreferenceDraft';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
-import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { useOverlayPresence } from '../motion/presence';
 import { AddActionButton } from './AddAction';
@@ -77,7 +76,10 @@ export function PreferenceDialog({
   const renderedPreferenceRef = useRef(preference);
   if (isOpen) renderedPreferenceRef.current = preference;
   const renderedPreference = renderedPreferenceRef.current;
-  const { present, presenceState, completeExit } = useOverlayPresence(isOpen);
+  const { present, presenceState, completeExit } = useOverlayPresence(
+    isOpen,
+    backdropRef,
+  );
   // System Back closes the dialog instead of leaving the profile; a pending
   // save or delete keeps it open, as the close button does not apply then.
   useEditorHistoryEntry({
@@ -147,7 +149,6 @@ export function PreferenceDialog({
     <div
       ref={backdropRef}
       className="preference-modal-backdrop"
-      data-presence={presenceState}
       role="presentation"
     >
       <div
@@ -679,13 +680,12 @@ export function PartnerProfileSection({
 
 function PrivatePartnerNotesPrivacyNotice({ id }: { id?: string }) {
   const { t } = useTranslation();
-  const partnerText = usePartnerText();
   return (
     <div id={id} className="private-partner-notes-badge" role="note">
       <span className="private-partner-notes-icon" aria-hidden="true">
         <DestinationIcon icon="private" />
       </span>
-      <span>{partnerText('privateArea.entry.privacy')}</span>
+      <span>{t('privateArea.entry.privacy')}</span>
     </div>
   );
 }

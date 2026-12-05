@@ -132,9 +132,10 @@ test('the saved Place opens the pinned map directly, restores the moment and ret
       .getByText(localeFixture.photoPlaces.resolvedAddress, { exact: true }),
   ).toBeVisible();
   await finishPlaceEditor(page);
+  // Nothing changed, so the editor closes without asking.
   await page
     .locator('.composer-header')
-    .getByRole('link', { name: germanUi.common.back, exact: true })
+    .getByRole('button', { name: germanUi.common.close, exact: true })
     .click();
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   expect(state.writes).toEqual([]);
@@ -234,7 +235,7 @@ test('leaving the Memory editor for a Place requires a deliberate decision about
   const state = await installPhotoPlaces(page);
   await signIn(page);
   await page.goto('/story/memories/mem-canal/edit');
-  const body = page.locator('#memory-edit-body');
+  const body = page.locator('#moment-edit-body');
   await body.fill('An unsaved personal memory');
   const openPlace = async () => {
     const actions = await openPlaceActions(page);
@@ -630,7 +631,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await finishPlaceEditor(page);
       await expect(page.locator('.composer-place-context')).toHaveCount(0);
       await page
-        .getByRole('button', { name: memoryProduct.save, exact: true })
+        .getByRole('button', { name: germanUi.common.save, exact: true })
         .click();
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
       await expect(

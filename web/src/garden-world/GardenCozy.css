@@ -1,0 +1,1209 @@
+/*
+ * Cozy game presentation of the garden page (cozy rework): the world fills
+ * the screen, the HUD floats on it, and every surface is part of the painted
+ * kit (paper panels with a wood rim, a leaf button, seed packets, a tool
+ * shelf). Palette roles stay local to the garden (DESIGN-TOKEN-POLICY local
+ * literals) with Light and Dark values.
+ */
+.garden-cozy {
+  --garden-paper: #fbf3e2;
+  --garden-paper-ink: #4a3a2c;
+  --garden-paper-muted: #66533f;
+  --garden-paper-accent: #7a3a5c;
+  --garden-paper-tonal: #f1e2c4;
+  --garden-paper-sunk: #e8d6b3;
+  --garden-paper-line: #e5d6b8;
+  --garden-leaf-ink: #fffbef;
+  --garden-leaf-base: #5f7a3a;
+  --garden-wood-ink: #5a4029;
+  --garden-hud-shadow: 0 6px 14px rgb(40 30 20 / 22%);
+  --garden-panel-art: url("./art/ui/panel.webp");
+  --garden-leaf-art: url("./art/ui/leaf-button.webp");
+  --garden-leaf-pressed-art: url("./art/ui/leaf-button-pressed.webp");
+  --garden-shelf-art: url("./art/ui/shelf.webp");
+  --garden-packet-art: url("./art/ui/packet.webp");
+  --garden-note-art: url("./art/ui/note.webp");
+  --garden-tag-art: url("./art/ui/tag.webp");
+  --garden-ui-in: var(--duration-context);
+  --garden-ui-out: var(--duration-feedback);
+
+  gap: var(--space-3);
+  width: min(100%, 44rem);
+}
+
+:root[data-theme="dark"] .garden-cozy {
+  --garden-paper: #efe3c8;
+  --garden-hud-shadow: 0 6px 16px rgb(0 0 0 / 40%);
+  /* The painted paper and wood dim to evening light on the dark app, so they
+     do not glare; ink and paper dim together. */
+  --garden-surface-dim: brightness(0.78) saturate(0.9);
+  /* The dimming narrows the gap between paper and the muted ink, so the
+     muted ink is deeper in Dark and keeps 4.5:1 as rendered. */
+  --garden-paper-muted: #5a4836;
+}
+
+/* The garden enters as the memory worlds do (memoryWorlds/WorldEnter): its
+   content keeps the page's stacking gap inside the entrance. */
+.garden-cozy > .memory-world-stage > .memory-world-enter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* ---- The game screen ------------------------------------------------------ */
+
+.garden-cozy .garden-screen {
+  position: relative;
+  block-size: clamp(24rem, 60svh, 38rem);
+  border-radius: 28px;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: var(--garden-hud-shadow);
+}
+
+@media (max-width: 40rem) {
+  .garden-cozy .garden-screen {
+    /* Full bleed on phones: the world owns the width below the app header. */
+    inline-size: 100vw;
+    margin-inline: calc(50% - 50vw);
+    border-radius: 28px;
+    block-size: clamp(24rem, 62svh, 36rem);
+  }
+}
+
+/* Lanterns with the partners' faces and the distance tag. */
+.garden-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.garden-hud-lantern {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 3.4rem;
+  block-size: 3.4rem;
+  border-radius: 46% 46% 40% 40%;
+  background: radial-gradient(
+    circle at 50% 45%,
+    var(--garden-paper) 55%,
+    transparent 72%
+  );
+  transition: filter var(--duration-garden-glow) var(--easing-standard);
+  animation: eimir-motion-garden-pop-in var(--duration-garden-pop-in)
+    var(--duration-feedback) var(--easing-settle) both;
+}
+
+.garden-hud-lantern-glass {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  padding: 3px;
+  background: var(--person-accent, var(--person-own-accent));
+  box-shadow: 0 0 0 3px var(--garden-paper);
+}
+
+.garden-hud-lantern.person-role-own .garden-hud-lantern-glass {
+  background: var(--person-own-accent);
+}
+
+.garden-hud-lantern.person-role-partner .garden-hud-lantern-glass {
+  background: var(--person-partner-accent);
+}
+
+.garden-hud-lantern.is-lit {
+  filter: drop-shadow(0 0 10px var(--garden-lantern-light, #ffe7a8));
+}
+
+.garden-hud-lantern.is-lit .garden-hud-lantern-glass {
+  animation: eimir-motion-garden-lantern var(--duration-connection-travel)
+    var(--easing-standard) infinite;
+}
+
+.garden-hud-distance {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  translate: -50% -0.6rem;
+  padding: 0.3rem 0.9rem 0.3rem 1.4rem;
+  background: var(--garden-tag-art) center / 100% 100% no-repeat;
+  color: var(--garden-paper-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---- Paper panels -------------------------------------------------------- */
+
+/* Dark theme: every painted paper and wood surface below the scene takes the
+   evening light (filter, so the painted art dims with it). */
+:root[data-theme="dark"] .garden-cozy .garden-card,
+:root[data-theme="dark"] .garden-cozy .garden-book,
+:root[data-theme="dark"] .garden-cozy .garden-news,
+:root[data-theme="dark"] .garden-cozy [data-testid="garden-bouquet-card"],
+:root[data-theme="dark"] .garden-cozy [data-testid="garden-bind-card"],
+:root[data-theme="dark"] .garden-cozy .garden-tools,
+:root[data-theme="dark"] .garden-cozy .garden-note {
+  filter: var(--garden-surface-dim);
+}
+
+.garden-cozy .garden-card,
+.garden-cozy .garden-book,
+.garden-cozy .garden-news,
+.garden-cozy [data-testid="garden-bouquet-card"],
+.garden-cozy [data-testid="garden-bind-card"] {
+  position: relative;
+  border: solid transparent;
+  border-width: 20px 22px 24px 20px;
+  border-image:
+    var(--garden-panel-art) 86 112 116 86 fill / 20px 22px 24px 20px stretch;
+  border-radius: 18px;
+  /* The painted paper is also the real background, so text contrast holds. */
+  background: var(--garden-paper) padding-box;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  color: var(--garden-paper-ink);
+  /* A box shadow, not a filter: cheaper on phones and keeps contrast checks exact. */
+  box-shadow: 0 8px 18px rgb(40 30 20 / 16%);
+  animation: eimir-motion-garden-panel-in var(--garden-ui-in)
+    var(--easing-settle) both;
+}
+
+.garden-cozy .garden-card h2,
+.garden-cozy .garden-card p,
+.garden-cozy .garden-book h2,
+.garden-cozy .garden-book p {
+  color: var(--garden-paper-ink);
+}
+
+.garden-cozy .garden-card p {
+  color: var(--garden-paper-muted);
+}
+
+/* Lists and sections inside the book sit on the same paper. */
+.garden-cozy .garden-book li,
+.garden-cozy .garden-book section,
+.garden-cozy .garden-book [class*="garden-herbarium"] li {
+  background-color: var(--garden-paper-tonal);
+  color: var(--garden-paper-ink);
+}
+
+.garden-cozy .garden-book li span,
+.garden-cozy .garden-book p {
+  color: var(--garden-paper-ink);
+}
+
+.garden-cozy .garden-book a[aria-label],
+.garden-cozy .garden-book a.button-link {
+  color: var(--garden-paper-accent);
+  background-color: var(--garden-paper-tonal);
+}
+
+/* Links and tonal actions on paper keep the paper's own ink in both themes. */
+.garden-cozy .garden-card a,
+.garden-cozy .garden-book a,
+.garden-cozy .garden-card button.secondary,
+.garden-cozy .garden-card button.tertiary,
+.garden-cozy .garden-book button.secondary,
+.garden-cozy .garden-book button.tertiary,
+.garden-cozy .garden-card .garden-folded-card,
+.garden-cozy .garden-card .garden-words-toggle,
+.garden-cozy .garden-card .garden-word {
+  color: var(--garden-paper-accent);
+  background-color: var(--garden-paper-tonal);
+  border-color: var(--garden-paper-line);
+}
+
+.garden-cozy .garden-card a {
+  background-color: transparent;
+}
+
+/* Today's card overlaps the bottom of the world like a pinned note. */
+.garden-cozy
+  .garden-screen
+  + .garden-fullscreen-sheet
+  ~ .garden-card:first-of-type,
+.garden-cozy .garden-today {
+  margin-block-start: -4.5rem;
+  z-index: 4;
+}
+
+/* The single primary action: a painted leaf. */
+.garden-cozy
+  .garden-card
+  > button:not(.secondary):not(.garden-folded-card):not(.garden-choice),
+.garden-cozy .garden-card .garden-primary {
+  min-block-size: 3.25rem;
+  border: solid transparent;
+  border-width: 14px 30px;
+  border-image: var(--garden-leaf-art) 110 250 110 120 fill / 14px 30px stretch;
+  border-radius: 28px;
+  /* The leaf's own green under the painting keeps the label contrast real. */
+  background: var(--garden-leaf-base) padding-box;
+  color: var(--garden-leaf-ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgb(40 60 20 / 45%);
+  box-shadow: none;
+  transition:
+    transform var(--duration-feedback) var(--easing-exit),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
+  filter: drop-shadow(0 5px 6px rgb(40 50 20 / 22%));
+}
+
+.garden-cozy
+  .garden-card
+  > button:not(.secondary):not(.garden-folded-card):not(.garden-choice):active {
+  border-image-source: var(--garden-leaf-pressed-art);
+  transform: translateY(2px) scale(0.98);
+  filter: drop-shadow(0 2px 3px rgb(40 50 20 / 22%));
+}
+
+.garden-cozy .garden-card > button:disabled {
+  filter: grayscale(0.6) opacity(0.6);
+}
+
+/* ---- The tool shelf ------------------------------------------------------ */
+
+/* The tools stand on the plank: each picture's foot rests on the plank's top
+   face, and the names sit below the plank like labels on a shelf edge. */
+.garden-cozy .garden-tools {
+  --garden-tool-art-size: 3.6rem;
+  --garden-shelf-height: 2.6rem;
+  /* How deep the tools stand into the plank's top face. */
+  --garden-shelf-foot: 1.4rem;
+  position: relative;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: start;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
+  background:
+    var(--garden-shelf-art) center top
+    calc(var(--garden-tool-art-size) - var(--garden-shelf-foot)) / 100%
+    var(--garden-shelf-height) no-repeat;
+}
+
+.garden-cozy .garden-tools > button {
+  display: grid;
+  grid-template-rows: var(--garden-tool-art-size) auto;
+  justify-items: center;
+  align-content: start;
+  /* The name starts just below the plank's front edge. */
+  row-gap: calc(var(--garden-shelf-height) - var(--garden-shelf-foot));
+  min-inline-size: 0;
+  flex: 1 1 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.2;
+  word-spacing: 0.1em;
+  text-align: center;
+  text-wrap: balance;
+  transition:
+    transform var(--duration-transition) var(--easing-settle),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
+}
+
+.garden-cozy .garden-tools > button::before {
+  content: "";
+  inline-size: 4rem;
+  block-size: var(--garden-tool-art-size);
+  background: var(--garden-tool-art) center bottom / contain no-repeat;
+  filter: drop-shadow(0 4px 3px rgb(40 30 20 / 25%));
+  transition: transform var(--duration-context) var(--easing-settle);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .garden-cozy .garden-tools > button:hover::before {
+    transform: translateY(-3px) rotate(-3deg);
+  }
+}
+
+.garden-cozy .garden-tools > button:active::before {
+  transform: translateY(1px) scale(0.94);
+}
+
+.garden-cozy .garden-tools > button[aria-expanded="true"]::before {
+  transform: translateY(-6px) rotate(-6deg);
+}
+
+/* Each name is a small wooden sign hanging straight down from the plank's
+   front edge on two short ropes, so no sign reaches into its neighbour. */
+.garden-cozy .garden-tools .garden-tool-tag {
+  --garden-sign-art: url("./art/ui/shelf-sign-1.webp");
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 6rem;
+  aspect-ratio: 320 / 151;
+  /* The ropes reach just behind the plank's lower edge. */
+  margin-block-start: -0.7rem;
+  /* The ropes take the sign's top two fifths. */
+  padding: 1.2rem 0.5rem 0.25rem;
+  background: var(--garden-sign-art) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 1.5px rgb(40 30 20 / 22%));
+  /* Ink on painted wood in either theme (the app text turns light in Dark). */
+  color: var(--garden-wood-ink);
+  font-size: 0.66rem;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+  transform-origin: 50% 0;
+  transition: transform var(--duration-context) var(--easing-settle);
+}
+
+.garden-cozy .garden-tools > button:nth-child(3n + 2) .garden-tool-tag {
+  --garden-sign-art: url("./art/ui/shelf-sign-2.webp");
+}
+
+.garden-cozy .garden-tools > button:nth-child(3n) .garden-tool-tag {
+  --garden-sign-art: url("./art/ui/shelf-sign-3.webp");
+}
+
+/* A touched tool sets its sign swinging gently on its ropes. */
+.garden-cozy .garden-tools > button[aria-expanded="true"] .garden-tool-tag {
+  transform: rotate(-2deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .garden-cozy .garden-tools > button:hover .garden-tool-tag {
+    transform: rotate(-2deg);
+  }
+}
+
+.garden-cozy .garden-tools .garden-water {
+  --garden-tool-art: url("./art/ui/can.webp");
+}
+
+.garden-cozy .garden-tools .garden-tool-bouquet {
+  --garden-tool-art: url("./art/ui/bouquet.webp");
+}
+
+.garden-cozy .garden-tools .garden-tool-book {
+  --garden-tool-art: url("./art/ui/book.webp");
+}
+
+/* ---- Notes and the status line --------------------------------------------- */
+
+.garden-cozy .garden-status-line,
+.garden-cozy .garden-note {
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.garden-cozy .garden-footnote {
+  text-align: center;
+}
+
+/* ---- Motion ---------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-cozy .garden-hud-lantern,
+  .garden-cozy .garden-hud-lantern-glass,
+  .garden-cozy .garden-card,
+  .garden-cozy .garden-book,
+  .garden-cozy .garden-news,
+  .garden-cozy .garden-choice,
+  .garden-cozy .garden-tools > button,
+  .garden-cozy .garden-tools > button::before,
+  .garden-cozy .garden-tools .garden-tool-tag {
+    animation: none;
+    transition: none;
+  }
+}
+
+/*
+ * Everything inside a paper panel is printed on that paper, in both themes:
+ * nested sections drop their own surfaces, headings use the paper ink and
+ * filled actions sit on the leaf green (so contrast checks see real colours).
+ */
+:root
+  .garden-game-page.garden-cozy
+  .garden-book
+  :is(section, .garden-feedback-list, .garden-herbarium),
+:root
+  .garden-game-page.garden-cozy
+  .garden-card
+  :is(section, .garden-feedback-list) {
+  background-color: transparent;
+  border-color: var(--garden-paper-line);
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  :is(.garden-card, .garden-book)
+  :is(h2, h3, h4, legend, label) {
+  color: var(--garden-paper-ink);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  :is(.garden-card, .garden-book)
+  button:not(
+    .secondary,
+    .tertiary,
+    .garden-choice,
+    .garden-folded-card,
+    .garden-words-toggle,
+    .garden-word,
+    [role="switch"]
+  ) {
+  background-color: var(--garden-leaf-base);
+  color: var(--garden-leaf-ink);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  :is(.garden-card, .garden-book)
+  a.button-link {
+  background-color: var(--garden-leaf-base);
+  color: var(--garden-leaf-ink);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-book
+  :is(.garden-feedback-list, .garden-feedback-settings)
+  span {
+  color: var(--garden-paper-muted);
+}
+
+.garden-cozy .garden-visitor-portrait img {
+  inline-size: 80%;
+  block-size: 80%;
+  object-fit: contain;
+}
+
+/* The flight band in the sky: lantern, arc with the messenger, lantern. */
+.garden-hud-band {
+  position: absolute;
+  /* High in the sky, only while a seed is on its way. */
+  inset-block-start: var(--space-1);
+  inset-inline: var(--space-3);
+  z-index: 4;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -0.75rem;
+  transition:
+    opacity var(--duration-context) var(--easing-exit),
+    translate var(--duration-context) var(--easing-exit),
+    visibility var(--duration-context) step-end;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+
+.garden-hud-arc {
+  position: relative;
+  block-size: 3.6rem;
+  margin-block-end: 1.3rem;
+}
+
+.garden-hud-arc svg {
+  position: absolute;
+  inset: auto 0 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  stroke: var(--garden-paper);
+  opacity: 0.85;
+}
+
+.garden-hud-messenger {
+  position: absolute;
+  inset-block-end: 0;
+  inline-size: 2.6rem;
+  block-size: 2.6rem;
+  filter: drop-shadow(0 3px 3px rgb(40 30 20 / 25%));
+}
+
+.garden-hud-messenger img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+/* The band keeps main's class for the send reveal (#2158 G); in the sky it
+   is part of the world, not a card. */
+.garden-cozy .garden-hud-band.garden-band {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.garden-cozy .garden-hud-band.is-shown {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition:
+    opacity var(--duration-context) var(--easing-enter),
+    translate var(--duration-context) var(--easing-settle),
+    visibility var(--duration-context) step-start;
+}
+
+/* ---- The garden book: a leather-bound garden journal ---------------------- */
+
+.garden-cozy {
+  --garden-book-cover-art: url("./art/ui/book-cover.webp");
+  --garden-book-ribbon-art: url("./art/ui/book-ribbon.webp");
+  --garden-book-card-art: url("./art/ui/book-card.webp");
+  --garden-book-medallion-art: url("./art/ui/book-medallion.webp");
+  --garden-book-stamp-art: url("./art/ui/book-stamp.webp");
+  --garden-book-gold: #f6dfa2;
+  --garden-book-cream: #fbf1dc;
+  --garden-book-cream-muted: #ead8b6;
+}
+
+/* The garden story sits on the painted paper in both themes, so its shared
+   app roles resolve to the paper palette: in Dark the app's light secondary
+   text and dark surfaces would otherwise land on light paper. */
+.garden-cozy .garden-history {
+  --color-text-secondary: var(--garden-paper-muted);
+  --color-surface: var(--garden-paper-tonal);
+  --color-surface-raised: var(--garden-paper-sunk);
+  --color-border-subtle: var(--garden-paper-line);
+
+  color: var(--garden-paper-ink);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-4);
+}
+
+/* The cover band: the garden's name embossed in gold on leather. */
+:root .garden-game-page.garden-cozy .garden-journal-cover {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: 1.25rem 1.6rem 1.35rem;
+  background: var(--garden-book-cover-art) center / 100% 100% no-repeat;
+  color: var(--garden-book-cream);
+  text-align: center;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal-cover
+  .garden-journal-eyebrow {
+  margin: 0;
+  color: var(--garden-book-gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal-cover .garden-book-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal-cover h2 {
+  margin: 0;
+  color: var(--garden-book-gold);
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 5vw, 1.6rem);
+  text-shadow:
+    0 1px 0 rgb(255 255 255 / 25%),
+    0 -1px 0 rgb(40 20 10 / 55%);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal-cover .garden-journal-form {
+  margin: 0;
+  color: var(--garden-book-cream-muted);
+  font-size: 0.85rem;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal-cover
+  .garden-journal-rename {
+  min-block-size: 2rem;
+  padding: 0.15rem 0.9rem;
+  border: 1px solid rgb(246 223 162 / 55%);
+  border-radius: 999px;
+  background: rgb(40 20 10 / 20%);
+  color: var(--garden-book-gold);
+  font-size: 0.8rem;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-rename label,
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-rename
+  .garden-hint {
+  color: var(--garden-book-cream);
+}
+
+/* Chapter titles hang on a sage ribbon. */
+:root .garden-game-page.garden-cozy .garden-journal h3 {
+  justify-self: center;
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: var(--space-3) auto var(--space-1);
+  padding: 0.55rem 2.7rem 0.95rem;
+  background: var(--garden-book-ribbon-art) center / 100% 100% no-repeat;
+  color: var(--garden-book-cream);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  text-align: center;
+  text-shadow: 0 1px 1px rgb(40 60 20 / 45%);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  :is(section, .garden-journal-chapter) {
+  display: grid;
+  gap: var(--space-2);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-hint {
+  margin: 0;
+  color: var(--garden-paper-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* Plants and finds: pressed cards with a strip of tape. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-herbarium {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-herbarium li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.2rem;
+  aspect-ratio: 0.78;
+  padding: 1.25rem 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--garden-book-card-art) center / 100% 100% no-repeat;
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  transition: transform var(--duration-transition) var(--easing-settle);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li:nth-child(odd) {
+  rotate: -1.5deg;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li:nth-child(3n) {
+  rotate: 1.2deg;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  :is(img, .garden-seed-icon, .garden-keepsake-icon) {
+  inline-size: 3rem;
+  block-size: 3rem;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgb(40 30 20 / 20%));
+}
+
+/* Not found yet: a faint pencil sketch on the card. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li.is-unknown {
+  color: var(--garden-paper-muted);
+  font-weight: 500;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-herbarium-unknown {
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border: 0;
+  background: none;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium-unknown
+  img {
+  filter: grayscale(1) sepia(0.5) contrast(0.8) opacity(0.32);
+}
+
+/* Pressed flowers: the same cards, a line for who sent it and when. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium.garden-pressed
+  li {
+  aspect-ratio: auto;
+  padding-block-end: 0.75rem;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-pressed-sent {
+  color: var(--garden-paper-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-pressed-more {
+  justify-self: center;
+}
+
+/* What the garden discovered: postage stamps; secrets wait under a seal. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-find {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-find img {
+  inline-size: 4.4rem;
+  block-size: 4.4rem;
+  padding: 0.55rem;
+  box-sizing: border-box;
+  background: var(--garden-book-stamp-art) center / 100% 100% no-repeat;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgb(40 30 20 / 18%));
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-find.is-unknown {
+  color: var(--garden-paper-muted);
+  font-weight: 500;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-find.is-unknown
+  img {
+  padding: 0.9rem;
+}
+
+/* Visitors and Milestone pieces: portraits in wooden medallions. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  list-style: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor {
+  padding: var(--space-1) 0;
+  border: 0;
+  border-block-end: 1px dashed var(--garden-paper-line);
+  background: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor:last-child {
+  border-block-end: 0;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-portrait {
+  display: grid;
+  place-items: center;
+  inline-size: 3.6rem;
+  block-size: 3.6rem;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--garden-book-medallion-art) center / contain no-repeat;
+  color: var(--garden-paper-muted);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-visitor-portrait
+  img {
+  inline-size: 66%;
+  block-size: 66%;
+  object-fit: contain;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-name {
+  color: var(--garden-paper-ink);
+  font-family: var(--font-display);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-sub {
+  color: var(--garden-paper-muted);
+}
+
+/* Playback and the per-device settings close the book like its last page. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  :is(.garden-playback-action, .garden-feedback-settings) {
+  justify-items: center;
+  text-align: center;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-journal-footnote {
+  margin-block-start: var(--space-2);
+  font-style: italic;
+}
+
+/* An undiscovered plant: a faint pencil sketch, never the real art. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li
+  img.garden-journal-sketch {
+  filter: grayscale(1) sepia(0.45) brightness(1.15) contrast(0.7) opacity(0.3);
+}
+
+/* A visitor: medallion, then name and line; its actions below, never squeezed. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+  row-gap: 0.15rem;
+  align-items: center;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-text {
+  display: grid;
+  gap: 0.1rem;
+  min-inline-size: 0;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  :is(.garden-visitor-actions, .garden-memory-link) {
+  grid-column: 2;
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-action,
+:root .garden-game-page.garden-cozy .garden-journal .garden-memory-link {
+  min-block-size: 2.25rem;
+  padding: 0.2rem 0.85rem;
+  border: 1px solid var(--garden-paper-line);
+  border-radius: 999px;
+  background: var(--garden-paper-tonal);
+  color: var(--garden-paper-accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/*
+ * Seed packets: the painted packet with a pale paper label over its window,
+ * the flower drawn large on the label, the name on a tag below. The chosen
+ * packet lifts and glows warmly (no rings, no outlines).
+ */
+:root .garden-game-page.garden-cozy .garden-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+:root .garden-game-page.garden-cozy .garden-choice {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto;
+  justify-items: center;
+  gap: 0.35rem;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+  outline: none;
+  transition:
+    transform var(--duration-transition) var(--easing-settle),
+    filter var(--duration-transition) var(--easing-standard);
+}
+
+:root .garden-game-page.garden-cozy .garden-choice::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1;
+  inline-size: min(100%, 6.2rem);
+  aspect-ratio: 159 / 200;
+  background: var(--garden-packet-art) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 4px rgb(40 30 20 / 18%));
+}
+
+/* The label covers the packet's window. */
+:root .garden-game-page.garden-cozy .garden-choice::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inline-size: min(100%, 6.2rem);
+  aspect-ratio: 159 / 200;
+  background: radial-gradient(
+      ellipse 42% 30.5% at 50% 61%,
+      var(--garden-book-cream) 0 92%,
+      transparent 100%
+    )
+    no-repeat;
+  pointer-events: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-choice .garden-seed-icon {
+  grid-row: 1;
+  grid-column: 1;
+  z-index: 1;
+  align-self: end;
+  inline-size: min(68%, 4.2rem);
+  block-size: auto;
+  aspect-ratio: 1;
+  margin-block-end: 14%;
+  object-fit: contain;
+}
+
+:root .garden-game-page.garden-cozy .garden-choice span {
+  grid-row: 2;
+  /* A narrow pill, so a long name hyphenates (hyphens: auto, the page's
+     language) instead of breaking mid-word. */
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  background: var(--garden-paper-tonal);
+  color: var(--garden-paper-ink);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root .garden-game-page.garden-cozy .garden-choice:hover {
+    transform: translateY(-2px);
+  }
+}
+
+:root .garden-game-page.garden-cozy .garden-choice[aria-pressed="true"] {
+  transform: translateY(-7px) rotate(-2deg);
+  filter: drop-shadow(0 0 10px rgb(255 214 120 / 75%));
+}
+
+:root .garden-game-page.garden-cozy .garden-choice[aria-pressed="true"] span {
+  background: var(--garden-leaf-base);
+  color: var(--garden-leaf-ink);
+}
+
+:root .garden-game-page.garden-cozy .garden-choice:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+/* ---- Journal corrections (review 2026-12-02) ----------------------------- */
+
+/* Cards: the art's own proportion, flower and name centred on the card. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-herbarium {
+  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  justify-items: center;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-herbarium li {
+  inline-size: 100%;
+  max-inline-size: 6.4rem;
+  aspect-ratio: 186 / 240;
+  align-content: center;
+  padding: 1rem 0.4rem 0.6rem;
+  background-color: transparent;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  :is(img, .garden-seed-icon, .garden-keepsake-icon) {
+  inline-size: 3.6rem;
+  block-size: 3.6rem;
+}
+
+/* Not found yet: only the faint sketch on the card; the words stay for
+   screen readers, so the page does not repeat them again and again. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li.is-unknown
+  > span:last-child,
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-find.is-unknown
+  > span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li.is-unknown {
+  position: relative;
+}
+
+/* Discoveries: stamps on the page, nothing behind them; secrets are a row of
+   small seals instead of a wall of repeated words. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-finds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-find {
+  inline-size: 5.4rem;
+  background-color: transparent;
+  border-radius: 0;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-find.is-unknown {
+  position: relative;
+  inline-size: auto;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-find.is-unknown
+  img {
+  inline-size: 2.6rem;
+  block-size: 2.6rem;
+  padding: 0;
+  background: none;
+}
+
+/* Visitors and Milestones: a quiet list on the page, small action tags. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-list {
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-visitor.is-unknown
+  .garden-visitor-portrait {
+  inline-size: 2.6rem;
+  block-size: 2.6rem;
+  font-size: 0.95rem;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor.is-unknown {
+  padding-block: 0.15rem;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-action,
+:root .garden-game-page.garden-cozy .garden-journal .garden-memory-link {
+  min-block-size: 2.75rem;
+  padding: 0 0.8rem;
+  border: 0;
+  background: transparent;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* The tool shelf is as wide as its tools. */
+.garden-cozy .garden-tools {
+  justify-self: center;
+  inline-size: fit-content;
+  min-inline-size: 11rem;
+  padding-inline: var(--space-4);
+}
+
+.garden-cozy .garden-tools > button {
+  flex: 0 0 5.6rem;
+}
+
+/* Cards end where their content ends. */
+.garden-cozy .garden-card {
+  padding-block-end: var(--space-2);
+}
+
+/* While the garden is open the page never pans sideways: a sideways swipe
+   belongs to the garden. (Clipping the page itself would cut the full-bleed
+   world, so the document does it.) */
+html:has(.garden-game-page.garden-cozy),
+body:has(.garden-game-page.garden-cozy) {
+  overflow-x: clip;
+}

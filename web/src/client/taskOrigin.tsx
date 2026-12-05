@@ -10,38 +10,42 @@ import {
   useRef,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { DateIdeasFilterState } from './dateIdeas';
+import type {
+  DateIdeasFilterState,
+  DateIdeasGuidedState,
+  GuidedAnswers,
+} from './dateIdeas';
 import { previousEntryIs } from './historyEntries';
 import { parseMapPlace } from './photoPlaces';
 import {
-  ACTIVITY_ROUTE,
-  settingsCategoryPath,
-  STORY_OURS_ROUTE,
-  SETTINGS_CATEGORY_IDS,
-  MORE_SETTINGS_ROUTE,
-  MORE_PROFILE_ROUTE,
-  MORE_PEOPLE_ROUTE,
-  MORE_PASSPORT_ROUTE,
-  MORE_INSIGHTS_ROUTE,
-  GAMES_WISH_DETECTIVE_ROUTE,
-  GAMES_MOMENTS_ROUTE,
-  DEFAULT_APP_ROUTE,
   appRoutePath,
   DATE_IDEAS_ROUTE,
+  DEFAULT_APP_ROUTE,
+  GAMES_MOMENTS_ROUTE,
+  GAMES_WISH_DETECTIVE_ROUTE,
   MEMORY_MAP_ROUTE,
   MORE_COLLECTIONS_ROUTE,
+  MORE_INSIGHTS_ROUTE,
   MORE_NOTES_ROUTE,
   MORE_NOTIFICATIONS_ROUTE,
+  MORE_PASSPORT_ROUTE,
+  MORE_PEOPLE_ROUTE,
   MORE_PLACES_ROUTE,
   MORE_PRIVATE_ROUTE,
+  MORE_PROFILE_ROUTE,
+  MORE_SETTINGS_ROUTE,
   PARTNER_LOCATION_MAP_ROUTE,
   PARTNER_LOCATION_SETTINGS_ROUTE,
   PRIMARY_APP_ROUTES,
+  SETTINGS_CATEGORY_IDS,
+  STORY_OURS_ROUTE,
   STORY_PHOTOS_ROUTE,
   STORY_RECAPS_ROUTE,
+  settingsCategoryPath,
   WISH_SELECTION_ROUTE,
 } from './routes';
 import { parseStoryFilters, storyFiltersToSearch } from './storyProduct';
+import type { WishFacts } from './wishFacts';
 
 const MAX_ORIGINS = 12;
 const MAX_AGE_MS = 30 * 60 * 1000;
@@ -68,6 +72,13 @@ export interface TaskOriginMetadata {
   /** Restores the wishes' tag filter and order; never published in the URL. */
   planningWishTag?: string | null;
   planningWishSort?: 'newest' | 'title';
+  /** The open wishes' quick-fact filter (#2593). */
+  planningWishFacts?: GuidedAnswers;
+  /** The guided result on Wishes (#2593): answers and window only. */
+  planningWishGuide?: {
+    answers: GuidedAnswers;
+    offset: number;
+  };
   /** Date-only default for a new Plan started from a shared occasion. */
   planningCreateDate?: string;
   /**
@@ -78,6 +89,8 @@ export interface TaskOriginMetadata {
     title: string;
     description?: string;
     dateIdeaId?: string;
+    /** The idea's bucketed facts a new Wish inherits (#2593). */
+    facts?: WishFacts;
   };
   /**
    * Editable prefill for converting a known Wish into a Plan; `plannedOn` is a
@@ -90,6 +103,8 @@ export interface TaskOriginMetadata {
   };
   /** Restores the date inspiration filters; catalog keys only, never content. */
   dateIdeasFilter?: DateIdeasFilterState;
+  /** Restores the guided date-idea result (#2582); positions and keys only. */
+  dateIdeasGuided?: DateIdeasGuidedState;
   /** Bounded, account/Space-scoped map return context; never persisted or logged. */
   memoryMap?: {
     placeId: string | null;
@@ -204,7 +219,6 @@ export function taskOriginPath(
       '/more',
       STORY_RECAPS_ROUTE,
       '/search',
-      ACTIVITY_ROUTE,
       MORE_NOTIFICATIONS_ROUTE,
       appRoutePath('games'),
       GAMES_MOMENTS_ROUTE,
@@ -249,11 +263,6 @@ export function taskOriginPath(
   if (pathname === MORE_NOTES_ROUTE) {
     return new URLSearchParams(search).get('scope') === 'PINNED'
       ? `${pathname}?scope=PINNED`
-      : pathname;
-  }
-  if (pathname === ACTIVITY_ROUTE) {
-    return new URLSearchParams(search).get('scope') === 'own'
-      ? `${pathname}?scope=own`
       : pathname;
   }
   if (pathname === STORY_PHOTOS_ROUTE) {
@@ -374,10 +383,13 @@ export function TaskOriginProvider({
         planningWishSearch: snapshot.planningWishSearch,
         planningWishTag: snapshot.planningWishTag,
         planningWishSort: snapshot.planningWishSort,
+        planningWishFacts: snapshot.planningWishFacts,
+        planningWishGuide: snapshot.planningWishGuide,
         planningCreateDate: snapshot.planningCreateDate,
         planningCreateDraft: snapshot.planningCreateDraft,
         planningConvertDraft: snapshot.planningConvertDraft,
         dateIdeasFilter: snapshot.dateIdeasFilter,
+        dateIdeasGuided: snapshot.dateIdeasGuided,
         memoryMap: snapshot.memoryMap,
         taskOriginKey: resolveStored(parentKey) ? parentKey : undefined,
         historyIndex: Number.isInteger(currentState?.idx)

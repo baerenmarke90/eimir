@@ -20,7 +20,7 @@
 /* ---------- Roles ---------- */
 .memory-stars-world {
   --memory-stars-hand: "Caveat", var(--font-display);
-  --memory-stars-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .25 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --memory-stars-grain: url("./art/paper-grain.svg");
 
   /* The sky's palettes (colours, then the background stars' brightness,
      the horizon's fade, the milky way and the memory stars' visibility). */
@@ -72,8 +72,11 @@
   --memory-stars-line-color: color-mix(in srgb, #fff2d4 50%, transparent);
   --memory-stars-gold: #f5d283;
   --memory-stars-thread: #ffe2a0;
-  --memory-stars-mat: #eee1c4;
-  --memory-stars-mat-line: #b4925a;
+  /* Painted frame and card paper (#2283); Dark dims the frame and keeps the
+     dark card. */
+  --memory-stars-art-filter: none;
+  --memory-stars-card-art:
+    url("./art/stars-paper.webp") 50% 50% / cover no-repeat;
   --memory-stars-night-shade: #140e24;
   /* The memory stars, tinted by kind, and their flare. */
   --memory-stars-core: #fffbea;
@@ -259,8 +262,8 @@
   --memory-stars-brass-deep: #4f3814;
   --memory-stars-moon: #f3ead0;
   --memory-stars-moon-glow: color-mix(in srgb, #dfe6ff 30%, transparent);
-  --memory-stars-mat: #161a2e;
-  --memory-stars-mat-line: #8c7340;
+  --memory-stars-art-filter: brightness(0.35) saturate(0.7);
+  --memory-stars-card-art: none;
   --memory-stars-card-paper: #141a33;
   --memory-stars-card-ink: #f2c94c;
   --memory-stars-card-line: color-mix(in srgb, #ecd28e 36%, transparent);
@@ -315,8 +318,8 @@
     --memory-stars-brass-deep: #4f3814;
     --memory-stars-moon: #f3ead0;
     --memory-stars-moon-glow: color-mix(in srgb, #dfe6ff 30%, transparent);
-    --memory-stars-mat: #161a2e;
-    --memory-stars-mat-line: #8c7340;
+    --memory-stars-art-filter: brightness(0.35) saturate(0.7);
+    --memory-stars-card-art: none;
     --memory-stars-card-paper: #141a33;
     --memory-stars-card-ink: #f2c94c;
     --memory-stars-card-line: color-mix(in srgb, #ecd28e 36%, transparent);
@@ -332,42 +335,32 @@
 /* ---------- The mounted star chart ---------- */
 .memory-stars-chart {
   position: relative;
+  isolation: isolate;
   justify-self: center;
   inline-size: 100%;
   max-inline-size: 560px;
+  /* Room for the painted frame reaching above the box (about 5.2 % of the
+     chart's width less 7px). */
+  margin-block-start: max(0px, calc(5.2% - 7px));
   padding: 7px;
   border-radius: 22px;
-  background: var(--memory-stars-grain), var(--memory-stars-mat);
   box-shadow:
-    inset 0 0 0 1px
-    color-mix(in srgb, var(--memory-stars-mat-line) 55%, transparent),
-    inset 0 0 0 3px var(--memory-stars-mat),
-    inset 0 0 0 3.6px
-    color-mix(in srgb, var(--memory-stars-mat-line) 40%, transparent),
     0 16px 32px
     color-mix(in srgb, var(--memory-stars-night-shade) 26%, transparent),
     0 2px 6px
     color-mix(in srgb, var(--memory-stars-night-shade) 18%, transparent);
 }
-.memory-stars-corner {
+/* The painted frame: its inner edge lies 4.1 % (sides) and 5.5 % (top and
+   bottom) inside the painting, so the layer reaches past the chart until that
+   edge meets the sky. */
+.memory-stars-chart::before {
+  content: "";
   position: absolute;
-  z-index: 1;
-  font-size: 7px;
-  line-height: 1;
-  color: var(--memory-stars-mat-line);
+  z-index: -1;
+  inset: calc(7.86px - 6.14%) calc(7.63px - 4.49%);
+  background: url("./art/stars-chart.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-stars-art-filter);
   pointer-events: none;
-}
-.memory-stars-corner[data-at="tl"] {
-  inset: 1px auto auto 9px;
-}
-.memory-stars-corner[data-at="tr"] {
-  inset: 1px 9px auto auto;
-}
-.memory-stars-corner[data-at="bl"] {
-  inset: auto auto 0 9px;
-}
-.memory-stars-corner[data-at="br"] {
-  inset: auto 9px 0 auto;
 }
 
 /* Every gesture belongs to the sky (swipe, trace, aim); scroll past it. */
@@ -443,6 +436,7 @@
     color-mix(in srgb, var(--memory-stars-night-shade) 50%, transparent);
   pointer-events: none;
 }
+.memory-stars-dust-stars,
 .memory-stars-back,
 .memory-stars-front {
   position: absolute;
@@ -452,6 +446,7 @@
   overflow: hidden;
   pointer-events: none;
 }
+.memory-stars-dust-stars,
 .memory-stars-back {
   z-index: 1;
 }
@@ -487,7 +482,7 @@
   text-anchor: middle;
 }
 
-.memory-stars-dust-stars g {
+.memory-stars-dust-stars > g > g {
   opacity: calc(
     var(--memory-stars-dust-alpha) *
     (1 - var(--memory-stars-depth, 0) * var(--memory-stars-horizon-fade))
@@ -674,7 +669,6 @@
   box-shadow: 0 0 10px
     color-mix(in srgb, var(--memory-stars-gold) 40%, transparent);
   opacity: 0;
-  scale: 0.6;
   pointer-events: none;
 }
 .memory-stars-halo::after {
@@ -685,8 +679,25 @@
     color-mix(in srgb, var(--memory-stars-gold) 55%, transparent);
   border-radius: 50%;
 }
+/* A soft glow behind the ring; it grows and breathes instead of the thin
+   ring itself (Motion Contract M7). */
+.memory-stars-halo::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--memory-stars-gold) 30%, transparent),
+    color-mix(in srgb, var(--memory-stars-gold) 12%, transparent) 60%,
+    transparent
+  );
+  scale: 0.6;
+}
 .memory-stars-star[aria-pressed="true"] .memory-stars-halo {
   opacity: 1;
+}
+.memory-stars-star[aria-pressed="true"] .memory-stars-halo::before {
   scale: 1;
 }
 .memory-stars-flare {
@@ -1298,6 +1309,7 @@
   text-align: center;
   color: var(--memory-stars-card-ink);
   background:
+    var(--memory-stars-card-art),
     radial-gradient(
       circle,
       color-mix(in srgb, var(--memory-stars-card-ink) 22%, transparent) 0 0.6px,
@@ -1405,7 +1417,18 @@ button:is(
   .memory-stars-view,
   .memory-stars-scope-button,
   .memory-stars-wish
-):is(:hover, :active, [data-control-pressed]):not(:disabled) {
+):is(:active, [data-control-pressed]):not(:disabled) {
   scale: 1;
   filter: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:is(
+    .memory-stars-star,
+    .memory-stars-view,
+    .memory-stars-scope-button,
+    .memory-stars-wish
+  ):hover:not(:disabled) {
+    scale: 1;
+    filter: none;
+  }
 }

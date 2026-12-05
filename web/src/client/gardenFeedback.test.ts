@@ -3,56 +3,34 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applySyncedGardenFeedback,
-  GARDEN_VOLUME,
   gardenFeedbackKey,
-  playTones,
   readGardenFeedback,
-  SOUND_TONES,
+  registerGardenAudio,
   saveGardenFeedback,
   useGardenFeedback,
   vibrateNative,
 } from './gardenFeedback';
 
-class FakeParam {
-  value = 0;
-  setValueAtTime = vi.fn();
-  exponentialRampToValueAtTime = vi.fn();
-}
+const audio = vi.hoisted(() => ({
+  enabled: false,
+  unlock: vi.fn(),
+  warm: vi.fn(),
+  play: vi.fn(),
+  setEnabled: vi.fn(),
+  stopAll: vi.fn(),
+}));
 
-class FakeAudioContext {
-  static created = 0;
-  currentTime = 0;
-  state = 'running';
-  destination = {};
-  oscillators: Array<{ type: string; start: unknown; stop: unknown }> = [];
-  gains: FakeParam[] = [];
-  constructor() {
-    FakeAudioContext.created += 1;
-  }
-  createGain() {
-    const gain = new FakeParam();
-    this.gains.push(gain);
-    return { gain, connect: vi.fn() };
-  }
-  createOscillator() {
-    const oscillator = {
-      type: 'sine',
-      frequency: new FakeParam(),
-      connect: vi.fn(),
-      start: vi.fn(),
-      stop: vi.fn(),
-    };
-    this.oscillators.push(oscillator);
-    return oscillator;
-  }
-  resume = vi.fn();
-  close = vi.fn().mockResolvedValue(undefined);
-}
+// The garden's sound module registers its player when the garden loads.
+registerGardenAudio(
+  audio as unknown as Parameters<typeof registerGardenAudio>[0],
+);
 
 beforeEach(() => {
   window.localStorage.clear();
-  FakeAudioContext.created = 0;
-  vi.stubGlobal('AudioContext', FakeAudioContext);
+  audio.unlock.mockClear();
+  audio.warm.mockClear();
+  audio.play.mockClear();
+  audio.setEnabled.mockClear();
 });
 
 afterEach(() => {
@@ -114,26 +92,33 @@ describe('vibration', () => {
 });
 
 describe('sounds', () => {
-  it('synthesizes each sound quietly from short tones', () => {
-    const context = new FakeAudioContext();
-    playTones(context as unknown as AudioContext, 'quack');
-    expect(context.oscillators).toHaveLength(SOUND_TONES.quack.length);
-    expect(context.gains[0].value).toBe(GARDEN_VOLUME);
-    expect(GARDEN_VOLUME).toBeLessThanOrEqual(0.1);
-  });
-
-  it('plays nothing until sounds are turned on, then starts audio on that tap', () => {
+  it('plays nothing until sounds are turned on, then unlocks audio on that tap', () => {
     const { result } = renderHook(() =>
       useGardenFeedback('me', { native: false }),
     );
     expect(result.current.sound).toBe(false);
     act(() => result.current.play('plop'));
-    expect(FakeAudioContext.created).toBe(0);
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(audio.unlock).not.toHaveBeenCalled();
     act(() => result.current.setSound(true));
-    expect(FakeAudioContext.created).toBe(1);
-    act(() => result.current.play('plop'));
-    expect(FakeAudioContext.created).toBe(1);
+    expect(audio.unlock).toHaveBeenCalled();
+    expect(audio.warm).toHaveBeenCalled();
     expect(readGardenFeedback(gardenFeedbackKey('me', 'sound'))).toBe(true);
+  });
+
+  it('maps the earlier sound names onto recorded cues', () => {
+    saveGardenFeedback(gardenFeedbackKey('me', 'sound'), true);
+    const { result } = renderHook(() =>
+      useGardenFeedback('me', { native: false }),
+    );
+    act(() => result.current.play('plop'));
+    act(() => result.current.play('quack'));
+    act(() => result.current.play('water'));
+    expect(audio.play.mock.calls.map(([cue]) => cue)).toEqual([
+      'plant',
+      'visitor-ducks',
+      'water',
+    ]);
   });
 
   it('keeps vibration off outside the native app even when stored on', () => {

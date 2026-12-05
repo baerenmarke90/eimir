@@ -12,7 +12,7 @@ different retention and access controls.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http import HTTPStatus
 
 from eimir.core.errors import DomainError
@@ -50,6 +50,32 @@ class MailUnavailableError(DomainError):
         )
 
 
+_UNSAFE = frozenset({"\r", "\n", "<", ">", '"'})
+"""Characters that would break the Content-ID or filename header they end up in."""
+
+
+@dataclass(frozen=True)
+class InlineImage:
+    """An image carried inside the message and referenced from the HTML part.
+
+    The HTML points at it with ``cid:<content_id>`` (RFC 2392), so no client has
+    to fetch anything from a server to show it.
+    """
+
+    content_id: str
+    """Without angle brackets, e.g. ``logo@mail.eimir``."""
+    data: bytes = field(repr=False)
+    subtype: str = "png"
+    filename: str = "image.png"
+
+    def __post_init__(self) -> None:
+        for value in (self.content_id, self.subtype, self.filename):
+            if not value or value != value.strip() or any(char in value for char in _UNSAFE):
+                raise ValueError("Inline image identifiers must be plain single-line text")
+        if not self.data:
+            raise ValueError("An inline image needs data")
+
+
 @dataclass(frozen=True)
 class MailMessage:
     """A message for exactly one recipient."""
@@ -63,17 +89,19 @@ class MailMessage:
     html: str | None = None
     # BCP 47 tag of the message language, sent as Content-Language.
     language: str | None = None
+    # Images the HTML part references through ``cid:``. Ignored without ``html``.
+    inline_images: tuple[InlineImage, ...] = ()
 
     def __post_init__(self) -> None:
         # A newline in subject or address would permit header injection: text
         # following it would become another header field.
-        for field, value in (
+        for name, value in (
             ("to", self.to),
             ("subject", self.subject),
             ("language", self.language or ""),
         ):
             if "\r" in value or "\n" in value:
-                raise ValueError(f"{field} must not contain a newline")
+                raise ValueError(f"{name} must not contain a newline")
         if not self.to.strip() or not self.subject.strip():
             raise ValueError("Recipient and subject are required")
 

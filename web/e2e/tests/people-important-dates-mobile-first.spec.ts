@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import importantDates from '../../src/i18n/locales/importantDates';
-import notificationSettings from '../../src/i18n/locales/notificationSettings';
 import m5s3 from '../../src/i18n/locales/m5s3';
+import notificationSettings from '../../src/i18n/locales/notificationSettings';
 import people from '../../src/i18n/locales/people';
 import profiles from '../../src/i18n/locales/profiles';
 import germanFixture from '../fixtures/locales/de';
@@ -909,7 +909,7 @@ test('People opens profiles and whole photos, saves the actual result and hands 
   editor = page.locator('.important-date-editor');
   await expect(editor).toHaveAttribute(
     'data-e2e-entry-animation',
-    'eimir-motion-enter-shift',
+    'eimir-motion-surface-in',
   );
   await editor.getByLabel(importantDates.dateLabel).fill('2026-12-10');
   await editor.getByLabel(de.common.title).fill('Winter evening');

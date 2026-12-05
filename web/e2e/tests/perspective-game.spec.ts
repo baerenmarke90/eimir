@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
-import { WHO_OF_US_QUESTION_IDS } from '../../src/client/whoOfUsSession';
+import { WHO_OF_US_QUESTIONS_PER_ROUND } from '../../src/client/whoOfUsSession';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
@@ -258,7 +258,8 @@ for (const scenario of cases) {
     }
     await start.click();
     await playTogether(page);
-    const total = WHO_OF_US_QUESTION_IDS.length;
+    const total = WHO_OF_US_QUESTIONS_PER_ROUND;
+    const playedQuestions: string[] = [];
     for (let round = 0; round < total; round += 1) {
       const first = round % 2 === 0 ? 'Lea' : 'Alex';
       const second = round % 2 === 0 ? 'Alex' : 'Lea';
@@ -268,6 +269,7 @@ for (const scenario of cases) {
       const question = await page
         .locator('#who-of-us-question-title')
         .innerText();
+      playedQuestions.push(question);
       await expectReflow(page);
       const questionGeometry = await expectCardInset(page);
       if (round === 0) {
@@ -376,7 +378,7 @@ for (const scenario of cases) {
     await expect(
       page.getByText(
         localized(copy.finishAgreement, {
-          count: total / 2,
+          count: Math.ceil(total / 2),
           total,
         }),
       ),
@@ -392,10 +394,14 @@ for (const scenario of cases) {
       info.outputPath('card-geometry.json'),
       `${JSON.stringify(measurements, null, 2)}\n`,
     );
-    await page.getByRole('button', { name: copy.restart }).click();
+    await page.getByRole('button', { name: copy.nextRound }).click();
     await expect(
       page.getByText(localized(copy.round, { current: 1, total })),
     ).toBeVisible();
+    // The next round continues the Space's rotation with new questions.
+    expect(playedQuestions).not.toContain(
+      await page.locator('#who-of-us-question-title').innerText(),
+    );
     await expect(
       page.getByText(localized(copy.agreementCount, { count: 0 })),
     ).toBeVisible();
@@ -499,7 +505,7 @@ for (const theme of ['light', 'dark'] as const) {
         page.getByText(
           localized(copy.round, {
             current: 1,
-            total: WHO_OF_US_QUESTION_IDS.length,
+            total: WHO_OF_US_QUESTIONS_PER_ROUND,
           }),
         ),
       ).toBeVisible();

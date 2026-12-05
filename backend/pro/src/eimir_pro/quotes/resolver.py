@@ -115,7 +115,9 @@ def resolve_daily_quote(
     if not locale_pool:
         locale_pool = active_quotes
 
-    selected_categories = set(preference.selected_category_ids)
+    selected_categories = set(
+        preference_service.current_category_ids(preference.selected_category_ids)
+    )
     # Legacy source preferences are retained by the preference API for older clients.
     category_pool = [q for q in locale_pool if not selected_categories.isdisjoint(q.category_ids)]
     candidate_pool = category_pool or locale_pool

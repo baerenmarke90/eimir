@@ -349,7 +349,6 @@ describe('Special Plan anticipation', () => {
   it('shows countdown only in Edit and saves its staged choice with one versioned Plan update', async () => {
     const { update } = setupPlan();
     expect(screen.queryByRole('group', { name: choice() })).toBeNull();
-    expect(screen.queryByText(i18n.t('m5s3.plan.actionsHeading'))).toBeNull();
     await openPlanEditor();
     expect(screen.getByRole('group', { name: choice() })).toBeTruthy();
     expect(option('automatic').checked).toBe(true);
@@ -724,6 +723,7 @@ function mapEntry(
   longitude: number,
 ): MapPage['items'][number] {
   return {
+    momentId: memoryId,
     memoryId,
     placeId: `place-${placeName}`,
     placeName,

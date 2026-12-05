@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from eimir.authorization import AuthorizationContext, readable
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.plans import resting
@@ -97,8 +98,13 @@ def journeys_for(
     plan_ids = [plan.id for plan in plans.values()]
     remembered_wishes: set[UUID] = set()
     remembered_plans: set[UUID] = set()
+    # A Moment an open game hides does not count until it is revealed (#2483).
+    hidden = concealment.hidden_memory_ids(session, context)
     for _kind, model, wish_relation, plan_relation, column in REMEMBERING_KINDS:
-        readable_ids = readable(model, context).with_only_columns(model.id).scalar_subquery()
+        statement = readable(model, context)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
+        readable_ids = statement.with_only_columns(model.id).scalar_subquery()
         remembered_wishes.update(
             session.execute(
                 select(wish_relation.wish_id)

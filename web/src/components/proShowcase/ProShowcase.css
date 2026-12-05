@@ -198,6 +198,9 @@
 }
 
 .pro-showcase-card {
+  /* Contains the card's screen-reader heading (absolutely positioned), so
+     the cards scrolled out of the track never widen the page. */
+  position: relative;
   display: grid;
   align-content: start;
   gap: var(--space-3);

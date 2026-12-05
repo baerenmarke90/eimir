@@ -34,10 +34,12 @@
   background: var(--rediscovery-card-surface);
   box-shadow: var(--shadow-raised);
 }
-.story-page-unified
-  .momente-discover-page[data-diary-layout="album"]
-  .momente-hero-highlight:hover {
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .story-page-unified
+    .momente-discover-page[data-diary-layout="album"]
+    .momente-hero-highlight:hover {
+    transform: none;
+  }
 }
 .story-page-unified
   .momente-discover-page[data-diary-layout="album"]

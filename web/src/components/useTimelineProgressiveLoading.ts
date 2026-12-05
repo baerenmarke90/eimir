@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { prefersReducedMotion } from '../motion/reducedMotion';
 import './StoryTimelineProgressive.css';
 
 const MAX_REVEAL_SCOPES = 12;
@@ -27,14 +28,6 @@ function revealSetFor(scopeKey: string): Set<string> {
     revealedByScope.delete(oldest);
   }
   return created;
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 /**

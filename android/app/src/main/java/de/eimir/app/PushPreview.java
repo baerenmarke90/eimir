@@ -184,6 +184,10 @@ public final class PushPreview {
             case "COUPLE_GAME_TURN": return "WHO_OF_US_GAME".equals(targetType) ? R.string.push_game_who_of_us
                 : "WISH_DETECTIVE_GAME".equals(targetType) ? R.string.push_game_wish_detective
                 : "OUR_MOMENTS_GAME".equals(targetType) ? R.string.push_game_our_moments : 0;
+            // A stalled game ends in a day; only the partner it waits on hears it (#2483).
+            case "COUPLE_GAME_EXPIRING": return "WISH_DETECTIVE_GAME".equals(targetType)
+                ? R.string.push_game_expiring_wish_detective
+                : "OUR_MOMENTS_GAME".equals(targetType) ? R.string.push_game_expiring_our_moments : 0;
             // Up to v2 a garden seed never showed its words; v3 names the seed. The
             // server never sends its words (Product Owner 2026-11-22, #2158); a
             // words code would still render. A bouquet reuses the seed notice with
@@ -412,7 +416,8 @@ public final class PushPreview {
         }
         return context.getString("REMINDER".equals(targetType) ? R.string.push_view_reminder :
             "PLAN".equals(targetType) ? R.string.push_view_plan :
-            "MEMORY".equals(targetType) || "HEART_MOMENT".equals(targetType) ? R.string.push_view_moment :
+            "MEMORY".equals(targetType) || "HEART_MOMENT".equals(targetType)
+                || "MILESTONE".equals(targetType) ? R.string.push_view_moment :
             "WISH_SELECTION".equals(targetType) ? R.string.push_view_wish_selection :
             "COLLECTION".equals(targetType) ? R.string.push_view_list :
             "SHARED_NOTE".equals(targetType) ? R.string.push_view_note :

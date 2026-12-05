@@ -38,6 +38,7 @@ INHERITED_KINDS = {
     NotificationKind.PICTURE_PING_PONG_TURN: NotificationKind.THINKING_OF_YOU,
     NotificationKind.PICTURE_PING_PONG_FINISHED: NotificationKind.THINKING_OF_YOU,
     NotificationKind.COUPLE_GAME_TURN: NotificationKind.THINKING_OF_YOU,
+    NotificationKind.COUPLE_GAME_EXPIRING: NotificationKind.THINKING_OF_YOU,
     NotificationKind.PARTNER_JOINED: NotificationKind.THINKING_OF_YOU,
     NotificationKind.PLAN_CREATED: NotificationKind.REMINDER_DUE,
     NotificationKind.PLAN_CHANGED: NotificationKind.REMINDER_DUE,

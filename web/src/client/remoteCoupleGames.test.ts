@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { OurMomentsCardView } from '../api/generated/models/OurMomentsCardView';
 import type { OurMomentsRemoteGame } from '../api/generated/models/OurMomentsRemoteGame';
 import type { WhoOfUsRemoteGame } from '../api/generated/models/WhoOfUsRemoteGame';
 import type { WishDetectiveRemoteGame } from '../api/generated/models/WishDetectiveRemoteGame';
@@ -79,26 +78,6 @@ function wishGame(
   };
 }
 
-function card(
-  position: number,
-  state: OurMomentsCardView['state'],
-): OurMomentsCardView {
-  return {
-    position,
-    face: position % 2 === 0 ? 'PHOTO' : 'CONTEXT',
-    state,
-    moment:
-      state === 'HIDDEN'
-        ? null
-        : {
-            memoryId: `memory-${position}`,
-            imageAttachmentId: `attachment-${position}`,
-            title: 'Our first trip',
-            effectiveDate: new Date('2025-06-13'),
-          },
-  };
-}
-
 function momentsGame(
   overrides: Partial<OurMomentsRemoteGame> = {},
 ): OurMomentsRemoteGame {
@@ -108,15 +87,20 @@ function momentsGame(
     startedBy: ME,
     endedBy: null,
     turnAccountId: ME,
-    flipsDone: 0,
-    totalPairs: 3,
-    matchedPairs: 0,
-    cards: Array.from({ length: 6 }, (_, position) => card(position, 'HIDDEN')),
-    lastTurn: null,
-    scores: [
-      { accountId: ME, pairs: 0 },
-      { accountId: PARTNER, pairs: 0 },
+    movesDone: 0,
+    moments: [
+      {
+        memoryId: 'memory-1',
+        imageAttachmentId: 'attachment-1',
+        title: 'Our first trip',
+        effectiveDate: null,
+      },
     ],
+    order: [],
+    agreedBy: null,
+    lastMove: null,
+    revealed: null,
+    rightCount: null,
     updatedAt: UPDATED,
     ...overrides,
   };
@@ -235,6 +219,31 @@ describe('deriveWishDetectivePhase', () => {
     });
   });
 
+  it('lets the wish giver judge a near miss while the guesser waits', () => {
+    const game = wishGame({
+      turnAccountId: ME,
+      current: {
+        round: 0,
+        giverId: ME,
+        guesserId: PARTNER,
+        phase: 'JUDGE',
+        wish: { wishId: 'wish-a', title: 'Picnic by the lake' },
+        skipsLeft: 3,
+        clues: ['Blanket', 'Water', 'Sun'],
+        guess: 'Picnic',
+      },
+    });
+    expect(deriveWishDetectivePhase({ game, readiness }, ME)).toMatchObject({
+      phase: 'judge',
+      guess: 'Picnic',
+      wish: { title: 'Picnic by the lake' },
+    });
+    // The guesser keeps waiting even with the pending reveal of their guess.
+    expect(
+      deriveWishDetectivePhase({ game, readiness }, PARTNER, 0),
+    ).toMatchObject({ phase: 'waitingForPartner', partnerStep: 'judge' });
+  });
+
   it('shows the reader their own reveal until it is dismissed', () => {
     const revealed = {
       round: 0,
@@ -272,61 +281,44 @@ describe('deriveWishDetectivePhase', () => {
 });
 
 describe('deriveOurMomentsPhase', () => {
-  it('lets the active player flip and the other one wait', () => {
-    const game = momentsGame({
-      flipsDone: 1,
-      cards: [card(0, 'REVEALED'), ...momentsGame().cards.slice(1)],
-    });
+  it('lets the player on turn move and the other one wait', () => {
+    const game = momentsGame();
     expect(deriveOurMomentsPhase({ game }, ME)).toMatchObject({
       phase: 'myTurn',
-      flipped: [{ position: 0 }],
+      partnerAgreed: false,
     });
     expect(deriveOurMomentsPhase({ game }, PARTNER).phase).toBe(
       'waitingForPartner',
     );
   });
 
-  it('shows the reader their own found pair until it is dismissed', () => {
-    const lastTurn = {
-      playerId: ME,
-      matched: true,
-      cards: [card(0, 'MATCHED'), card(3, 'MATCHED')],
-    };
-    const game = momentsGame({ flipsDone: 2, matchedPairs: 1, lastTurn });
-    expect(deriveOurMomentsPhase({ game }, ME, 2)).toMatchObject({
-      phase: 'matchReveal',
-      pair: lastTurn,
+  it('asks the reader to confirm once the partner agreed', () => {
+    const game = momentsGame({ agreedBy: PARTNER, order: ['memory-1'] });
+    expect(deriveOurMomentsPhase({ game }, ME)).toMatchObject({
+      phase: 'myTurn',
+      partnerAgreed: true,
     });
-    expect(deriveOurMomentsPhase({ game }, ME).phase).toBe('myTurn');
-    // A pair the partner found is replayed, not celebrated as the reader's.
-    const theirs = momentsGame({
-      flipsDone: 2,
-      turnAccountId: PARTNER,
-      lastTurn: { ...lastTurn, playerId: PARTNER },
-    });
-    expect(deriveOurMomentsPhase({ game: theirs }, ME, 2).phase).toBe(
-      'waitingForPartner',
-    );
   });
 
-  it('ends with the finished or ended board', () => {
+  it('reveals a finished game and closes an ended one', () => {
     expect(
       deriveOurMomentsPhase(
         { game: momentsGame({ status: 'FINISHED', turnAccountId: null }) },
         ME,
       ).phase,
-    ).toBe('finished');
+    ).toBe('revealed');
     expect(
       deriveOurMomentsPhase(
         {
           game: momentsGame({
             status: 'ENDED',
-            endedBy: ME,
+            endedBy: PARTNER,
             turnAccountId: null,
           }),
         },
         ME,
       ).phase,
     ).toBe('ended');
+    expect(deriveOurMomentsPhase({ game: null }, ME).phase).toBe('notStarted');
   });
 });

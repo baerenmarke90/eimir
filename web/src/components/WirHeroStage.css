@@ -196,9 +196,22 @@
   .wir-stage
   .today-hero
   .partner-avatar-stack
-  > :not(:has(.partner-avatar-waiting))::before {
+  > :not(.partner-avatar-waiting, :has(.partner-avatar-waiting))::before {
   z-index: 3;
   border-width: var(--wir-portrait-ring-width);
+}
+
+/* A portrait without adornments is its own column: its box already is the
+   ring's box, so the ring lies inside it instead of being clipped. */
+.today-page
+  .wir-stage
+  .today-hero
+  .partner-avatar-stack
+  > .partner-avatar:not(.partner-avatar-waiting)::before {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .today-page

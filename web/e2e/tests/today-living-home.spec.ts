@@ -1150,7 +1150,10 @@ test.describe('Today R4: the living home of a relationship', () => {
       [
         ...document.querySelectorAll('.wir-stage .partner-avatar-stack > *'),
       ].map((column) => {
-        const photo = column.querySelector('.partner-avatar');
+        // A portrait without adornments is its own column.
+        const photo = column.matches('.partner-avatar')
+          ? column
+          : column.querySelector('.partner-avatar');
         const ring = getComputedStyle(column, '::before');
         const box = column.getBoundingClientRect();
         const rect = photo?.getBoundingClientRect();

@@ -2303,6 +2303,49 @@ class CoreAdvanceTest(unittest.TestCase):
         report.assert_not_called()
 
 
+class CorePinTest(unittest.TestCase):
+    def setUp(self):
+        self.selected = CORE
+        self.head = CORE_NEXT
+
+    def api(self, endpoint, *, payload=None, **_):
+        self.assertIsNone(payload, "core-pin must not write")
+        if endpoint == f"repos/{CORE_REPOSITORY}/git/ref/heads/main":
+            return {"object": {"sha": self.head}}
+        if endpoint.endswith("/git/ref/heads/deploy/eimir-test"):
+            if self.selected is None:
+                raise channel.GitHubError(endpoint, missing=True)
+            return {"object": {"sha": PREVIOUS}}
+        if "/contents/channel.json" in endpoint:
+            return channel_content(PREVIOUS, self.selected)
+        raise AssertionError(endpoint)
+
+    def pin(self, environment):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "output"
+            with (
+                environment,
+                patch.object(channel, "gh_api", side_effect=self.api),
+                patch.object(sys, "argv", ["channel", "core-pin", "--github-output", str(output)]),
+            ):
+                status = channel.main()
+            return status, output.read_text() if output.exists() else ""
+
+    def test_pull_requests_are_tested_against_the_selected_core(self):
+        # A pull request runs on refs/pull/N/merge; the pin still works.
+        self.assertEqual(
+            self.pin(split_settings(GITHUB_REF="refs/pull/7/merge")),
+            (0, f"core_revision={CORE}\n"),
+        )
+
+    def test_core_main_before_the_channel_selects_a_core(self):
+        self.selected = None
+        self.assertEqual(self.pin(split_settings()), (0, f"core_revision={CORE_NEXT}\n"))
+
+    def test_a_pin_needs_the_split_settings(self):
+        self.assertEqual(self.pin(settings()), (1, ""))
+
+
 @unittest.skipUnless(shutil.which("git"), "git is required")
 class ComposeSourceTest(unittest.TestCase):
     PROJECT = '[project]\nname = "eimir"\nversion = "0.1.0"\ndependencies = ["fastapi==1"]\n'
@@ -2319,6 +2362,7 @@ class ComposeSourceTest(unittest.TestCase):
             ".github/workflows/ci.yml": "name: CI\n",
             "backend/pyproject.toml": self.PROJECT,
             "backend/uv.lock": "core lock\n",
+            "backend/Dockerfile": "FROM python AS core\n",
             "backend/src/eimir/main.py": "app = 1\n",
             "web/package.json": "{}\n",
             "tools/ci/pro_extraction_dry_run.sh": "echo dry run\n",
@@ -2330,6 +2374,7 @@ class ComposeSourceTest(unittest.TestCase):
             "backend/pyproject.toml": self.PROJECT
             + '\n[tool.uv.workspace]\nmembers = ["pro", "admin"]\n',
             "backend/uv.lock": "official lock\n",
+            "backend/Dockerfile": "FROM python AS core\nFROM core AS pro\n",
             "backend/pro/pyproject.toml": "[project]\nname = 'eimir-pro'\n",
             "backend/pro/src/eimir_pro/plugin.py": "pro = 1\n",
             "backend/admin/pyproject.toml": "[project]\nname = 'eimir-admin'\n",
@@ -2366,6 +2411,7 @@ class ComposeSourceTest(unittest.TestCase):
         # and its own repository documents; Core CI is never copied.
         self.assertEqual(read("backend/uv.lock"), "official lock\n")
         self.assertIn("[tool.uv.workspace]", read("backend/pyproject.toml"))
+        self.assertIn("FROM core AS pro", read("backend/Dockerfile"))
         self.assertEqual(read("backend/pro/src/eimir_pro/plugin.py"), "pro = 1\n")
         self.assertEqual(read("README.md"), "Pro readme\n")
         self.assertEqual(read("LICENSE"), "All rights reserved\n")

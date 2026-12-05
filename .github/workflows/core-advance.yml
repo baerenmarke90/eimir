@@ -47,7 +47,11 @@ jobs:
       vars.EIMIR_TEST_CHANNEL_ENABLED == 'true' &&
       github.repository == vars.EIMIR_TEST_CHANNEL_REPOSITORY &&
       github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    # The operator runner (runbook 6.1) only when the repository variable says
+    # so; it is registered for the private Pro repository alone. Delete the variable to fall back.
+    runs-on: >-
+      ${{ vars.EIMIR_PRO_RUNNER == 'operator' &&
+          fromJSON('["self-hosted", "linux", "x64", "eimir-operator-kvm"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -78,7 +82,9 @@ jobs:
     name: Pro tests against Core ${{ needs.plan.outputs.core_revision }}
     needs: plan
     if: needs.plan.outputs.needed == 'true'
-    runs-on: ubuntu-latest
+    runs-on: >-
+      ${{ vars.EIMIR_PRO_RUNNER == 'operator' &&
+          fromJSON('["self-hosted", "linux", "x64", "eimir-operator-kvm"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -89,8 +95,10 @@ jobs:
           POSTGRES_USER: eimir
           POSTGRES_PASSWORD: eimir
           POSTGRES_DB: eimir_test
+        # A dynamic host port: parallel jobs on one operator machine must not
+        # compete for 5432.
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U eimir -d eimir_test"
           --health-interval 5s
@@ -98,11 +106,13 @@ jobs:
           --health-retries 10
     env:
       EIMIR_ENVIRONMENT: test
-      EIMIR_TEST_DATABASE_URL: postgresql+psycopg://eimir:eimir@localhost:5432/eimir_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test database on the port the runner assigned
+        # The job context is not available in job-level env.
+        run: echo "EIMIR_TEST_DATABASE_URL=postgresql+psycopg://eimir:eimir@localhost:${{ job.services.postgres.ports['5432'] }}/eimir_test" >> "$GITHUB_ENV"
       - name: Checkout the Core revision under test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,10 +122,23 @@ jobs:
           persist-credentials: false
           token: ${{ secrets.EIMIR_CORE_READ_TOKEN || github.token }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.environment == 'github-hosted'
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Pinned uv
+        if: runner.environment == 'github-hosted'
         run: python -m pip install "uv==$UV_VERSION"
+      - name: Pinned uv and Python on the operator runner
+        if: runner.environment != 'github-hosted'
+        # The machine's own Python only bootstraps the pinned uv; the tests run
+        # on the pinned Python that uv installs (no system packages change).
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/uv-tool"
+          "$RUNNER_TEMP/uv-tool/bin/python" -m pip install --quiet "uv==$UV_VERSION"
+          echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/uv-tool/bin/uv" python install "$PYTHON_VERSION"
+          echo "PYTHON=$("$RUNNER_TEMP/uv-tool/bin/uv" python find "$PYTHON_VERSION")" >> "$GITHUB_ENV"
       - name: Pro tests from a clean copy on top of the Core wheel of that revision
         env:
           EIMIR_CORE_ROOT: ${{ github.workspace }}/.eimir-core-source

@@ -248,6 +248,21 @@ export async function installMocks(
       });
       return;
     }
+    // More reads the owner's sharing for its where-we-are entry: nothing is
+    // shared and, on this Free Space, nothing can be started.
+    if (method === 'GET' && pathname.endsWith('/partner-location/settings')) {
+      await fulfillJson({
+        available: false,
+        level: 'OFF',
+        precision: 'APPROXIMATE',
+        state: 'OFF',
+        indefinite: false,
+        expiresAt: null,
+        generation: 0,
+        lastPublishedAt: null,
+      });
+      return;
+    }
     if (method === 'GET' && pathname.endsWith('/entitlements')) {
       await fulfillJson({
         spaceId: SPACE_ID,

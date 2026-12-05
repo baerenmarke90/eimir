@@ -76,6 +76,7 @@ export const EIMIR_ICON_NAMES = [
   'vibration',
   'sound',
   'comment',
+  'zeit',
 ] as const;
 export type EimirIconName = (typeof EIMIR_ICON_NAMES)[number];
 export type EimirIconVariant = 'outline' | 'filled' | 'duotone';
@@ -237,6 +238,13 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
       <rect x="3.5" y="5.5" width="17" height="15" rx="2.7" />
       <path d="M3.5 10h17M8 3.5v4M16 3.5v4" />
       <path className="accent" d="M8 3.5v4M16 3.5v4" />
+    </>
+  ),
+  // #2593: a Wish's quick facts (rough time, place and cost).
+  zeit: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path className="accent" d="M12 7.5V12l3 2" />
     </>
   ),
   kalender: (

@@ -64,7 +64,14 @@ export function OpenWishList({
   wishes,
   link,
   accountId,
-}: WishListProps & { accountId?: string }) {
+  after,
+  label,
+}: WishListProps & {
+  accountId?: string;
+  /** Content below a row, outside its link (#2593: the one-tap fill). */
+  after?: (wish: WishDetail) => ReactNode;
+  label?: string;
+}) {
   const { t } = useTranslation();
   const { relationshipLabel } = usePartnerNickname();
 
@@ -89,7 +96,7 @@ export function OpenWishList({
   }
 
   return (
-    <ul className="planen-wish-list wish-surface">
+    <ul className="planen-wish-list wish-surface" aria-label={label}>
       {wishes.map((wish) => (
         <li key={wish.id}>
           <WishRow wish={wish} link={link}>
@@ -104,6 +111,7 @@ export function OpenWishList({
               {origin(wish)} · {age(wish)}
             </small>
           </WishRow>
+          {after?.(wish)}
         </li>
       ))}
     </ul>

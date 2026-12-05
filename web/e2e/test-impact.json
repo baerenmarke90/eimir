@@ -1143,6 +1143,23 @@
         "web/src/client/proPresentation.tsx"
       ]
     },
+    "wishes-guided.spec.ts": {
+      "roots": [
+        "web/src/components/WishesGuide.tsx",
+        "web/src/components/WishesGuide.css",
+        "web/src/components/WishFactsEditor.tsx",
+        "web/src/client/wishFacts.ts",
+        "web/src/components/WishComposer.tsx",
+        "web/src/components/WishList.tsx",
+        "web/src/components/WishProductPage.tsx",
+        "web/src/components/PlanningCreatePage.tsx",
+        "web/src/components/SharedPlanningOverviewPage.tsx",
+        "web/src/components/DateIdeasGuide.tsx",
+        "web/src/components/DateIdeasPage.tsx",
+        "web/src/client/taskOrigin.tsx",
+        "web/src/client/dateIdeas.ts"
+      ]
+    },
     "wish-selection-date-ideas.spec.ts": {
       "roots": [
         "web/src/components/WishSelectionPage.tsx",

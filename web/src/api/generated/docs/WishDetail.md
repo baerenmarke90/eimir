@@ -11,6 +11,7 @@ Name | Type
 `createdBy` | string
 `creator` | [AuthorSummary](AuthorSummary.md)
 `description` | string
+`facts` | [WishQuickFacts](WishQuickFacts.md)
 `followedFromWishId` | string
 `hasMemory` | boolean
 `hasRestingPlan` | boolean
@@ -39,6 +40,7 @@ const example = {
   "createdBy": null,
   "creator": null,
   "description": null,
+  "facts": null,
   "followedFromWishId": null,
   "hasMemory": null,
   "hasRestingPlan": null,

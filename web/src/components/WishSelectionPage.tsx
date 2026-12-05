@@ -58,6 +58,7 @@ import { type TaskOriginMetadata, useTaskOrigin } from '../client/taskOrigin';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { withoutHiddenWishes } from '../client/wishConcealment';
+import { wishFactsFromDateIdea } from '../client/wishFacts';
 import {
   ownIdeaSelectionIds,
   ownSelectionIds,
@@ -1075,6 +1076,7 @@ function WishSelectionTask({
                       title: idea.wishTitle,
                       description: idea.description,
                       dateIdeaId: idea.id,
+                      facts: wishFactsFromDateIdea(idea),
                     },
                   });
                 }}

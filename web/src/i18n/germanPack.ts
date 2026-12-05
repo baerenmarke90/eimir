@@ -86,6 +86,7 @@ import wirNotices from './locales/wirNotices';
 import wirReelStyleSettings from './locales/wirReelStyleSettings';
 import wishConcealment from './locales/wishConcealment';
 import wishDateProposal from './locales/wishDateProposal';
+import wishFacts from './locales/wishFacts';
 import wishJourney from './locales/wishJourney';
 import wishRepeat from './locales/wishRepeat';
 import wishSelection from './locales/wishSelection';
@@ -116,6 +117,7 @@ export const germanResources = {
   wishJourney,
   wishDateProposal,
   wishRepeat,
+  wishFacts,
   wishConcealment,
   memoryConcealment,
   navigation: { ...de.navigation, ...navigation },

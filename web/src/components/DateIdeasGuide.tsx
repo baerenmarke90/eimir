@@ -228,7 +228,7 @@ export function DateIdeasGuidedResult({
 }: {
   catalog: Pick<DateIdeaCatalog, 'placeTypes'>;
   relaxed: GuidedAnswers;
-  /** Shows "For today" as a section heading where the page title stays. */
+  /** Shows the result title as a section heading where the page title stays. */
   heading?: boolean;
   matchCount: number;
   shownCount: number;

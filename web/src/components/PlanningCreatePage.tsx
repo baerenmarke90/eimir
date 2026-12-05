@@ -4,8 +4,8 @@ import { useInlineFieldError } from '../client/useInlineFieldError';
 import {
   ComposerChip,
   ComposerDescriptionField,
-  ComposerTool,
   ComposerMoreTools,
+  ComposerTool,
   ComposerToolRow,
 } from './PageComposer';
 import { PlanWishLink } from './PlanWishLink';
@@ -30,8 +30,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type { AttachmentEntry } from '../api/generated/models/AttachmentEntry';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
-import type { RestingPlanDecision } from '../api/generated/models/RestingPlanDecision';
 import type { PlanSchedule } from '../api/generated/models/PlanSchedule';
+import type { RestingPlanDecision } from '../api/generated/models/RestingPlanDecision';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import type { WishDetail } from '../api/generated/models/WishDetail';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
@@ -62,6 +62,11 @@ import { usePlanFileDrafts } from '../client/usePlanFileDrafts';
 import { usePlanPhotoDrafts } from '../client/usePlanPhotoDrafts';
 import { useTaskActivation } from '../client/useTaskActivation';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
+import {
+  hasWishFacts,
+  type WishFacts,
+  wishFactsBody,
+} from '../client/wishFacts';
 import { useTranslation } from '../i18n';
 import { CollectionChoicePicker } from './CollectionChoicePicker';
 import type { ContextTagEditorHandle } from './ContextTagEditor';
@@ -253,6 +258,8 @@ export function PlanningCreatePage({
   const [placePending, setPlacePending] = useState(false);
   const placeSheet = useRef<ShortTaskSheetHandle>(null);
   const [tags, setTags] = useState<string[]>([]);
+  // A Wish saved from a date idea inherits its facts (#2593 B).
+  const [facts, setFacts] = useState<WishFacts>(() => draft?.facts ?? {});
   const tagEditor = useRef<ContextTagEditorHandle>(null);
   const scheduleFields = useRef<PlanScheduleFieldsHandle>(null);
   const [enrichmentDirty, setEnrichmentDirty] = useState(false);
@@ -288,6 +295,7 @@ export function PlanningCreatePage({
           : (draft?.description ?? '')) ||
       placeId ||
       tags.length ||
+      (kind === 'wish' && hasWishFacts(facts) && !draft?.facts) ||
       notes.length ||
       enrichmentDirty ||
       photos.items.length ||
@@ -343,6 +351,7 @@ export function PlanningCreatePage({
         title: values.title,
         description: values.description,
         tags: values.tags,
+        ...(hasWishFacts(facts) ? { facts: wishFactsBody(facts) } : {}),
       };
       let requestValues: PlanningCreateValues =
         kind === 'wish' ? wishCreate : values;
@@ -895,6 +904,7 @@ export function PlanningCreatePage({
       title={title}
       description={description}
       tags={tags}
+      facts={facts}
       tagEditorRef={tagEditor}
       focusRef={headingRef}
       disabled={pending || parentSaved}
@@ -902,6 +912,10 @@ export function PlanningCreatePage({
       onTitleChange={setTitle}
       onDescriptionChange={setDescription}
       onTagsChange={setTags}
+      onFactsChange={(next) => {
+        setFacts(next);
+        setEnrichmentDirty(true);
+      }}
       onTagDraftChange={setEnrichmentDirty}
       onSubmit={submit}
       onClose={requestClose}

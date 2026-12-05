@@ -4643,6 +4643,43 @@
     "fulfilledTitle": "Wish fulfilled",
     "fulfilledBody": "You wished for “{{title}}” – and you did it."
   },
+  "wishFacts": {
+    "tool": "Quick facts",
+    "sheetTitle": "Quick facts",
+    "hint": "All optional. They help “What are you in the mood for today?” find this wish.",
+    "durationLegend": "Time",
+    "placeLegend": "Place",
+    "costLegend": "Cost",
+    "duration": {
+      "LONGER": "longer"
+    },
+    "place": {
+      "HOME": "At home",
+      "OUT": "Out and about"
+    },
+    "cost": {
+      "MORE": "more"
+    },
+    "editChip": "Edit quick facts: {{label}}",
+    "clear": "Remove quick facts",
+    "guide": {
+      "maybe": "Could fit too",
+      "missing": {
+        "duration": "Roughly how long does it take?",
+        "place": "At home or out and about?",
+        "cost": "Roughly what does it cost?"
+      },
+      "missingFor": "{{question}} “{{title}}”",
+      "ideas": "Date ideas to go with it",
+      "ideasPro": "With Pro, matching date ideas join in.",
+      "ideasOffline": "Date ideas join in once you are back online.",
+      "allWishes": "Show all wishes",
+      "noMatch": "None of your wishes fits today yet.",
+      "fits": "“{{title}}” fits now.",
+      "doesNotFit": "“{{title}}” does not fit today.",
+      "fillFailed": "That did not save. Please try again."
+    }
+  },
   "wishRepeat": {
     "action": "Experience it again",
     "sheet": {
@@ -7019,16 +7056,16 @@
       "reset": "Reset filters"
     },
     "guided": {
-      "entryTitle": "What fits today?",
-      "entryBody": "Three quick questions",
+      "entryTitle": "What are you in the mood for today?",
+      "entryBody": "Three quick questions for you",
       "progress": "Question {{current}} of {{total}}",
       "questions": {
-        "maxMinutes": "How much time do you have?",
-        "place": "Stay in or go out?",
-        "maxBudget": "What may it cost?"
+        "maxMinutes": "How much time do you have today?",
+        "place": "Cosy at home or out?",
+        "maxBudget": "How much do you want to spend?"
       },
       "any": "Doesn't matter",
-      "resultTitle": "For today",
+      "resultTitle": "This could fit today",
       "previews": "More ideas",
       "another": "Show others",
       "allMatches_one": "{{count}} matching idea",

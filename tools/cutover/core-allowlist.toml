@@ -303,6 +303,49 @@ old = 'files = ["src", "pro/src", "admin/src"]'
 new = 'files = ["src"]'
 
 [[transform]]
+path = "backend/Dockerfile"
+reason = "The Core tree has no plugin distributions: its Dockerfile copies no plugin project files and ends with the Core stage, which is then the default image. The official two-stage Dockerfile lives in the Pro tree."
+[[transform.replace]]
+old = """
+# Two images from one file (Decision 0017, Phase 2, #2182): the `core` stage is
+# the Core alone; the final `pro` stage adds the Pro plugin distribution on top
+# of exactly this Core and is what `docker build` produces by default.
+#
+"""
+new = """
+# The Core image (Decision 0019): the official images add the Pro plugin in a
+# second stage that lives in the private repository.
+#
+"""
+[[transform.replace]]
+old = """
+# The workspace needs the plugin project files to read the lock; a plain `uv sync`
+# installs the Core project only.
+COPY pyproject.toml uv.lock .python-version ./
+COPY pro/pyproject.toml ./pro/
+COPY admin/pyproject.toml ./admin/
+"""
+new = """
+COPY pyproject.toml uv.lock .python-version ./
+"""
+[[transform.replace]]
+old = """
+
+
+FROM core AS pro
+
+USER root
+COPY pro/src ./pro/src
+COPY admin/src ./admin/src
+RUN uv sync --locked --all-packages --no-editable
+# The Pro image loads the Pro plugin; the Core default is Core only.
+ENV EIMIR_PLUGINS=pro
+USER eimir
+"""
+new = """
+"""
+
+[[transform]]
 path = "backend/uv.lock"
 reason = "Locked again without the excluded workspace members; with the pinned uv; the export fails if the new lockfile adds or changes any package instead of only dropping some."
 regenerate = "uv-lock"

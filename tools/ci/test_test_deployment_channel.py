@@ -2362,6 +2362,7 @@ class ComposeSourceTest(unittest.TestCase):
             ".github/workflows/ci.yml": "name: CI\n",
             "backend/pyproject.toml": self.PROJECT,
             "backend/uv.lock": "core lock\n",
+            "backend/Dockerfile": "FROM python AS core\n",
             "backend/src/eimir/main.py": "app = 1\n",
             "web/package.json": "{}\n",
             "tools/ci/pro_extraction_dry_run.sh": "echo dry run\n",
@@ -2373,6 +2374,7 @@ class ComposeSourceTest(unittest.TestCase):
             "backend/pyproject.toml": self.PROJECT
             + '\n[tool.uv.workspace]\nmembers = ["pro", "admin"]\n',
             "backend/uv.lock": "official lock\n",
+            "backend/Dockerfile": "FROM python AS core\nFROM core AS pro\n",
             "backend/pro/pyproject.toml": "[project]\nname = 'eimir-pro'\n",
             "backend/pro/src/eimir_pro/plugin.py": "pro = 1\n",
             "backend/admin/pyproject.toml": "[project]\nname = 'eimir-admin'\n",
@@ -2409,6 +2411,7 @@ class ComposeSourceTest(unittest.TestCase):
         # and its own repository documents; Core CI is never copied.
         self.assertEqual(read("backend/uv.lock"), "official lock\n")
         self.assertIn("[tool.uv.workspace]", read("backend/pyproject.toml"))
+        self.assertIn("FROM core AS pro", read("backend/Dockerfile"))
         self.assertEqual(read("backend/pro/src/eimir_pro/plugin.py"), "pro = 1\n")
         self.assertEqual(read("README.md"), "Pro readme\n")
         self.assertEqual(read("LICENSE"), "All rights reserved\n")

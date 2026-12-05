@@ -63,8 +63,10 @@ test('the app fetches deferred chunks after startup and opens Settings without a
   await expect(page).toHaveURL(/\/more$/);
   await page.locator('a[href="/more/settings"]').first().click();
   await expect(page).toHaveURL(/\/more\/settings$/);
+  // A Settings category, not a More row that leads into Settings and may
+  // still be leaving the screen.
   await expect(
-    page.locator('a[href^="/more/settings/"]').first(),
+    page.locator('a.settings-category-link[href^="/more/settings/"]').first(),
   ).toBeVisible();
 
   expect(

@@ -678,11 +678,12 @@ def report_core_advance(core: str, tests_result: str, run_id: str) -> None:
 
 
 # The official tree in split mode: the pinned Core checkout with the Pro tree on
-# top. The Pro tree owns the plugin distributions and the official uv workspace
-# (Core's own workspace files name no plugin). Everything else comes from Core;
-# the Pro tree may not replace a Core file with different content.
+# top. The Pro tree owns the plugin distributions, the official uv workspace and
+# the two-stage backend Dockerfile (Core's own copies name no plugin). Everything
+# else comes from Core; the Pro tree may not replace a Core file with different
+# content.
 PRO_OWNED_TREES = ("backend/pro/", "backend/admin/")
-PRO_WORKSPACE_FILES = ("backend/pyproject.toml", "backend/uv.lock")
+PRO_WORKSPACE_FILES = ("backend/pyproject.toml", "backend/uv.lock", "backend/Dockerfile")
 PRO_REQUIRED_FILES = ("backend/pro/pyproject.toml", "backend/admin/pyproject.toml")
 # Core files that the official build never reads and that each repository
 # keeps for itself (its CI, licence and repository documents).

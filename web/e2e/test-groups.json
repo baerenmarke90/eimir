@@ -232,8 +232,8 @@
     },
     "planning-focused-create.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "Focused Plan and Wish creation, draft safety, live route entry, and Back to the active Planning segment."
+      "baselineTests": 9,
+      "reason": "Focused Plan and Wish creation, draft safety, the rising create-task entry and its sinking exit, and Back to the active Planning segment."
     },
     "planning-reference.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -556,6 +556,11 @@
       "baselineTests": 16,
       "reason": "Explicit private favorites, authorized shared/zero-match/solo results, canonical Plan conversion and return, offline no-replay and Compact/Expanded theme/reflow acceptance for #1535; the one Wishes entry row, the composing hub with two sources, heart favourites and a manual choice among several common favourites (#1907 J1)."
     },
+    "wishes-guided.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 8,
+      "reason": "Wish quick facts and the guided three questions on Wishes (#2593): the filter symbol on Wishes with order and quick-fact filters, its count and reset through show all; own matching Wishes, the one-tap fill of a missing fact with If-Match, offline-disabled fill, the Free Pro line without catalog read, Pro idea previews opening the featured idea, inherited facts when an idea is saved, the quick facts tool on create and edit, return to the result and to all Wishes, and 390/1280 Light/Dark reflow and axe acceptance."
+    },
     "wish-selection-date-ideas.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 13,
@@ -731,8 +736,8 @@
     },
     "partner-location-settings.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 20,
-      "reason": "Feature-owned #1792 partner-distance acceptance: one-time start sheet after the push prompt (Not now remembered, OS permission only after Share distance), Settings › Relationship › Location & distance share/duration/Stop with body-only coordinates, calm Pro state with Stop for a stored share, Android prominent background disclosure before Allow all the time, and Compact/Expanded Light/Dark/large-text evidence. No always-run expansion."
+      "baselineTests": 18,
+      "reason": "Feature-owned #1792 partner-distance acceptance: one-time start sheet after the push prompt (Not now remembered, OS permission only after Share distance), Settings › Relationship › Location & distance share/duration/Stop with body-only coordinates, calm Pro state with Stop for a stored share, Android prominent background disclosure before Allow all the time, the More entry to the where-we-are map right after Places (setup while nothing is shared, the map once shared; PO 2026-12-05), and Compact/Expanded Light/Dark/large-text evidence. No always-run expansion."
     },
     "wir-opening-timeline.spec.ts": {
       "disposition": "PR_CRITICAL",

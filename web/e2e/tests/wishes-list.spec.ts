@@ -3,10 +3,10 @@ import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import wishConcealment from '../../src/i18n/locales/wishConcealment';
+import wishFacts from '../../src/i18n/locales/wishFacts';
 import wishJourney from '../../src/i18n/locales/wishJourney';
 import wishSelection from '../../src/i18n/locales/wishSelection';
 import AxeBuilder from '../support/axe';
-import { itemMenuRow } from '../support/itemMenu';
 import {
   captureScreenshot,
   installMocks,
@@ -237,8 +237,12 @@ test('tags, search and order narrow the list and come back after reading', async
   await expect(titles(page)).toHaveText([OPEN[1].title, OPEN[4].title]);
   await expect(entry(page)).toHaveCount(0);
 
-  await page.getByRole('button', { name: copy.wishMenu }).click();
-  await itemMenuRow(page, copy.wishSortTitle).click();
+  await page.getByRole('button', { name: wishFacts.filter.open }).click();
+  await page
+    .getByRole('dialog', { name: wishFacts.filter.title })
+    .getByRole('button', { name: copy.wishSortTitle })
+    .click();
+  await page.getByRole('button', { name: de.common.done }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(titles(page)).toHaveText([OPEN[4].title, OPEN[1].title]);
 
@@ -269,7 +273,7 @@ test('the filter and the order work from the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(tagRow(page).locator('[aria-pressed="true"]')).toHaveCount(1);
   await expect(titles(page)).not.toHaveCount(OPEN.length);
-  const menu = page.getByRole('button', { name: copy.wishMenu });
+  const menu = page.getByRole('button', { name: wishFacts.filter.open });
   await menu.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -290,9 +294,9 @@ test('planned wishes lead with their date, undated ones last', async ({
   await expect(page.locator('.wish-date > b')).toHaveText(['5', '18', '?']);
   await expect(lines(page).last()).toHaveText(wishJourney.plannedUndated);
   await expect(tagRow(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: copy.wishMenu })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole('button', { name: wishFacts.filter.open }),
+  ).toHaveCount(0);
 });
 
 test('completed wishes stand by year with the photo of their memory', async ({
@@ -347,9 +351,9 @@ test('an empty list invites and offers nothing to sort', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: copy.wishesEmpty }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: copy.wishMenu })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole('button', { name: wishFacts.filter.open }),
+  ).toHaveCount(0);
 });
 
 async function shoot(page: Page, info: TestInfo, name: string) {

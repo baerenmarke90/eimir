@@ -96,6 +96,8 @@
       "chapters": "Trips, moves, big chapters",
       "yearsAndRecaps": "Your months and years at a glance",
       "places": "Your favourite places",
+      "whereWeAre": "Your distance on the map",
+      "whereWeAreSetUp": "Set up location sharing",
       "people": "Family, friends and their important days",
       "games": "Questions and games for the two of you"
     },
@@ -512,7 +514,6 @@
       "wishFromYou": "From you",
       "wishFrom": "From {{name}}",
       "wishInMonth": "in {{month}}",
-      "wishMenu": "Sort wishes",
       "wishSort": "Sort",
       "wishSortNewest": "Newest first",
       "wishSortTitle": "From A to Z",
@@ -4643,6 +4644,50 @@
     "fulfilledTitle": "Wish fulfilled",
     "fulfilledBody": "You wished for “{{title}}” – and you did it."
   },
+  "wishFacts": {
+    "tool": "Quick facts",
+    "sheetTitle": "Quick facts",
+    "hint": "All optional. They help “What are you in the mood for today?” find this wish.",
+    "durationLegend": "Time",
+    "placeLegend": "Place",
+    "costLegend": "Cost",
+    "duration": {
+      "LONGER": "longer"
+    },
+    "place": {
+      "HOME": "At home",
+      "OUT": "Out and about"
+    },
+    "cost": {
+      "MORE": "more"
+    },
+    "editChip": "Edit quick facts: {{label}}",
+    "clear": "Remove quick facts",
+    "filter": {
+      "title": "Filter wishes",
+      "open": "Filter wishes",
+      "openActive_one": "Filter wishes, {{count}} filter on",
+      "openActive_other": "Filter wishes, {{count}} filters on",
+      "hint": "Time, place and cost show only wishes with matching quick facts."
+    },
+    "guide": {
+      "maybe": "Could fit too",
+      "missing": {
+        "duration": "Roughly how long does it take?",
+        "place": "At home or out and about?",
+        "cost": "Roughly what does it cost?"
+      },
+      "missingFor": "{{question}} “{{title}}”",
+      "ideas": "Date ideas to go with it",
+      "ideasPro": "With Pro, matching date ideas join in.",
+      "ideasOffline": "Date ideas join in once you are back online.",
+      "allWishes": "Show all wishes",
+      "noMatch": "None of your wishes fits today yet.",
+      "fits": "“{{title}}” fits now.",
+      "doesNotFit": "“{{title}}” does not fit today.",
+      "fillFailed": "That did not save. Please try again."
+    }
+  },
   "wishRepeat": {
     "action": "Experience it again",
     "sheet": {
@@ -6819,8 +6864,6 @@
     "disclosureForegroundOnly": "Only while open",
     "distanceNear": "You're really close to each other right now",
     "distanceBetween": "{{distance}} between you",
-    "distanceCloseUnder": "Less than {{distance}} between you",
-    "distanceCloseUnderShort": "Under {{distance}}",
     "distanceAsOfToday": "today, {{time}}",
     "distanceAsOfYesterday": "yesterday, {{time}}",
     "distanceAsOfDate": "{{date}}, {{time}}",
@@ -6828,6 +6871,10 @@
     "distanceOpenMap": "View on the map",
     "distanceShareShort": "Share location",
     "distanceNearShort": "Very close",
+    "distanceFewSteps": "Just a few steps apart",
+    "distanceFewStepsShort": "A few steps",
+    "distanceShortWalk": "Just a short walk apart",
+    "distanceShortWalkShort": "Short walk",
     "distanceAroundCorner": "You're just around the corner",
     "distanceAroundCornerShort": "Close by",
     "distanceStonesThrow": "Just a stone's throw between you",
@@ -7057,16 +7104,16 @@
       "reset": "Reset filters"
     },
     "guided": {
-      "entryTitle": "What fits today?",
-      "entryBody": "Three quick questions",
+      "entryTitle": "What are you in the mood for today?",
+      "entryBody": "Three quick questions for you",
       "progress": "Question {{current}} of {{total}}",
       "questions": {
-        "maxMinutes": "How much time do you have?",
-        "place": "Stay in or go out?",
-        "maxBudget": "What may it cost?"
+        "maxMinutes": "How much time do you have today?",
+        "place": "Cosy at home or out?",
+        "maxBudget": "How much do you want to spend?"
       },
       "any": "Doesn't matter",
-      "resultTitle": "For today",
+      "resultTitle": "This could fit today",
       "previews": "More ideas",
       "another": "Show others",
       "allMatches_one": "{{count}} matching idea",

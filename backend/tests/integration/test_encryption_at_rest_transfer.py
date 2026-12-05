@@ -26,7 +26,7 @@ from eimir.relationship import service as relationship_service
 from eimir.transfer import jobs, service
 from eimir.transfer.models import ImportStatus, TransferScope
 from eimir.wishes import service as wishes
-from eimir.wishes.models import Wish
+from eimir.wishes.models import Wish, WishCost, WishDuration, WishFacts, WishPlace
 from tests.conftest import make_account, make_space, requires_database
 
 pytestmark = [pytest.mark.integration, requires_database]
@@ -78,12 +78,13 @@ def test_export_is_plaintext_and_import_is_encrypted_again(session: Session, enc
 
     source_context = AuthorizationContext(account_id=anna.id, space_id=source.id)
     target_context = AuthorizationContext(account_id=anna.id, space_id=target.id)
-    wishes.create_wish(session, source_context, title="A wish", tags=["Summer"])
+    wish_facts = WishFacts(duration=WishDuration.LONGER, place=WishPlace.OUT, cost=WishCost.MORE)
+    wishes.create_wish(session, source_context, title="A wish", tags=["Summer"], facts=wish_facts)
     plans.create_plan(
         session, source_context, title="A plan", description=None, place_id=None, tags=["Concert"]
     )
     session.flush()
-    for table, label in (("plans", "Concert"), ("wishes", "Summer")):
+    for table, label in (("plans", "Concert"), ("wishes", "Summer"), ("wishes", "LONGER")):
         assert label not in session.scalar(
             text(f"SELECT payload::text FROM {table} WHERE space_id=:s"), {"s": source.id}
         )
@@ -138,4 +139,7 @@ def test_export_is_plaintext_and_import_is_encrypted_again(session: Session, enc
         name="Transported lake", latitude=49.1, longitude=7.2
     )
     assert session.query(Plan).filter(Plan.space_id == target.id).one().payload.tags == ["Concert"]
-    assert session.query(Wish).filter(Wish.space_id == target.id).one().payload.tags == ["Summer"]
+    imported_wish = session.query(Wish).filter(Wish.space_id == target.id).one()
+    assert imported_wish.payload.tags == ["Summer"]
+    # #2593: the quick facts travel inside the protected payload.
+    assert imported_wish.payload.facts == wish_facts

@@ -50,7 +50,6 @@ const m5s3 = {
     wishFromYou: 'Von dir',
     wishFrom: 'Von {{name}}',
     wishInMonth: 'im {{month}}',
-    wishMenu: 'Wünsche sortieren',
     wishSort: 'Sortieren',
     wishSortNewest: 'Neueste zuerst',
     wishSortTitle: 'Von A bis Z',

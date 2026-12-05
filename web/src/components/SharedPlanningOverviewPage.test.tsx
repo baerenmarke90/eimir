@@ -116,9 +116,10 @@ describe('SharedPlanningOverviewPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    const titles = [...html.matchAll(/<strong>([^<]+)<\/strong>/g)].map(
-      (match) => match[1],
-    );
+    // The guided entry (#2593) above the list has a bold title of its own.
+    const titles = [...html.matchAll(/<strong>([^<]+)<\/strong>/g)]
+      .map((match) => match[1])
+      .filter((title) => title !== i18n.t('dateIdeas.guided.entryTitle'));
     // All of one age: the server's own order decides, whatever the titles.
     expect(titles).toEqual([
       'Zoo',
@@ -158,9 +159,10 @@ describe('SharedPlanningOverviewPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    const titles = [...html.matchAll(/<strong>([^<]+)<\/strong>/g)].map(
-      (match) => match[1],
-    );
+    // The guided entry (#2593) above the list has a bold title of its own.
+    const titles = [...html.matchAll(/<strong>([^<]+)<\/strong>/g)]
+      .map((match) => match[1])
+      .filter((title) => title !== i18n.t('dateIdeas.guided.entryTitle'));
     expect(titles).toEqual([
       'Zoo',
       i18n.t('wishConcealment.rowTitle', { name: 'Alex' }),

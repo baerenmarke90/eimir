@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { WishQuickFacts } from './WishQuickFacts';
+import {
+    WishQuickFactsFromJSON,
+    WishQuickFactsFromJSONTyped,
+    WishQuickFactsToJSON,
+    WishQuickFactsToJSONTyped,
+} from './WishQuickFacts';
+
 /**
  * A wish is created from authored title and optional shared context labels.
  * 
@@ -30,6 +38,12 @@ export interface WishCreate {
      * @memberof WishCreate
      */
     description?: string;
+    /**
+     * 
+     * @type {WishQuickFacts}
+     * @memberof WishCreate
+     */
+    facts?: WishQuickFacts;
     /**
      * 
      * @type {Array<string>}
@@ -63,6 +77,7 @@ export function WishCreateFromJSONTyped(json: any, ignoreDiscriminator: boolean)
     return {
         
         'description': json['description'] == null ? undefined : json['description'],
+        'facts': json['facts'] == null ? undefined : WishQuickFactsFromJSON(json['facts']),
         'tags': json['tags'] == null ? undefined : json['tags'],
         'title': json['title'],
     };
@@ -80,6 +95,7 @@ export function WishCreateToJSONTyped(value?: WishCreate | null, ignoreDiscrimin
     return {
         
         'description': value['description'],
+        'facts': WishQuickFactsToJSON(value['facts']),
         'tags': value['tags'],
         'title': value['title'],
     };

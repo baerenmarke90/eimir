@@ -130,6 +130,48 @@ describe('PartnerDistanceLine', () => {
     }
   });
 
+  it('describes every close band in words without a digit anywhere', () => {
+    const bands = [
+      [0, 300, copy.distanceNear, copy.distanceNearShort],
+      [300, 1000, copy.distanceFewSteps, copy.distanceFewStepsShort],
+      [1000, 2000, copy.distanceShortWalk, copy.distanceShortWalkShort],
+    ] as const;
+    for (const [minMeters, maxMeters, sentence, short] of bands) {
+      const line = {
+        kind: 'distance' as const,
+        band: { kind: 'CLOSE' as const, minMeters, maxMeters },
+        asOf: new Date(2026, 10, 13, 11, 20),
+        mapAvailable: true,
+      };
+      for (const compact of [false, true]) {
+        const { container } = render(
+          <MemoryRouter>
+            <PartnerDistanceLine
+              line={line}
+              partnerName="Alex"
+              now={now}
+              compact={compact}
+            />
+          </MemoryRouter>,
+        );
+        const link = screen.getByRole('link', {
+          name: `${sentence}. ${copy.distanceOpenMap}`,
+        });
+        if (compact) expect(link.textContent).toBe(short);
+        else expect(screen.getByText(sentence)).toBeTruthy();
+        // Neither the visible text nor any accessible name or description
+        // carries a number.
+        expect(container.textContent).not.toMatch(/\d/);
+        for (const element of container.querySelectorAll('*')) {
+          for (const name of ['aria-label', 'aria-description', 'title']) {
+            expect(element.getAttribute(name) ?? '').not.toMatch(/\d/);
+          }
+        }
+        cleanup();
+      }
+    }
+  });
+
   it('never shows a number when nearby', () => {
     show({
       kind: 'distance',

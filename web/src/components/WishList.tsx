@@ -9,6 +9,14 @@ import { Link } from 'react-router-dom';
 import type { WishDetail } from '../api/generated/models/WishDetail';
 import { useApiRuntime } from '../client/apiRuntimeContext';
 import { authorDisplayName } from '../client/authorPresentation';
+import {
+  formatEuros,
+  formatMinutes,
+  GUIDED_BUDGET_ANSWERS,
+  GUIDED_MINUTE_ANSWERS,
+  GUIDED_QUESTIONS,
+  type GuidedAnswers,
+} from '../client/dateIdeas';
 import { formatCompactCalendarRange } from '../client/formatRecency';
 import { usePartnerNickname } from '../client/partnerNickname';
 import { createReferenceApis } from '../client/referenceFlow';
@@ -17,9 +25,9 @@ import { completedYears, type WishSort, wishAge } from '../client/wishList';
 import { groupCompletedSeries, type WishSeriesRow } from '../client/wishSeries';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
-import { ItemMenuOption, ItemMenuSheet, ItemMenuTrigger } from './ItemActions';
 import { PlacePhotoView } from './PlacePhotoView';
-import type { ShortTaskSheetHandle } from './ShortTaskSheet';
+import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
+import { StatusScope } from './StatusScope';
 import { WishOriginMark } from './WishJourney';
 import './WishList.css';
 
@@ -64,7 +72,14 @@ export function OpenWishList({
   wishes,
   link,
   accountId,
-}: WishListProps & { accountId?: string }) {
+  after,
+  label,
+}: WishListProps & {
+  accountId?: string;
+  /** Content below a row, outside its link (#2593: the one-tap fill). */
+  after?: (wish: WishDetail) => ReactNode;
+  label?: string;
+}) {
   const { t } = useTranslation();
   const { relationshipLabel } = usePartnerNickname();
 
@@ -89,7 +104,7 @@ export function OpenWishList({
   }
 
   return (
-    <ul className="planen-wish-list wish-surface">
+    <ul className="planen-wish-list wish-surface" aria-label={label}>
       {wishes.map((wish) => (
         <li key={wish.id}>
           <WishRow wish={wish} link={link}>
@@ -104,6 +119,7 @@ export function OpenWishList({
               {origin(wish)} · {age(wish)}
             </small>
           </WishRow>
+          {after?.(wish)}
         </li>
       ))}
     </ul>
@@ -316,50 +332,157 @@ export function WishTagFilter({
   );
 }
 
-/** The order of the open wishes, in the overflow menu beside the search. */
-export function WishSortMenu({
-  value,
-  onChange,
+/**
+ * The order and the quick-fact filter of the open wishes (#2593, PO
+ * 2026-12-05): a filter symbol beside the search opens one sheet. The tags stay
+ * one tap away in their own row; an active fact filter shows its count.
+ */
+export function WishFilterMenu({
+  sort,
+  onSortChange,
+  facts,
+  onFactsChange,
 }: {
-  value: WishSort;
-  onChange: (sort: WishSort) => void;
+  sort: WishSort;
+  onSortChange: (sort: WishSort) => void;
+  facts: GuidedAnswers;
+  onFactsChange: (facts: GuidedAnswers) => void;
 }) {
   const { t } = useTranslation();
+  const locale = resolvedLocale();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<ShortTaskSheetHandle>(null);
+  const active = GUIDED_QUESTIONS.filter(
+    (question) => facts[question] !== undefined,
+  ).length;
+  const ANY = '';
+  const upTo = (value: string) => t('dateIdeas.filters.upTo', { value });
+  const label = active
+    ? t('wishFacts.filter.openActive', { count: active })
+    : t('wishFacts.filter.open');
+  const choose = (key: keyof GuidedAnswers, value: string) =>
+    onFactsChange({
+      ...facts,
+      [key]:
+        value === ANY ? undefined : key === 'place' ? value : Number(value),
+    });
+  const group = (
+    legend: string,
+    value: string,
+    options: { value: string; label: string }[],
+    onChange: (value: string) => void,
+  ) => (
+    <>
+      <p className="date-ideas-filter-label" aria-hidden="true">
+        {legend}
+      </p>
+      <StatusScope
+        label={legend}
+        value={value}
+        options={options}
+        onChange={onChange}
+      />
+    </>
+  );
   return (
     <div className="wish-sort">
-      <ItemMenuTrigger
-        triggerRef={triggerRef}
-        label={t('m5s3.overview.wishMenu')}
-        open={open}
-        onOpen={() => setOpen(true)}
-      />
-      <ItemMenuSheet
-        open={open}
-        title={t('m5s3.overview.wishSort')}
-        restoreFocusRef={triggerRef}
-        sheetRef={sheetRef}
-        onClose={() => setOpen(false)}
+      <button
+        ref={triggerRef}
+        type="button"
+        className="list-entry-icon-button item-menu-trigger wish-filter-trigger"
+        aria-label={label}
+        title={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
       >
-        {(['newest', 'title'] as const).map((sort) => (
-          <ItemMenuOption
-            key={sort}
-            icon={sort === 'newest' ? 'kalender' : 'listen'}
-            title={t(
-              sort === 'newest'
-                ? 'm5s3.overview.wishSortNewest'
-                : 'm5s3.overview.wishSortTitle',
-            )}
-            selected={value === sort}
-            onClick={() => {
-              onChange(sort);
-              if (!sheetRef.current?.requestClose()) setOpen(false);
-            }}
-          />
-        ))}
-      </ItemMenuSheet>
+        <EimirIcon name="filter" />
+        {active ? (
+          <span className="wish-filter-count" aria-hidden="true">
+            {active}
+          </span>
+        ) : null}
+      </button>
+      <ShortTaskSheet
+        ref={sheetRef}
+        open={open}
+        title={t('wishFacts.filter.title')}
+        onClose={() => setOpen(false)}
+        restoreFocusRef={triggerRef}
+        className="date-ideas-filter-sheet wish-filter-sheet"
+        footer={
+          <div className="date-ideas-filter-sheet-actions">
+            <button
+              type="button"
+              onClick={() => {
+                if (!sheetRef.current?.requestClose()) setOpen(false);
+              }}
+            >
+              {t('common.done')}
+            </button>
+            {active ? (
+              <button
+                type="button"
+                className="tertiary date-ideas-reset"
+                onClick={() => onFactsChange({})}
+              >
+                {t('dateIdeas.filters.reset')}
+              </button>
+            ) : null}
+          </div>
+        }
+      >
+        <div className="date-ideas-filter-groups">
+          {group(
+            t('m5s3.overview.wishSort'),
+            sort,
+            [
+              { value: 'newest', label: t('m5s3.overview.wishSortNewest') },
+              { value: 'title', label: t('m5s3.overview.wishSortTitle') },
+            ],
+            (value) => onSortChange(value as WishSort),
+          )}
+          {group(
+            t('wishFacts.durationLegend'),
+            String(facts.maxMinutes ?? ANY),
+            [
+              { value: ANY, label: t('dateIdeas.filters.anyDuration') },
+              ...GUIDED_MINUTE_ANSWERS.map((limit) => ({
+                value: String(limit),
+                label: upTo(formatMinutes(limit, locale)),
+              })),
+            ],
+            (value) => choose('maxMinutes', value),
+          )}
+          {group(
+            t('wishFacts.placeLegend'),
+            facts.place ?? ANY,
+            [
+              { value: ANY, label: t('dateIdeas.filters.anywhere') },
+              { value: 'home', label: t('wishFacts.place.HOME') },
+              { value: 'out', label: t('wishFacts.place.OUT') },
+            ],
+            (value) => choose('place', value),
+          )}
+          {group(
+            t('wishFacts.costLegend'),
+            String(facts.maxBudget ?? ANY),
+            [
+              { value: ANY, label: t('dateIdeas.filters.anyBudget') },
+              ...GUIDED_BUDGET_ANSWERS.map((limit) => ({
+                value: String(limit),
+                label:
+                  limit === 0
+                    ? t('dateIdeas.filters.free')
+                    : upTo(formatEuros(limit, locale)),
+              })),
+            ],
+            (value) => choose('maxBudget', value),
+          )}
+          <p className="field-help">{t('wishFacts.filter.hint')}</p>
+        </div>
+      </ShortTaskSheet>
     </div>
   );
 }

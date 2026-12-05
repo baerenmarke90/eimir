@@ -882,7 +882,9 @@
         "web/src/components/SharedPlanningOverviewPage.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/TodayPage.tsx",
-        "web/src/components/AddAction.tsx"
+        "web/src/components/AddAction.tsx",
+        "web/src/components/useNavigationMotion.ts",
+        "web/src/motion/taskEntry.ts"
       ]
     },
     "planning-reference.spec.ts": {
@@ -1151,6 +1153,23 @@
         "web/src/components/ProFeatureCatalogue.tsx",
         "web/src/client/proBilling.ts",
         "web/src/client/proPresentation.tsx"
+      ]
+    },
+    "wishes-guided.spec.ts": {
+      "roots": [
+        "web/src/components/WishesGuide.tsx",
+        "web/src/components/WishesGuide.css",
+        "web/src/components/WishFactsEditor.tsx",
+        "web/src/client/wishFacts.ts",
+        "web/src/components/WishComposer.tsx",
+        "web/src/components/WishList.tsx",
+        "web/src/components/WishProductPage.tsx",
+        "web/src/components/PlanningCreatePage.tsx",
+        "web/src/components/SharedPlanningOverviewPage.tsx",
+        "web/src/components/DateIdeasGuide.tsx",
+        "web/src/components/DateIdeasPage.tsx",
+        "web/src/client/taskOrigin.tsx",
+        "web/src/client/dateIdeas.ts"
       ]
     },
     "wish-selection-date-ideas.spec.ts": {
@@ -1700,6 +1719,7 @@
     "partner-location-settings.spec.ts": {
       "roots": [
         "web/src/components/PartnerLocationSettingsPage.tsx",
+        "web/src/components/MoreOverviewPage.tsx",
         "web/src/components/PartnerLocationSettingsEntry.tsx",
         "web/src/components/PartnerLocationOnboarding.tsx",
         "web/src/components/PartnerLocationSync.tsx",

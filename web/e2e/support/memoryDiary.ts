@@ -6,10 +6,15 @@ import momentEditor from '../../src/i18n/locales/momentEditor';
 import photoPlaces from '../../src/i18n/locales/photoPlaces';
 import { expectNaturalTextReflow } from './addAction';
 
-/** Current readers own Back in their native header; other Story owners retain the shell. */
+/**
+ * Current readers own Back in their native header; other Story owners retain
+ * the shell. A create task that was just left still sinks away for a moment in
+ * its inert exit layer (Motion Contract 4.2, `task-close`); its controls are
+ * never a target.
+ */
 export function storyDetailBack(page: Page) {
   return page.locator(
-    '.composer-header .task-back-control:visible, .shell-detail-back:visible',
+    ':is(.composer-header .task-back-control, .shell-detail-back):visible:not(.motion-task-exit-layer *)',
   );
 }
 

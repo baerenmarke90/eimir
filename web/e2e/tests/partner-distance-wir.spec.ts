@@ -27,6 +27,7 @@ import {
 
 type Band =
   | { kind: 'NEARBY' }
+  | { kind: 'CLOSE'; minMeters: number; maxMeters: number }
   | { kind: 'RANGE'; minKm: number; maxKm: number }
   | { kind: 'APPROXIMATE'; approximateKm: number };
 
@@ -646,6 +647,43 @@ test('both sharing nearby: a heart instead of a line', async ({
   await expect(page.getByText(copy.mapConnectionNear)).toBeAttached();
   await captureScreenshot(page, info, 'partner-connection-near-390.png');
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`both sharing precisely: a close band in words without a number (${theme})`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await grantBrowserLocation(page);
+    await distanceMocks(page, {
+      ownLevel: 'DISTANCE_AND_MAP',
+      distance: {
+        band: { kind: 'CLOSE', minMeters: 300, maxMeters: 1000 },
+        asOf: minutesAgo(10),
+      },
+      mapPosition: { latitude: 50.945, longitude: 6.965 },
+    });
+    await openWir(page);
+    // Product Owner, 2026-12-05: a close band is put into words; neither the
+    // visible line nor its accessible name carries a number.
+    const line = hero(page).getByRole('link', {
+      name: `${copy.distanceFewSteps}. ${copy.distanceOpenMap}`,
+    });
+    await expect(line).toBeVisible();
+    await expect(line).not.toHaveText(/\d/);
+    await expect(line).not.toHaveAttribute('aria-label', /\d/);
+    await expect(hero(page).getByText(/\d+\s?(m|km|ft|mi)\b/)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await captureScreenshot(page, info, `close-distance-wir-390-${theme}.png`);
+
+    await line.click();
+    await expect(page).toHaveURL(MAP_ROUTE);
+    await expect(page.locator('.partner-map-between')).toHaveText(
+      copy.distanceFewSteps,
+    );
+    await expect(page.locator('.partner-map-between-km')).toHaveCount(0);
+  });
+}
 
 test('both sharing regionally: a solid arc with a shorter trip', async ({
   page,

@@ -8,6 +8,7 @@ Wish content correction. Explicit null clears the description.  There is deliber
 Name | Type
 ------------ | -------------
 `description` | string
+`facts` | [WishQuickFacts](WishQuickFacts.md)
 `tags` | Array&lt;string&gt;
 `title` | string
 
@@ -19,6 +20,7 @@ import type { WishUpdate } from ''
 // TODO: Update the object below with actual values
 const example = {
   "description": null,
+  "facts": null,
   "tags": null,
   "title": null,
 } satisfies WishUpdate

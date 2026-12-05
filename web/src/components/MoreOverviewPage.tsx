@@ -4,6 +4,14 @@ import { Link } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
 import { openAppTour } from '../client/appTour';
 import { loadInstanceAccessStatus } from '../client/instanceStatus';
+import {
+  hasStoredSharing,
+  isSharingActive,
+  usePartnerLocationApi,
+  usePartnerLocationCapability,
+  usePartnerLocationSettings,
+  usePartnerName,
+} from '../client/partnerLocation';
 import { PRIVATE_AREA_ROOT_PATH } from '../client/privateArea';
 import { useHideProFeatureMarks } from '../client/proPresentation';
 import { useRootTabIntro } from '../client/rootTabIntro';
@@ -15,6 +23,8 @@ import {
   MORE_PLACES_ROUTE,
   MORE_PROFILE_ROUTE,
   MORE_SETTINGS_ROUTE,
+  PARTNER_LOCATION_MAP_ROUTE,
+  PARTNER_LOCATION_SETTINGS_ROUTE,
   SEARCH_ROUTE,
   SERVER_ADMIN_ROUTE,
   STORY_CHAPTERS_ROUTE,
@@ -84,13 +94,14 @@ const STORY_DESTINATIONS: readonly MoreDestination[] = [
   },
 ];
 
+const PLACES_DESTINATION: MoreDestination = {
+  path: MORE_PLACES_ROUTE,
+  icon: 'places',
+  titleKey: 'more.places.title',
+  subtitleKey: 'more.subtitles.places',
+};
+
 const EVERYDAY_DESTINATIONS: readonly MoreDestination[] = [
-  {
-    path: MORE_PLACES_ROUTE,
-    icon: 'places',
-    titleKey: 'more.places.title',
-    subtitleKey: 'more.subtitles.places',
-  },
   {
     path: MORE_PEOPLE_ROUTE,
     icon: 'people',
@@ -271,6 +282,55 @@ function AppTourRow() {
   );
 }
 
+/**
+ * "Wo wir gerade sind" (Product Owner, 2026-12-05): a visible way to the
+ * partner distance map next to Places. It follows the Settings entry's
+ * visibility (paired, offered by the operator, or something still stored) and
+ * reads only the cached settings and entitlement queries, never a distance or
+ * map area. While the viewer shares, it opens the map; otherwise it leads to
+ * the sharing setup, which also carries the Pro path.
+ */
+function PartnerMapRow({
+  apiBaseUrl,
+  accessToken,
+  accountId,
+  spaceId,
+}: {
+  apiBaseUrl: string;
+  accessToken: string;
+  accountId: string;
+  spaceId: string;
+}) {
+  const owner = { apiBaseUrl, accessToken, accountId, spaceId };
+  const api = usePartnerLocationApi(owner);
+  const settings = usePartnerLocationSettings({ ...owner, api }).data;
+  const capability = usePartnerLocationCapability(owner);
+  const { paired } = usePartnerName(owner);
+
+  const visible =
+    hasStoredSharing(settings) ||
+    settings?.available === true ||
+    (capability.data === false && paired === true);
+  if (!settings || !visible) return null;
+
+  const mapOpens = isSharingActive(settings) && capability.data !== false;
+  return (
+    <MoreDestinationRow
+      destination={{
+        path: mapOpens
+          ? PARTNER_LOCATION_MAP_ROUTE
+          : PARTNER_LOCATION_SETTINGS_ROUTE,
+        icon: 'map',
+        titleKey: 'partnerLocation.mapTitle',
+        subtitleKey: mapOpens
+          ? 'more.subtitles.whereWeAre'
+          : 'more.subtitles.whereWeAreSetUp',
+        badgeKey: 'partnerLocation.pro',
+      }}
+    />
+  );
+}
+
 function MoreDestinationGroup({
   title,
   children,
@@ -383,6 +443,13 @@ export function MoreOverviewPage({
         </MoreDestinationGroup>
 
         <MoreDestinationGroup title={t('more.groups.shared')}>
+          <MoreDestinationRow destination={PLACES_DESTINATION} />
+          <PartnerMapRow
+            apiBaseUrl={apiBaseUrl}
+            accessToken={accessToken}
+            accountId={account.id}
+            spaceId={spaceId}
+          />
           {EVERYDAY_DESTINATIONS.map((destination) => (
             <MoreDestinationRow
               key={destination.path}

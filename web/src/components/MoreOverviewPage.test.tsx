@@ -4,7 +4,13 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { ApiRuntimeProvider } from '../client/apiRuntimeContext';
-import { STORY_OURS_ROUTE } from '../client/routes';
+import { partnerLocationSettingsQueryKey } from '../client/partnerLocation';
+import {
+  PARTNER_LOCATION_MAP_ROUTE,
+  PARTNER_LOCATION_SETTINGS_ROUTE,
+  STORY_OURS_ROUTE,
+} from '../client/routes';
+import { spaceEntitlementQueryKey } from '../client/spaceEntitlement';
 import { ShellUtilitiesContext } from '../client/shellUtilities';
 import {
   closeSupportReport,
@@ -13,6 +19,7 @@ import {
 import de from '../i18n/locales/de';
 import games from '../i18n/locales/games';
 import navigation from '../i18n/locales/navigation';
+import partnerLocation from '../i18n/locales/partnerLocation';
 import relationshipReflections from '../i18n/locales/relationshipReflections';
 import supportReport from '../i18n/locales/supportReport';
 import { MoreOverviewPage } from './MoreOverviewPage';
@@ -363,5 +370,107 @@ describe('account ID on More', () => {
     ).toBeNull();
     expect(container.textContent).not.toContain(ACCOUNT_ID);
     unmount();
+  });
+
+  describe('where-we-are entry (PO 2026-12-05)', () => {
+    function renderWith({
+      state,
+      available = true,
+      pro,
+    }: {
+      state?: 'ACTIVE' | 'OFF';
+      available?: boolean;
+      pro?: boolean;
+    }) {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      if (state) {
+        queryClient.setQueryData(
+          partnerLocationSettingsQueryKey('account-1', 'space-1'),
+          {
+            available,
+            level: state === 'ACTIVE' ? 'DISTANCE_AND_MAP' : 'OFF',
+            precision: 'APPROXIMATE',
+            state,
+            indefinite: true,
+            expiresAt: null,
+            generation: 1,
+            lastPublishedAt: null,
+          },
+        );
+      }
+      if (pro !== undefined) {
+        queryClient.setQueryData(
+          spaceEntitlementQueryKey('account-1', 'space-1'),
+          {
+            spaceId: 'space-1',
+            tier: pro ? 'PREMIUM' : 'FREE',
+            status: 'ACTIVE',
+            effectiveUntil: null,
+            isInGracePeriod: false,
+            capabilities: pro ? ['core', 'presence.location'] : ['core'],
+          },
+        );
+      }
+      return renderToStaticMarkup(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <MoreOverviewPage
+              apiBaseUrl="http://api.example.test"
+              accessToken="test-token"
+              account={{ id: 'account-1', displayName: 'Alex' }}
+              spaceId="space-1"
+            />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    }
+
+    it('opens the map right after Places while the viewer shares', () => {
+      const html = renderWith({ state: 'ACTIVE', pro: true });
+      const places = html.indexOf('href="/more/places"');
+      const map = html.indexOf(`href="${PARTNER_LOCATION_MAP_ROUTE}"`);
+      expect(map).toBeGreaterThan(places);
+      expect(map).toBeLessThan(html.indexOf('href="/more/people"'));
+      const row = html.slice(map, html.indexOf('</a>', map));
+      expect(row).toContain(partnerLocation.mapTitle);
+      expect(row).toContain(de.more.subtitles.whereWeAre);
+      expect(html).not.toContain(`href="${PARTNER_LOCATION_SETTINGS_ROUTE}"`);
+    });
+
+    it('leads to the sharing setup while nothing is shared', () => {
+      const html = renderWith({ state: 'OFF', pro: true });
+      expect(html).not.toContain(`href="${PARTNER_LOCATION_MAP_ROUTE}"`);
+      const setup = html.indexOf(`href="${PARTNER_LOCATION_SETTINGS_ROUTE}"`);
+      expect(setup).toBeGreaterThan(html.indexOf('href="/more/places"'));
+      const row = html.slice(setup, html.indexOf('</a>', setup));
+      expect(row).toContain(partnerLocation.mapTitle);
+      expect(row).toContain(de.more.subtitles.whereWeAreSetUp);
+      expect(row).toContain(
+        `class="more-destination-badge">${partnerLocation.pro}`,
+      );
+    });
+
+    it('leads a stored share without Pro to the setup, where Stop stays', () => {
+      const html = renderWith({
+        state: 'ACTIVE',
+        available: false,
+        pro: false,
+      });
+      expect(html).not.toContain(`href="${PARTNER_LOCATION_MAP_ROUTE}"`);
+      expect(html).toContain(`href="${PARTNER_LOCATION_SETTINGS_ROUTE}"`);
+    });
+
+    it('stays away while the feature is not offered or not yet known', () => {
+      for (const html of [
+        renderWith({}),
+        renderWith({ state: 'OFF', available: false, pro: true }),
+      ]) {
+        expect(html).not.toContain(partnerLocation.mapTitle);
+        expect(html).not.toContain(`href="${PARTNER_LOCATION_MAP_ROUTE}"`);
+        expect(html).not.toContain(`href="${PARTNER_LOCATION_SETTINGS_ROUTE}"`);
+      }
+    });
   });
 });

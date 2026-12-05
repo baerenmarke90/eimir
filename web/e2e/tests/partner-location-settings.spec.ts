@@ -785,3 +785,72 @@ for (const variant of evidence) {
     );
   });
 }
+
+/** "Wo wir gerade sind" in More, right after Places (PO 2026-12-05). */
+const moreRow = (page: Page) =>
+  page.getByRole('link', { name: copy.mapTitle, exact: true });
+
+for (const variant of [
+  { width: 360, height: 800, theme: 'light' as const },
+  { width: 430, height: 932, theme: 'dark' as const },
+  { width: 1280, height: 900, theme: 'light' as const },
+]) {
+  const name = `${variant.width}-${variant.theme}`;
+  test(`More: where-we-are leads to the setup, then to the map ${name}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({
+      width: variant.width,
+      height: variant.height,
+    });
+    await page.emulateMedia({
+      colorScheme: variant.theme,
+      reducedMotion: 'reduce',
+    });
+    await grantBrowserLocation(page);
+    const server = await partnerLocationMocks(page);
+    await signIn(page);
+    const sheet = page.getByRole('dialog', { name: copy.onboardingTitle });
+    await sheet.getByRole('button', { name: copy.onboardingLater }).click();
+    await expect(sheet).toBeHidden();
+
+    await page.goto('/more');
+    const places = page.getByRole('link', { name: de.more.places.title });
+    await expect(moreRow(page)).toHaveAttribute(
+      'href',
+      '/more/settings/relationship/location',
+    );
+    await expect(moreRow(page)).toHaveAccessibleDescription(
+      de.more.subtitles.whereWeAreSetUp,
+    );
+    // Directly below Places, in the same list.
+    await expect(
+      page.locator('.more-destinations li', { has: places }).locator('+ li'),
+    ).toContainText(copy.mapTitle);
+    await moreRow(page).scrollIntoViewIfNeeded();
+    await expectNoHorizontalOverflow(page);
+    await expectAxeClean(page, '.more-page');
+    await captureScreenshot(page, info, `more-where-we-are-setup-${name}.png`);
+
+    await moreRow(page).click();
+    await expect(page).toHaveURL(/\/more\/settings\/relationship\/location$/);
+    expect(server.writes).toEqual([]);
+
+    server.settings = {
+      ...server.settings,
+      level: 'DISTANCE_AND_MAP',
+      state: 'ACTIVE',
+      indefinite: true,
+      generation: server.settings.generation + 1,
+    };
+    await page.goto('/more');
+    await expect(moreRow(page)).toHaveAttribute('href', '/today/where-we-are');
+    await expect(moreRow(page)).toHaveAccessibleDescription(
+      de.more.subtitles.whereWeAre,
+    );
+    await moreRow(page).scrollIntoViewIfNeeded();
+    await captureScreenshot(page, info, `more-where-we-are-map-${name}.png`);
+    await moreRow(page).click();
+    await expect(page).toHaveURL(/\/today\/where-we-are$/);
+  });
+}

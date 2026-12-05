@@ -1305,3 +1305,114 @@ test('the Fotobuch turns a held page over in view, with its back, both ways', as
     }),
   ).toBeVisible();
 });
+
+/** RGB of screenshot pixels at `points` (viewport px), read in the page. */
+async function pixels(page: Page, points: { x: number; y: number }[]) {
+  const shot = await page.screenshot();
+  return page.evaluate(
+    async ({ data, points }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      if (!context) return [];
+      context.drawImage(image, 0, 0);
+      return points.map(({ x, y }) => [
+        ...context.getImageData(Math.round(x), Math.round(y), 1, 1).data,
+      ]);
+    },
+    { data: shot.toString('base64'), points },
+  );
+}
+
+test('the Momentwolke floats in the painted sky without a box around its stage', async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  await installMocks(page, true, 'cloud');
+  // Reduced motion holds the painting, the glow and the bubbles still, so
+  // two screenshots differ only by the layer under test.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, '/story?tab=discover');
+  for (const [colorScheme, width] of [
+    ['light', 390],
+    ['dark', 390],
+    ['light', 1280],
+    ['dark', 1280],
+  ] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('.memory-world-stage')).toHaveAttribute(
+      'data-entered',
+      'true',
+    );
+    const stage = page.locator('.memory-cloud-stage');
+    await stage.scrollIntoViewIfNeeded();
+    await expect(
+      page.locator('.memory-world-scenery[data-loaded="true"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('.memory-cloud-glow[data-on="true"]'),
+    ).toHaveCount(1);
+    // The stage paints nothing of its own over the painting.
+    expect(
+      await stage.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [
+          style.backgroundImage,
+          style.backgroundColor,
+          style.boxShadow,
+          style.backdropFilter,
+        ];
+      }),
+    ).toEqual(['none', 'rgba(0, 0, 0, 0)', 'none', 'none']);
+    // The painting's fade-in and the glow's crossfade have settled.
+    await page.waitForTimeout(1200);
+    const box = await stage.boundingBox();
+    if (!box) throw new Error('The cloud stage has no box.');
+    // Just inside both side edges, between the corner radii, and the centre.
+    const edges: { x: number; y: number }[] = [];
+    for (let y = box.y + 48; y < box.y + box.height - 48; y += 12)
+      edges.push({ x: box.x + 1, y }, { x: box.x + box.width - 2, y });
+    // A grid over the stage, to see that the glow still lights the sky.
+    const inside: { x: number; y: number }[] = [];
+    for (let x = 0.1; x < 0.95; x += 0.1)
+      for (let y = 0.1; y < 0.95; y += 0.1)
+        inside.push({ x: box.x + box.width * x, y: box.y + box.height * y });
+    const lit = await pixels(page, [...edges, ...inside]);
+    const hide = await page.addStyleTag({
+      content: '.memory-cloud-glow-tilt { visibility: hidden !important; }',
+    });
+    const unlit = await pixels(page, [...edges, ...inside]);
+    await hide.evaluate((element) => element.remove());
+    const delta = (a: number[], b: number[]) =>
+      Math.max(
+        ...[0, 1, 2].map((channel) => Math.abs(a[channel] - b[channel])),
+      );
+    // The glow has fully faded where the stage's clip begins: no edge.
+    const edge = Math.max(
+      ...edges.map((_, index) => delta(lit[index], unlit[index])),
+    );
+    const glow = Math.max(
+      ...inside.map((_, index) =>
+        delta(lit[edges.length + index], unlit[edges.length + index]),
+      ),
+    );
+    expect(
+      edge,
+      `${colorScheme} ${width}px glow at the stage edge`,
+    ).toBeLessThanOrEqual(3);
+    expect(glow, `${colorScheme} ${width}px glow in the sky`).toBeGreaterThan(
+      8,
+    );
+    await capture(
+      page,
+      info,
+      `memory-worlds-cloud-sky-${width}-${colorScheme}.png`,
+    );
+  }
+});

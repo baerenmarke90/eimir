@@ -331,21 +331,36 @@ function roundTo(value: number, step: number): number {
   return Math.max(step, Math.round(value / step) * step);
 }
 
-/** How a range band is put into words (#1907 H4). */
+/** How a close or range band is put into words (#1907 H4). */
 export type DistanceWords =
+  | 'near'
+  | 'fewSteps'
+  | 'shortWalk'
   | 'aroundCorner'
   | 'stonesThrow'
   | 'notFar'
   | 'shortTrip';
 
+/** Upper bounds of the fine `CLOSE` tiers the server sends (metres). */
+const CLOSE_NEAR_MAX_METRES = 300;
+const CLOSE_FEW_STEPS_MAX_METRES = 1000;
+
 /**
- * Range bands (2–50 km) are described in words instead of a numeric range,
- * which says little to a couple (Product Owner, 2026-11-15). The words follow
- * the server band only, so they are never more precise than the band.
+ * Close bands (below 2 km, both positions precise) and range bands (2–50 km)
+ * are described in words instead of numbers, which say little to a couple
+ * (Product Owner, 2026-11-15; close bands without any number, 2026-12-05).
+ * The words follow the server band only, so they are never more precise than
+ * the band; a close band without bounds gets the widest close words.
  */
 export function distanceBandWords(
   band: DistanceBandView,
 ): DistanceWords | null {
+  if (band.kind === 'CLOSE') {
+    if (band.maxMeters == null) return 'shortWalk';
+    if (band.maxMeters <= CLOSE_NEAR_MAX_METRES) return 'near';
+    if (band.maxMeters <= CLOSE_FEW_STEPS_MAX_METRES) return 'fewSteps';
+    return 'shortWalk';
+  }
   if (band.kind !== 'RANGE' || band.maxKm == null) return null;
   if (band.maxKm <= 5) return 'aroundCorner';
   if (band.maxKm <= 10) return 'stonesThrow';
@@ -373,71 +388,10 @@ export function distanceStage(band: DistanceBandView): number {
   return km != null && km < 500 ? 5 : DISTANCE_STAGE_MAX;
 }
 
-const FEET_PER_METRE = 3.28084;
-const METRES_PER_KM = 1000;
-/** From here on a converted distance reads better in miles than in feet. */
-const MILES_FROM_METRES = 800;
-
-function metresText(
-  metres: number,
-  locale: string,
-  unit: DistanceUnit,
-  withUnit: boolean,
-): string {
-  const plain = (value: number, digits: number) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(
-      value,
-    );
-  const withUnitText = (value: number, name: string, digits: number) =>
-    new Intl.NumberFormat(locale, {
-      style: 'unit',
-      unit: name,
-      unitDisplay: 'short',
-      maximumFractionDigits: digits,
-    }).format(value);
-  if (unit === 'kilometer') {
-    if (metres >= METRES_PER_KM) {
-      const km = metres / METRES_PER_KM;
-      return withUnit ? withUnitText(km, 'kilometer', 1) : plain(km, 1);
-    }
-    return withUnit ? withUnitText(metres, 'meter', 0) : plain(metres, 0);
-  }
-  if (metres >= MILES_FROM_METRES) {
-    const miles = metres / KM_PER_MILE / METRES_PER_KM;
-    return withUnit ? withUnitText(miles, 'mile', 1) : plain(miles, 1);
-  }
-  const feet = Math.round((metres * FEET_PER_METRE) / 100) * 100;
-  return withUnit ? withUnitText(feet, 'foot', 0) : plain(feet, 0);
-}
-
 /**
- * A fine band (both positions precise, below 2 km) as text: "300 m" with
- * `under` for the first tier ("less than 300 m"), otherwise a range such as
- * "300 m–1 km". Never finer than the server band.
- */
-export function formatCloseBand(
-  band: DistanceBandView,
-  locale: string,
-  unit: DistanceUnit,
-): { under: boolean; value: string } | null {
-  if (band.kind !== 'CLOSE' || band.minMeters == null || band.maxMeters == null)
-    return null;
-  if (band.minMeters <= 0) {
-    return {
-      under: true,
-      value: metresText(band.maxMeters, locale, unit, true),
-    };
-  }
-  const sameUnit =
-    band.minMeters >= METRES_PER_KM === band.maxMeters >= METRES_PER_KM;
-  const minText = metresText(band.minMeters, locale, unit, !sameUnit);
-  const maxText = metresText(band.maxMeters, locale, unit, true);
-  return { under: false, value: `${minText}–${maxText}` };
-}
-
-/**
- * The band as display text, or `null` for "nearby", which never shows a
- * number. Converted miles stay as coarse as the kilometre band.
+ * The band as display text, or `null` for "nearby" and close bands, which
+ * never show a number (Product Owner, 2026-12-05). Converted miles stay as
+ * coarse as the kilometre band.
  */
 export function formatDistanceBand(
   band: DistanceBandView,
@@ -451,9 +405,7 @@ export function formatDistanceBand(
     maximumFractionDigits: 0,
   });
   const convert = (km: number) => (unit === 'mile' ? km / KM_PER_MILE : km);
-  if (band.kind === 'NEARBY') return null;
-  if (band.kind === 'CLOSE')
-    return formatCloseBand(band, locale, unit)?.value ?? null;
+  if (band.kind === 'NEARBY' || band.kind === 'CLOSE') return null;
   if (band.kind === 'RANGE' && band.minKm != null && band.maxKm != null) {
     const min = Math.max(1, Math.round(convert(band.minKm)));
     const max = Math.max(min + 1, Math.round(convert(band.maxKm)));

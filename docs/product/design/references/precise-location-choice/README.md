@@ -40,9 +40,12 @@ request.
   choice is saved even while nothing is shared. If Android keeps the grant
   approximate, only the owner sees a quiet note with a link to Android's
   settings; sharing continues approximately and the partner sees no reason.
-- **Wir and map:** with both partners precise, Wir shows a finer value (under
-  300 m, 300 m to 1 km, 1 to 2 km) instead of the generic nearby text, and the
-  map area is small. The time shown beneath each person comes from their own
+- **Wir and map:** with both partners precise, Wir shows a finer band in words
+  instead of a number (`partnerLocation.distanceNear` up to 300 m,
+  `partnerLocation.distanceFewSteps` up to 1 km,
+  `partnerLocation.distanceShortWalk` up to 2 km; Product Owner, 2026-12-05,
+  [evidence](../../evidence/close-distance-words/README.md)), and the map area
+  is small. The time shown beneath each person comes from their own
   location measurement. Your row uses the fix displayed on your device.
   The sharing settings link below the rows opens the precision choices and their
   explanations. [Compact map](evidence/map-sharing-390-light.png) ·

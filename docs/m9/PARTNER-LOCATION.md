@@ -162,7 +162,9 @@ decides this from stored consents and accuracies only, so a client cannot claim
 a finer band and the response never says which side was coarse.
 
 Units are a presentation concern: clients format kilometres, or miles for
-English US/UK locales, from the kilometre values.
+English US/UK locales, from the kilometre values. `CLOSE` bands are shown in
+words on every surface and never as a number (Product Owner, 2026-12-05);
+`RANGE` bands are words on Wir, and the map adds their kilometres.
 
 ## 5. Retention and freshness
 

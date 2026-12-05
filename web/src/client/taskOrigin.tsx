@@ -72,6 +72,8 @@ export interface TaskOriginMetadata {
   /** Restores the wishes' tag filter and order; never published in the URL. */
   planningWishTag?: string | null;
   planningWishSort?: 'newest' | 'title';
+  /** The open wishes' quick-fact filter (#2593). */
+  planningWishFacts?: GuidedAnswers;
   /** The guided result on Wishes (#2593): answers and window only. */
   planningWishGuide?: {
     answers: GuidedAnswers;
@@ -381,6 +383,7 @@ export function TaskOriginProvider({
         planningWishSearch: snapshot.planningWishSearch,
         planningWishTag: snapshot.planningWishTag,
         planningWishSort: snapshot.planningWishSort,
+        planningWishFacts: snapshot.planningWishFacts,
         planningWishGuide: snapshot.planningWishGuide,
         planningCreateDate: snapshot.planningCreateDate,
         planningCreateDraft: snapshot.planningCreateDraft,

@@ -269,6 +269,59 @@ test.describe('guided Wishes and wish quick facts (#2593)', () => {
     ).toHaveCount(3);
   });
 
+  test('the filter symbol narrows open Wishes by their quick facts', async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installDateIdeaMocks(page, { pro: false, wishes: WISHES });
+    await signIn(page);
+    await page.goto('/plan#wishes');
+    await expect(wishLink(page, TRAIN.title)).toBeVisible();
+
+    const trigger = page.getByRole('button', {
+      name: wishFacts.filter.open,
+      exact: true,
+    });
+    await trigger.click();
+    const sheet = page.getByRole('dialog', { name: wishFacts.filter.title });
+    await sheet
+      .getByRole('button', { name: wishFacts.place.HOME, exact: true })
+      .click();
+    await expect(wishLink(page, TRAIN.title)).toHaveCount(0);
+    await assertNoWcagViolations(page);
+    await captureScreenshot(page, info, 'wishes-filter-sheet-390-light.png');
+    await sheet.getByRole('button', { name: germanUi.common.done }).click();
+    await expect(sheet).toBeHidden();
+
+    // Only Wishes whose known place fits; one without facts stays out.
+    await expect(wishLink(page, MASSAGE.title)).toBeVisible();
+    await expect(wishLink(page, BREAD.title)).toBeVisible();
+    await expect(wishLink(page, STARS.title)).toHaveCount(0);
+    const active = page.getByRole('button', {
+      name: wishFacts.filter.openActive_one.replace('{{count}}', '1'),
+    });
+    await expect(active).toBeFocused();
+    await expect(
+      page.getByRole('button', {
+        name: new RegExp(dateIdeas.guided.entryTitle),
+      }),
+    ).toHaveCount(0);
+    await assertNoHorizontalOverflow(page);
+    await captureScreenshot(page, info, 'wishes-filter-active-390-light.png');
+
+    // "Show all" after an empty search clears the fact filter too.
+    await page
+      .getByRole('button', { name: m5s3.overview.searchWishes, exact: true })
+      .click();
+    await page
+      .getByRole('searchbox', { name: m5s3.overview.searchWishes })
+      .fill('Wien');
+    await page.getByRole('button', { name: m5s3.overview.wishShowAll }).click();
+    await expect(wishLink(page, STARS.title)).toBeVisible();
+    await expect(trigger).toBeVisible();
+  });
+
   test('the Eckdaten tool sets facts on create and edit', async ({
     page,
   }, info) => {

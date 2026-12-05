@@ -554,8 +554,8 @@
     },
     "wishes-guided.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 7,
-      "reason": "Wish quick facts and the guided three questions on Wishes (#2593): own matching Wishes, the one-tap fill of a missing fact with If-Match, offline-disabled fill, the Free Pro line without catalog read, Pro idea previews opening the featured idea, inherited facts when an idea is saved, the quick facts tool on create and edit, return to the result and to all Wishes, and 390/1280 Light/Dark reflow and axe acceptance."
+      "baselineTests": 8,
+      "reason": "Wish quick facts and the guided three questions on Wishes (#2593): the filter symbol on Wishes with order and quick-fact filters, its count and reset through show all; own matching Wishes, the one-tap fill of a missing fact with If-Match, offline-disabled fill, the Free Pro line without catalog read, Pro idea previews opening the featured idea, inherited facts when an idea is saved, the quick facts tool on create and edit, return to the result and to all Wishes, and 390/1280 Light/Dark reflow and axe acceptance."
     },
     "wish-selection-date-ideas.spec.ts": {
       "disposition": "PR_CRITICAL",

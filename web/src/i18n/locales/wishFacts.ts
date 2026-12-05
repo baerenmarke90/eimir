@@ -18,6 +18,13 @@ const wishFacts = {
   },
   editChip: 'Eckdaten bearbeiten: {{label}}',
   clear: 'Eckdaten entfernen',
+  filter: {
+    title: 'Wünsche filtern',
+    open: 'Wünsche filtern',
+    openActive_one: 'Wünsche filtern, {{count}} Filter aktiv',
+    openActive_other: 'Wünsche filtern, {{count}} Filter aktiv',
+    hint: 'Dauer, Ort und Kosten zeigen nur Wünsche mit passenden Eckdaten.',
+  },
   guide: {
     maybe: 'Könnte auch passen',
     missing: {

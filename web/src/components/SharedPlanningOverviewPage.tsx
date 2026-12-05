@@ -68,7 +68,8 @@ import { PlanCover } from './PlanCover';
 import { PlanningOccasions } from './PlanningOccasions';
 import { QuietHint } from './QuietHint';
 import './FirstContentSettle.css';
-import type { GuidedAnswers } from '../client/dateIdeas';
+import { type GuidedAnswers, hasDateIdeasFilter } from '../client/dateIdeas';
+import { matchWishFacts, wishFacts } from '../client/wishFacts';
 import { CollapsibleSearch } from './CollapsibleSearch';
 import {
   type PlanningScope,
@@ -88,7 +89,7 @@ import {
   CompletedWishList,
   OpenWishList,
   PlannedWishList,
-  WishSortMenu,
+  WishFilterMenu,
   WishTagFilter,
 } from './WishList';
 import { WishSelectionEntry } from './WishSelectionEntry';
@@ -360,6 +361,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
   const [wishSearch, setWishSearch] = useState('');
   const [selectedWishTag, setWishTag] = useState<string | null>(null);
   const [wishSort, setWishSort] = useState<WishSort>('newest');
+  const [wishFactFilter, setWishFactFilter] = useState<GuidedAnswers>({});
   // "Wonach ist euch heute?" (#2593): the guided result replaces the list.
   const [wishGuide, setWishGuide] = useState<WishesGuideState | null>(null);
   const wishGuideHeading = useRef<HTMLHeadingElement>(null);
@@ -449,6 +451,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
         planningWishSearch: wishSearch,
         planningWishTag: selectedWishTag,
         planningWishSort: wishSort,
+        planningWishFacts: wishFactFilter,
         planningWishGuide: wishGuide ?? undefined,
       }),
     [
@@ -460,6 +463,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       wishSearch,
       selectedWishTag,
       wishSort,
+      wishFactFilter,
       registerOriginMetadata,
     ],
   );
@@ -481,6 +485,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
         setWishSearch('');
         setWishTag(null);
         setWishSort('newest');
+        setWishFactFilter({});
         setWishGuide(null);
       }
       return;
@@ -491,6 +496,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
     setWishSearch(origin.planningWishSearch ?? '');
     setWishTag(origin.planningWishTag ?? null);
     setWishSort(origin.planningWishSort ?? 'newest');
+    setWishFactFilter(origin.planningWishFacts ?? {});
     setWishGuide(origin.planningWishGuide ?? null);
     const segment = segmentForHash(location.hash) ?? origin.planningSegment;
     if (segment) setActiveSegment(segment);
@@ -668,12 +674,18 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
   const openTags = wishStatus === 'OPEN' ? wishTags(visibleWishes) : [];
   // A remembered tag no open wish carries any more filters nothing.
   const wishTag = openTags.find((tag) => tag === selectedWishTag) ?? null;
-  const narrowed = Boolean(wishTag || wishSearch.trim());
+  // The quick-fact filter only applies to open wishes, like the order.
+  const factFilter = wishStatus === 'OPEN' ? wishFactFilter : {};
+  const narrowed = Boolean(
+    wishTag || wishSearch.trim() || hasDateIdeasFilter(factFilter),
+  );
   const hiddenWishes = narrowed ? [] : scopedWishes.filter(isHiddenDuringGame);
   const wishItems = sortOpenWishes(
     visibleWishes.filter(
       (wish) =>
         (!wishTag || hasWishTag(wish, wishTag)) &&
+        (!hasDateIdeasFilter(factFilter) ||
+          matchWishFacts(wishFacts(wish.facts), factFilter).kind === 'match') &&
         matchesPlanningSearch(wishSearch, wish.title, ...(wish.tags ?? [])),
     ),
     wishStatus === 'OPEN' ? wishSort : 'title',
@@ -782,6 +794,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       planningWishSearch: wishSearch,
       planningWishTag: selectedWishTag,
       planningWishSort: wishSort,
+      planningWishFacts: wishFactFilter,
       planningWishGuide: wishGuide ?? undefined,
       selectedKey,
     });
@@ -809,6 +822,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
   function showAllWishes() {
     setWishSearch('');
     setWishTag(null);
+    setWishFactFilter({});
     // The action goes with the empty result; keep the focus on the list's top.
     window.requestAnimationFrame(() =>
       (
@@ -877,6 +891,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       planningSegment: 'wishes',
       planningWishStatus: wishStatus,
       planningWishSort: wishSort,
+      planningWishFacts: wishFactFilter,
       planningWishGuide: wishGuide ?? undefined,
     });
     void navigate(DATE_IDEAS_ROUTE, {
@@ -1273,7 +1288,12 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
               onChange={setWishSearch}
             />
             {wishStatus === 'OPEN' && visibleWishes.length > 0 ? (
-              <WishSortMenu value={wishSort} onChange={setWishSort} />
+              <WishFilterMenu
+                sort={wishSort}
+                onSortChange={setWishSort}
+                facts={wishFactFilter}
+                onFactsChange={setWishFactFilter}
+              />
             ) : null}
             <PlanningStatusScope
               kind="wishes"

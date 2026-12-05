@@ -13,6 +13,7 @@ import {
   type WishFacts,
 } from '../client/wishFacts';
 import { resolvedLocale, useTranslation } from '../i18n';
+import type { EimirIconName } from './EimirIcon';
 import { ComposerChip, ComposerChips, ComposerTool } from './PageComposer';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { StatusScope } from './StatusScope';
@@ -50,6 +51,11 @@ export function useWishFactLabels() {
 }
 
 const factKey = (key: WishFactKey) => key;
+const FACT_ICON = {
+  duration: 'zeit',
+  place: 'orte',
+  cost: 'geld',
+} as const satisfies Record<WishFactKey, EimirIconName>;
 
 /**
  * The Wish composer's "Eckdaten" tool (#2593 D): one sheet with three
@@ -103,7 +109,7 @@ export function WishFactsEditor({
             return (
               <ComposerChip
                 {...motion}
-                icon="zeit"
+                icon={FACT_ICON[key]}
                 disabled={disabled}
                 aria-label={t('wishFacts.editChip', { label })}
                 onClick={() => setOpen(true)}

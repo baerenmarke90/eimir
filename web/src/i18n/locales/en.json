@@ -512,7 +512,6 @@
       "wishFromYou": "From you",
       "wishFrom": "From {{name}}",
       "wishInMonth": "in {{month}}",
-      "wishMenu": "Sort wishes",
       "wishSort": "Sort",
       "wishSortNewest": "Newest first",
       "wishSortTitle": "From A to Z",
@@ -4662,6 +4661,13 @@
     },
     "editChip": "Edit quick facts: {{label}}",
     "clear": "Remove quick facts",
+    "filter": {
+      "title": "Filter wishes",
+      "open": "Filter wishes",
+      "openActive_one": "Filter wishes, {{count}} filter on",
+      "openActive_other": "Filter wishes, {{count}} filters on",
+      "hint": "Time, place and cost show only wishes with matching quick facts."
+    },
     "guide": {
       "maybe": "Could fit too",
       "missing": {

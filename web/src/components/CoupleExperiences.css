@@ -91,8 +91,8 @@
   min-width: 0;
 }
 .experience-card-shared[data-fresh] .experience-voice {
-  animation: eimir-motion-enter-rise calc(var(--duration-context) * 2)
-    var(--easing-enter) both;
+  animation: eimir-motion-enter-rise var(--duration-reveal) var(--easing-enter)
+    both;
 }
 .experience-card-shared > a {
   display: grid;
@@ -296,7 +296,7 @@ button.experience-photo-action {
   border-radius: var(--radius-card);
   background: var(--color-brand-surface);
   overflow-wrap: anywhere;
-  animation: eimir-motion-enter-unfold calc(var(--duration-context) * 3)
+  animation: eimir-motion-enter-unfold var(--duration-reveal-unfold)
     var(--easing-standard);
   transform-origin: center bottom;
 }
@@ -336,7 +336,7 @@ button.experience-photo-action {
   width: var(--space-8);
   height: var(--space-8);
   --motion-enter-from-scale: 0.8;
-  animation: eimir-motion-enter-grow calc(var(--duration-context) * 3)
+  animation: eimir-motion-enter-grow var(--duration-reveal-unfold)
     var(--easing-standard);
 }
 .shared-experience-words {
@@ -461,8 +461,8 @@ button.experience-photo-action {
 /* Opening is Replace `disclose` option 1: an Enter fade at full height
    (Motion Contract 4.2). The list below takes its place at once. */
 .recap-lead.is-entering {
-  animation: eimir-motion-enter-fade calc(var(--duration-context) * 2)
-    var(--easing-enter) both;
+  animation: eimir-motion-enter-fade var(--duration-reveal) var(--easing-enter)
+    both;
 }
 /* Closing is option 3: the one row transition on this container, within
    `--duration-context` and clipped by the frame, so the experiences below

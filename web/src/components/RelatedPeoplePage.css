@@ -466,12 +466,23 @@ button.danger {
   align-items: flex-end;
   justify-content: center;
   min-width: 0;
-  overflow: hidden;
-  background: rgb(0 0 0 / 58%);
+  /* Not scrollable (unlike hidden): focusing the first field while the
+     sheet still rises must not scroll the backdrop and cancel the rise. */
+  overflow: clip;
   overscroll-behavior: contain;
 }
 
+/* The scrim is its own layer, so its fade never makes the sheet above it
+   see-through. */
+.focused-editor-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 58%);
+}
+
 .focused-editor-sheet {
+  position: relative;
   width: 100%;
   max-width: 46rem;
   max-height: 100dvh;
@@ -487,18 +498,37 @@ button.danger {
   box-shadow: 0 -16px 48px rgb(20 15 24 / 22%);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .focused-editor-backdrop[data-create-entry] {
-    --motion-enter-from-opacity: 0.72;
-    animation: eimir-motion-enter-fade var(--duration-context)
-      var(--easing-enter);
-  }
+/*
+ * Enter `surface` / Exit `surface-exit` (src/motion/motion.css), like the
+ * shared short-task sheet: the sheet slides up from below the edge on the
+ * drawer curve and slides back down when it closes; the scrim fades. With
+ * reduced motion the durations are 0ms and presence keeps no exit phase.
+ */
+.focused-editor-backdrop::before {
+  animation: eimir-motion-backdrop-in var(--duration-context)
+    var(--easing-enter);
+}
 
-  .focused-editor-backdrop[data-create-entry] > .focused-editor-sheet {
-    --motion-enter-rise: var(--space-2);
-    animation: eimir-motion-enter-shift var(--duration-context)
-      var(--easing-enter);
-  }
+.focused-editor-backdrop > .focused-editor-sheet {
+  --motion-surface-from: 0 calc(100% + var(--space-4));
+  --motion-surface-to: 0 calc(100% + var(--space-4));
+  --motion-surface-from-opacity: 1;
+  --motion-surface-to-opacity: 1;
+  animation: eimir-motion-surface-in var(--duration-context) var(--easing-sheet);
+}
+
+.focused-editor-backdrop[data-presence="exiting"] {
+  pointer-events: none;
+}
+
+.focused-editor-backdrop[data-presence="exiting"]::before {
+  animation: eimir-motion-backdrop-out var(--duration-transition)
+    var(--easing-exit) forwards;
+}
+
+.focused-editor-backdrop[data-presence="exiting"] > .focused-editor-sheet {
+  animation: eimir-motion-surface-out var(--duration-transition)
+    var(--easing-exit) forwards;
 }
 
 .focused-editor-header {

@@ -764,6 +764,7 @@ const BoothCamera = memo(function BoothCamera({ shot }: { shot: number }) {
         strokeWidth="0.6"
       />
       <circle className="memory-booth-led" cx="185" cy="18" r="3" />
+      <circle className="memory-booth-led-glow" cx="185" cy="18" r="3" />
       <text
         x="166"
         y="35"
@@ -1046,7 +1047,9 @@ function ModernBooth({
         data-digit={stage.kind === 'count' ? stage.digit : undefined}
       >
         <div className="memory-booth-sign" aria-hidden="true">
+          <span className="memory-booth-sign-bulbs" data-row="top" />
           {t('memoryWorlds.booth.modern.sign')}
+          <span className="memory-booth-sign-bulbs" data-row="bottom" />
         </div>
         <div className="memory-booth-panel" aria-hidden="true">
           <div className="memory-booth-window">
@@ -1942,10 +1945,7 @@ function ClassicCabin({
               <span className="memory-booth-cabin-status" data-tone={status}>
                 {t(`memoryWorlds.booth.classic.status.${status}`)}
               </span>
-              <span className="memory-booth-cabin-inside">
-                <span className="memory-booth-cabin-mirror" />
-                <span className="memory-booth-cabin-stool" />
-              </span>
+              <span className="memory-booth-cabin-inside" />
               <span className="memory-booth-cabin-rod" />
               <span
                 className="memory-booth-cabin-curtain"

@@ -41,6 +41,13 @@ import {
     WishMemoryPhotoToJSON,
     WishMemoryPhotoToJSONTyped,
 } from './WishMemoryPhoto';
+import type { WishQuickFacts } from './WishQuickFacts';
+import {
+    WishQuickFactsFromJSON,
+    WishQuickFactsFromJSONTyped,
+    WishQuickFactsToJSON,
+    WishQuickFactsToJSONTyped,
+} from './WishQuickFacts';
 import type { WishPlanReference } from './WishPlanReference';
 import {
     WishPlanReferenceFromJSON,
@@ -85,6 +92,12 @@ export interface WishDetail {
      * @memberof WishDetail
      */
     description?: string | null;
+    /**
+     * Optional quick facts; a null fact is not known yet. Empty while the Wish is hidden during a game.
+     * @type {WishQuickFacts}
+     * @memberof WishDetail
+     */
+    facts?: WishQuickFacts;
     /**
      * The completed Wish this one repeats ("Nochmal erleben"); null for a first Wish or after the source was deleted.
      * @type {string}
@@ -216,6 +229,7 @@ export function WishDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean)
         'createdBy': json['createdBy'],
         'creator': AuthorSummaryFromJSON(json['creator']),
         'description': json['description'] === undefined ? undefined : json['description'] === null ? null : json['description'],
+        'facts': json['facts'] == null ? undefined : WishQuickFactsFromJSON(json['facts']),
         'followedFromWishId': json['followedFromWishId'],
         'hasMemory': json['hasMemory'],
         'hasRestingPlan': json['hasRestingPlan'] == null ? undefined : json['hasRestingPlan'],
@@ -250,6 +264,7 @@ export function WishDetailToJSONTyped(value?: WishDetail | null, ignoreDiscrimin
         'createdBy': value['createdBy'],
         'creator': AuthorSummaryToJSON(value['creator']),
         'description': value['description'],
+        'facts': WishQuickFactsToJSON(value['facts']),
         'followedFromWishId': value['followedFromWishId'],
         'hasMemory': value['hasMemory'],
         'hasRestingPlan': value['hasRestingPlan'],

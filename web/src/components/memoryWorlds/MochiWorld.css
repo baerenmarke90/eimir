@@ -43,7 +43,6 @@
   /* The mochis: a face, blush, the sprout and the bow. */
   --memory-mochi-face: #3a2b33;
   --memory-mochi-eye-glint: #fff;
-  --memory-mochi-body-shine: color-mix(in srgb, #fff 90%, transparent);
   --memory-mochi-ground-shadow: color-mix(in srgb, #1f4a2e 28%, transparent);
   --memory-mochi-blush: #ff8fb1;
   --memory-mochi-sprout: #6cbf7a;
@@ -417,11 +416,13 @@
   cursor: grabbing;
 }
 .memory-mochi[data-person="own"] {
+  --memory-mochi-art: url("./art/mochi-own.webp");
   --memory-mochi-light: var(--memory-mochi-own-light);
   --memory-mochi-tone: var(--memory-mochi-own-body);
   --memory-mochi-rim: var(--memory-mochi-own-rim);
 }
 .memory-mochi[data-person="partner"] {
+  --memory-mochi-art: url("./art/mochi-partner.webp");
   --memory-mochi-light: var(--memory-mochi-partner-light);
   --memory-mochi-tone: var(--memory-mochi-partner-body);
   --memory-mochi-rim: var(--memory-mochi-partner-rim);
@@ -446,22 +447,21 @@
   background: var(--memory-mochi-ground-shadow);
   filter: blur(2px);
 }
+/* The body's colour is the person's; its light, powder and squash come from
+   a painting (#2283) laid over it as neutral grey with soft-light. */
 .memory-mochi-body {
   position: absolute;
   inset: 0;
   border-radius: 50% 50% 44% 44% / 62% 62% 38% 38%;
   transform-origin: 50% 100%;
   background:
-    radial-gradient(
-      ellipse at 34% 26%,
-      var(--memory-mochi-body-shine) 0 7%,
-      transparent 24%
-    ),
+    var(--memory-mochi-art) 0 0 / 100% 100% no-repeat,
     radial-gradient(
       ellipse at 50% 40%,
       var(--memory-mochi-light),
       var(--memory-mochi-tone) 86%
     );
+  background-blend-mode: soft-light, normal;
   box-shadow:
     inset 0 -7px 12px
     color-mix(in srgb, var(--memory-mochi-rim) 45%, transparent),

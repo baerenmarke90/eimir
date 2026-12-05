@@ -44,6 +44,26 @@ describe('owner identity icons', () => {
     expect(markup).toContain('aria-hidden="true"');
   });
 
+  it('defines exactly the gradients each drawing uses (#2548 P6)', () => {
+    for (const name of EIMIR_ICON_NAMES) {
+      for (const variant of ['outline', 'filled', 'duotone'] as const) {
+        const markup = renderToStaticMarkup(
+          <EimirIcon name={name} variant={variant} />,
+        );
+        const defined = new Set(
+          [...markup.matchAll(/<linearGradient id="([^"]+)"/g)].map(
+            (match) => match[1],
+          ),
+        );
+        const used = new Set(
+          [...markup.matchAll(/url\(#([^)]+)\)/g)].map((match) => match[1]),
+        );
+        expect(defined, `${name} ${variant}`).toEqual(used);
+        if (used.size === 0) expect(markup).not.toContain('<defs');
+      }
+    }
+  });
+
   it('keeps every glyph distinct, so no mark stands in for another (#1907 C3)', () => {
     const shapes = new Map<string, EimirIconName>();
     for (const name of EIMIR_ICON_NAMES) {

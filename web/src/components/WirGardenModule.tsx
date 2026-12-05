@@ -230,6 +230,7 @@ export function WirGardenModule({
                 gustKey={0}
                 celebrationKey={0}
                 lively={!reduced}
+                resting={resting}
                 label={title}
                 look={{
                   season: presentation.season,

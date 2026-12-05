@@ -54,7 +54,6 @@ export function uiArt(name: string): string {
 const FEATURES: Record<string, string> = {
   PATH: 'stone-1',
   POND: 'pond',
-  BENCH: 'bench',
   TREE: 'tree-young',
   MORE_ROOM: 'tuft-2',
   BIRDHOUSE: 'birdhouse',

@@ -4,15 +4,11 @@ const dailyQuote = {
   catalog: {
     categories: {
       love: 'Liebe & Partnerschaft',
-      friendship: 'Freundschaft',
-      motivation: 'Motivation & Erfolg',
       humor: 'Humor & Witzig',
       life: 'Lebensweisheiten',
-      nature: 'Natur & Ruhe',
-      travel: 'Reisen & Abenteuer',
-      courage: 'Mut & Neuanfang',
       selfcare: 'Selbstfürsorge & Gelassenheit',
       together: 'Gemeinsame Erlebnisse & Alltag',
+      general: 'Allgemein',
     },
   },
   title: 'Spruch des Tages',

@@ -407,8 +407,9 @@ for (const premium of [false, true]) {
     // #1790 E1: the recaps Pro mark moved to the years index entry.
     // #1861: the story overview entry carries a Pro mark of its own.
     // Einblicke and its Pro mark were removed (#2210).
+    // The where-we-are entry after Places carries one too (PO 2026-12-05).
     await expect(page.locator('.more-destination-badge')).toHaveCount(
-      premium ? 0 : 2,
+      premium ? 0 : 3,
     );
     await expect(page.locator('a[href="/more/insights"]')).toHaveCount(0);
     // The root tab has no visible title to click; park the pointer instead.

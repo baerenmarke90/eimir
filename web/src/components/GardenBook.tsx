@@ -90,6 +90,7 @@ export function GardenBook({
   colour,
   busy,
   onRename,
+  pressed,
   visitors,
   story,
 }: {
@@ -100,6 +101,8 @@ export function GardenBook({
   colour: string;
   busy: boolean;
   onRename: (name: string) => Promise<boolean>;
+  /** "Gepresste Blumen": plants the full meadow made room for. */
+  pressed?: ReactNode;
   /** "Eure Besucher", the visitors the couple has met and named. */
   visitors?: ReactNode;
   /**
@@ -219,6 +222,7 @@ export function GardenBook({
           })}
         </ul>
       </section>
+      {pressed}
       {visitors}
       <section
         className="garden-journal-chapter"
@@ -253,6 +257,71 @@ export function GardenBook({
       <p className="garden-hint garden-journal-footnote">
         {t('games.garden.growth.bookFootnote')}
       </p>
+    </section>
+  );
+}
+
+/** One plant the meadow made room for, ready to show in the book. */
+export type PressedFlower = {
+  id: string;
+  species: GardenSpecies;
+  colour: string;
+  /** Who sent it and when, already localized ("Lea, 3. Nov. 2026"). */
+  sent: string;
+};
+
+/** How many pressed cards show first, and how many each tap adds. */
+const PRESSED_FIRST = 12;
+const PRESSED_NEXT = 24;
+
+/**
+ * Once the meadow is full, a new plant takes the oldest one's spot and the
+ * older plant is kept here, newest first (Product Owner 2026-12-04). Nothing
+ * is lost: the book holds every plant the meadow no longer shows.
+ */
+export function GardenPressedFlowers({
+  flowers,
+}: {
+  flowers: ReadonlyArray<PressedFlower>;
+}) {
+  const { t } = useTranslation();
+  const [shown, setShown] = useState(PRESSED_FIRST);
+  if (flowers.length === 0) return null;
+  const rest = flowers.length - shown;
+  return (
+    <section
+      className="garden-journal-chapter"
+      aria-labelledby="garden-journal-pressed"
+      data-testid="garden-pressed"
+    >
+      <h3 id="garden-journal-pressed">
+        {t('games.garden.growth.bookPressed')}
+      </h3>
+      <p className="garden-hint">{t('games.garden.growth.bookPressedHint')}</p>
+      <ul className="garden-herbarium garden-journal-cards garden-pressed">
+        {flowers.slice(0, shown).map((flower) => (
+          <li key={flower.id}>
+            <SeedIcon
+              species={flower.species}
+              colour={flower.colour}
+              size={44}
+            />
+            <span>{t(`games.garden.species.${flower.species}.name`)}</span>
+            <span className="garden-pressed-sent">{flower.sent}</span>
+          </li>
+        ))}
+      </ul>
+      {rest > 0 ? (
+        <button
+          type="button"
+          className="secondary garden-pressed-more"
+          onClick={() => setShown((count) => count + PRESSED_NEXT)}
+        >
+          {t('games.garden.growth.pressedMore', {
+            count: Math.min(rest, PRESSED_NEXT),
+          })}
+        </button>
+      ) : null}
     </section>
   );
 }

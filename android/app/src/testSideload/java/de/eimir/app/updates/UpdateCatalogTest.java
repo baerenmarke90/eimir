@@ -61,7 +61,7 @@ public class UpdateCatalogTest {
         Reader reader = new Reader(feed(NAME));
         reader.responses.put(markerUrl(NAME), manifest(NAME, 56).toString());
         UpdateCatalog.discover(reader, PACKAGE, 36);
-        assertFalse(UpdatePolicy.allowedTransportUrl("https://api.github.com/repos/baerenmarke90/eimir/releases"));
+        assertFalse(UpdatePolicy.allowedTransportUrl("https://api.github.com/repos/" + UpdatePolicy.REPOSITORY + "/releases"));
     }
 
     @Test public void doesNotOfferAnUnfinishedPublicationWithoutItsFinalMarker() throws Exception {
@@ -172,6 +172,80 @@ public class UpdateCatalogTest {
         reader.responses.put(markerUrl(NAME), manifest(NAME, 56).toString());
         assertEquals(56, UpdateCatalog.discover(reader, PACKAGE, 36).versionCode);
         assertEquals(2, reader.reads);
+    }
+
+    // The repositories before and after the cut-over, named explicitly so that these tests do not
+    // depend on the value of UpdatePolicy.REPOSITORY, which the bridge commit changes.
+    private static final String OLD = "O/eimir";
+    private static final String CORE = "O/eimir-core";
+
+    private static JSONObject manifestIn(String repository, String name, int code) throws Exception {
+        String tag = "android-test-v" + name;
+        return new JSONObject().put("schemaVersion", 1).put("channel", "android-test")
+            .put("packageName", PACKAGE).put("versionName", name).put("versionCode", code)
+            .put("minSdk", 26).put("sourceRevision", "a".repeat(40)).put("releaseNotes", "Test notes")
+            .put("asset", new JSONObject().put("name", "eimir-" + tag + ".apk").put("size", 1024)
+                .put("sha256", "b".repeat(64))
+                .put("url", UpdatePolicy.releaseUrl(repository, tag, "eimir-" + tag + ".apk")));
+    }
+
+    /** Serves one repository's feed and release downloads. */
+    private static final class LocationReader implements UpdateCatalog.Reader {
+        final Map<String, String> responses = new HashMap<>();
+        final String repository;
+        LocationReader(String repository, String feed) {
+            this.repository = repository;
+            responses.put(UpdatePolicy.feedUrl(repository), feed);
+        }
+        public String readJson(String url, int limit) throws Exception {
+            if (responses.containsKey(url)) return responses.get(url);
+            if (url.startsWith("https://github.com/" + repository + "/releases/download/")) {
+                throw new FileNotFoundException("NETWORK");
+            }
+            throw new AssertionError("Unexpected public request: " + url);
+        }
+        public void ensureActive() {}
+    }
+
+    @Test public void theCutoverLocationReadsOnlyItsOwnFeedReleasesAndMarkers() throws Exception {
+        String name = "0.2.0-test.105";
+        String tag = "android-test-v" + name;
+        String feed = "<feed>" + entry(OLD, "android-test-v0.2.0-test.106")
+            + entry(CORE, tag) + "</feed>";
+        LocationReader reader = new LocationReader(CORE, feed);
+        reader.responses.put(UpdatePolicy.releaseUrl(CORE, tag, UpdatePolicy.MARKER),
+            manifestIn(CORE, name, 105).toString());
+        UpdateCatalog.Offer offer = UpdateCatalog.discover(reader, PACKAGE, 36, CORE);
+        // The old repository's link in the new feed is ignored; the new release is offered.
+        assertEquals(105, offer.versionCode);
+        assertEquals(UpdatePolicy.releaseUrl(CORE, tag, "eimir-" + tag + ".apk"), offer.downloadUrl);
+    }
+
+    @Test public void aMarkerMustNameTheRepositoryItIsReadFrom() throws Exception {
+        // The bridge release is published to the old repository with an APK whose updater
+        // already reads the new one; its marker must still name the old repository, because
+        // the installed predecessor checks it against its own location.
+        String name = "0.2.0-test.104";
+        String tag = "android-test-v" + name;
+        LocationReader old = new LocationReader(OLD,
+            "<feed>" + entry(OLD, tag) + "</feed>");
+        old.responses.put(UpdatePolicy.releaseUrl(OLD, tag, UpdatePolicy.MARKER),
+            manifestIn(CORE, name, 104).toString());
+        assertThrows(IllegalArgumentException.class, () -> UpdateCatalog.discover(old, PACKAGE, 36, OLD));
+        old.responses.put(UpdatePolicy.releaseUrl(OLD, tag, UpdatePolicy.MARKER),
+            manifestIn(OLD, name, 104).toString());
+        assertEquals(104, UpdateCatalog.discover(old, PACKAGE, 36, OLD).versionCode);
+
+        LocationReader core = new LocationReader(CORE, "<feed>" + entry(CORE, tag) + "</feed>");
+        core.responses.put(UpdatePolicy.releaseUrl(CORE, tag, UpdatePolicy.MARKER),
+            manifestIn(OLD, name, 104).toString());
+        assertThrows(IllegalArgumentException.class, () -> UpdateCatalog.discover(core, PACKAGE, 36, CORE));
+    }
+
+    @Test public void anInvalidUpdateLocationIsRejectedBeforeAnyRequest() {
+        LocationReader reader = new LocationReader(CORE, "<feed></feed>");
+        assertThrows(IllegalArgumentException.class,
+            () -> UpdateCatalog.discover(reader, PACKAGE, 36, "baerenmarke90/../eimir"));
     }
 
     @Test public void anEmptyFeedOffersNothing() throws Exception {

@@ -228,9 +228,13 @@ describe('Time for the two of you', () => {
     expect(faces?.lastElementChild?.textContent).toBe('');
     const other = await button(copy.other);
     fireEvent.click(other);
-    expect(await invitation()).toBe(copy.questions.happiness.ordinaryJoy);
+    expect(await invitation()).toBe(
+      copy.personal.happiness.ordinaryJoy.replace('{{name}}', 'Alex'),
+    );
     fireEvent.click(other);
-    expect(await invitation()).toBe(copy.questions.happiness.laughter);
+    expect(await invitation()).toBe(
+      copy.personal.happiness.laughter.replace('{{name}}', 'Alex'),
+    );
     fireEvent.click(other);
     expect(await invitation()).toContain('Alex');
   });
@@ -248,7 +252,9 @@ describe('Time for the two of you', () => {
         ]),
       ],
     });
-    expect(await invitation()).toBe(copy.questions.happiness.ordinaryJoy);
+    expect(await invitation()).toBe(
+      copy.personal.happiness.ordinaryJoy.replace('{{name}}', 'Alex'),
+    );
     expect(await screen.findByText('The peaches at the market.')).toBeTruthy();
     expect(
       screen.getByText(copy.shared.partner.replace('{{name}}', 'Alex')),
@@ -324,7 +330,9 @@ describe('Time for the two of you', () => {
     expect(screen.getByText('You make me laugh.')).toBeTruthy();
     expect(screen.getByText(copy.shared.both)).toBeTruthy();
     fireEvent.click(await button(copy.shareMore));
-    expect(await invitation()).toBe(copy.questions.happiness.ordinaryJoy);
+    expect(await invitation()).toBe(
+      copy.personal.happiness.ordinaryJoy.replace('{{name}}', 'Alex'),
+    );
   });
 
   it('asks the composer before another tab takes the card', async () => {
@@ -354,7 +362,9 @@ describe('Time for the two of you', () => {
     await screen.findByTestId('composer');
     composer.props?.inline?.onResumed('Kept title?', 'laughter');
     await waitFor(async () =>
-      expect(await invitation()).toBe(copy.questions.happiness.laughter),
+      expect(await invitation()).toBe(
+        copy.personal.happiness.laughter.replace('{{name}}', 'Alex'),
+      ),
     );
   });
 
@@ -557,7 +567,9 @@ describe('surprising the partner with a prompt', () => {
     setup('happiness', { gifted: 'laughter', games });
     const label = copy.gift.label.replace('{{name}}', 'Alex');
     expect(await screen.findByText(label)).toBeTruthy();
-    expect(await invitation()).toBe(copy.questions.happiness.laughter);
+    expect(await invitation()).toBe(
+      copy.personal.happiness.laughter.replace('{{name}}', 'Alex'),
+    );
     await waitFor(() =>
       expect(games.markGameNoticesRead).toHaveBeenCalledWith(
         { spaceId: 'space', surface: 'TIME_FOR_YOU' },

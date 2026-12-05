@@ -1,9 +1,14 @@
 """Regressions for test-channel admission and actual APK identity parsing."""
 
+import io
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import android_test_release
 from android_test_release import (
     LEGACY_PACKAGE,
     PACKAGE_NAME,
@@ -13,10 +18,18 @@ from android_test_release import (
     TEST_ORIGIN,
     parse_badging,
     test_environment,
+    update_manifest,
+    update_repository,
     validate_identity,
     validate_upgrade,
     verify_signer,
 )
+from android_test_release_plan import validate_repository
+
+# Repository names in the owner/name form of the cut-over runbook; the release scripts
+# take every repository from the caller and assume none.
+OLD = "O/eimir"
+CORE = "O/eimir-core"
 
 
 class AndroidTestReleaseTests(unittest.TestCase):
@@ -49,9 +62,15 @@ class AndroidTestReleaseTests(unittest.TestCase):
             "sourceRevision": "a" * 40,
             "versionName": "0.2.0-test.1",
             "versionCode": 1,
+            "updateRepository": OLD,
         }
         validate_identity(identity)
+        validate_identity({**identity, "updateRepository": CORE})
+        with self.assertRaises(ValueError):
+            validate_identity({key: value for key, value in identity.items() if key != "updateRepository"})
         for key, bad in [
+            ("updateRepository", "owner/../eimir"),
+            ("updateRepository", ""),
             ("apiOrigin", "https://elsewhere.test"),
             ("demoMode", True),
             ("demoResetTimer", True),
@@ -68,6 +87,55 @@ class AndroidTestReleaseTests(unittest.TestCase):
         ]:
             with self.subTest(key=key, value=bad), self.assertRaises(ValueError):
                 validate_identity({**identity, key: bad})
+
+    def test_build_records_the_single_update_location_of_the_updater(self):
+        # The real updater source declares exactly one valid location; its value changes only
+        # with the bridge commit of the cut-over, which needs no change to this test.
+        self.assertEqual(validate_repository(update_repository()), update_repository())
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "UpdatePolicy.java"
+            source.write_bytes(
+                b'public final class UpdatePolicy {\r\n'
+                b'    public static final String REPOSITORY = "O/eimir-core";\r\n}\r\n')
+            self.assertEqual(update_repository(source), CORE)
+            for body in ('', 'public static final String REPOSITORY = "a/b";\n' * 2,
+                         'public static final String REPOSITORY = "owner/../x";\n'):
+                source.write_text(body, encoding="utf-8")
+                with self.subTest(body=body), self.assertRaises(ValueError):
+                    update_repository(source)
+
+    def test_marker_names_the_asset_repository_not_the_update_location(self):
+        identity = {"versionName": "0.2.0-test.104", "versionCode": 104,
+                    "sourceRevision": "a" * 40, "updateRepository": CORE}
+        apk = "eimir-android-test-v0.2.0-test.104.apk"
+        bridge = update_manifest(identity, "Notes", size=10, sha256="b" * 64, asset_repository=OLD)
+        self.assertEqual(bridge["asset"]["url"], "https://github.com/O/eimir/releases/download/"
+                         "android-test-v0.2.0-test.104/" + apk)
+        moved = update_manifest(identity, "Notes", size=10, sha256="b" * 64, asset_repository=CORE)
+        self.assertEqual(moved["asset"]["url"], "https://github.com/O/eimir-core/releases/download/"
+                         "android-test-v0.2.0-test.104/" + apk)
+        self.assertEqual({key for key in bridge if key != "asset"}, {
+            "schemaVersion", "channel", "packageName", "versionName", "versionCode", "minSdk",
+            "sourceRevision", "releaseNotes"})
+        with self.assertRaises(ValueError):
+            update_manifest(identity, "Notes", size=10, sha256="b" * 64, asset_repository="owner/../x")
+
+    def test_packaging_requires_an_explicit_asset_repository(self):
+        argv = ["android_test_release.py", "package", "--apk", "a.apk", "--certificate-sha256", CERTIFICATE,
+                "--notes-file", "notes.txt", "--output-dir", "out", "--initial-release"]
+        with patch("sys.argv", argv), patch("sys.stderr", io.StringIO()) as error, \
+                self.assertRaises(SystemExit):
+            android_test_release.main()
+        self.assertIn("--asset-repository", error.getvalue())
+
+    def test_the_firebase_tool_is_loaded_only_for_a_signed_build(self):
+        # In eimir-core the APK source has no Firebase configuration tool (a publisher file);
+        # importing the release module, and with it these tests, must not need it.
+        blocked = ("import sys; sys.modules['android_firebase_configuration'] = None; "
+                   "import android_test_release")
+        result = subprocess.run([sys.executable, "-c", blocked], cwd=Path(__file__).parent,
+                                capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_parses_the_built_apk_and_rejects_debug_or_missing_identity(self):
         badging = "package: name='de.sidebyside.app' versionCode='1' versionName='0.2.0-test.1'\nsdkVersion:'26'\n"

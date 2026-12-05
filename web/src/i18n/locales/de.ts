@@ -35,6 +35,8 @@ const de = {
       chapters: 'Reisen, Umzüge, große Abschnitte',
       yearsAndRecaps: 'Eure Monate und Jahre im Überblick',
       places: 'Eure Lieblingsorte',
+      whereWeAre: 'Eure Entfernung auf der Karte',
+      whereWeAreSetUp: 'Standort teilen einrichten',
       people: 'Familie, Freunde und ihre wichtigen Tage',
       games: 'Fragen und Spiele für euch zwei',
     },

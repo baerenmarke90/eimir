@@ -4,7 +4,6 @@ import {
   distanceBandWords,
   distanceStage,
   distanceUnitFor,
-  formatCloseBand,
   formatDistanceBand,
   isDistanceFresh,
   readPartnerDistanceLine,
@@ -196,39 +195,24 @@ describe('fine bands for two precise positions', () => {
     maxMeters,
   });
 
-  it('formats the three tiers in metres and kilometres', () => {
-    expect(formatCloseBand(close(0, 300), 'de', 'kilometer')).toEqual({
-      under: true,
-      value: '300 m',
-    });
-    expect(formatCloseBand(close(300, 1000), 'de', 'kilometer')).toEqual({
-      under: false,
-      value: '300 m–1 km',
-    });
-    expect(formatCloseBand(close(1000, 2000), 'de', 'kilometer')).toEqual({
-      under: false,
-      value: '1–2 km',
-    });
-    expect(formatCloseBand({ kind: 'NEARBY' }, 'de', 'kilometer')).toBeNull();
+  it('puts the three tiers into words, never finer than the band', () => {
+    expect(distanceBandWords(close(0, 300))).toBe('near');
+    expect(distanceBandWords(close(300, 1000))).toBe('fewSteps');
+    expect(distanceBandWords(close(1000, 2000))).toBe('shortWalk');
+    // Without bounds the widest close words apply.
+    expect(distanceBandWords({ kind: 'CLOSE' })).toBe('shortWalk');
   });
 
-  it('keeps converted miles and feet as coarse as the metre band', () => {
-    expect(formatCloseBand(close(0, 300), 'en', 'mile')?.value).toBe(
-      '1,000 ft',
-    );
-    expect(formatCloseBand(close(300, 1000), 'en', 'mile')?.value).toBe(
-      '1,000 ft–0.6 mi',
-    );
-    expect(formatCloseBand(close(1000, 2000), 'en', 'mile')?.value).toBe(
-      '0.6–1.2 mi',
-    );
-  });
-
-  it('has no words for them and never reads as "nearby"', () => {
-    expect(distanceBandWords(close(0, 300))).toBeNull();
-    expect(formatDistanceBand(close(300, 1000), 'de', 'kilometer')).toBe(
-      '300 m–1 km',
-    );
+  it('never formats a close band as a number (Product Owner, 2026-12-05)', () => {
+    for (const band of [close(0, 300), close(300, 1000), close(1000, 2000)]) {
+      for (const [locale, unit] of [
+        ['de', 'kilometer'],
+        ['en', 'kilometer'],
+        ['en', 'mile'],
+      ] as const) {
+        expect(formatDistanceBand(band, locale, unit)).toBeNull();
+      }
+    }
   });
 
   it('measures precisely and rounds on the device for a precise choice', async () => {
@@ -260,7 +244,7 @@ describe('fine bands for two precise positions', () => {
 });
 
 describe('distanceBandWords', () => {
-  it('puts each range band into words and leaves other bands as they are', () => {
+  it('puts each range band into words and leaves far bands as they are', () => {
     const range = (minKm: number, maxKm: number) =>
       distanceBandWords({ kind: 'RANGE', minKm, maxKm });
     expect(range(2, 5)).toBe('aroundCorner');

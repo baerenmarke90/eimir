@@ -17,7 +17,9 @@ Covered features:
 - multi-day date-only Plans (#1895);
 - a date proposal from a Wish (#1911) that Lea has not answered yet;
 - shared notes (#1969): a pinned note, a pinned note whose Wir tile shows only
-  the title, and a note with bullet entries.
+  the title, and a note with bullet entries;
+- the map and chapters on the map (#2461, #2502): more places with
+  coordinates, each linked to the moments that happened there.
 """
 
 from __future__ import annotations
@@ -34,13 +36,17 @@ from eimir.authorization import AuthorizationContext
 from eimir.collections import service as collection_service
 from eimir.collections.models import Collection, CollectionKind
 from eimir.core import clock
+from eimir.demo.assets import import_demo_asset, load_and_validate_assets
 from eimir.demo.service import DemoSeedResult
 from eimir.identity.models import Account
 from eimir.memories import service as memory_service
 from eimir.memories.models import Memory
+from eimir.places import service as place_service
+from eimir.places.models import Place
 from eimir.plans import service as plan_service
 from eimir.plans.models import Plan
 from eimir.profiles import service as profile_service
+from eimir.relations import service as relation_service
 from eimir.relationship import profile as relationship_profile
 from eimir.shared_notes import service as shared_note_service
 from eimir.shared_notes.models import SharedNote
@@ -56,10 +62,15 @@ ALEX_BIRTHDAY_DAYS_AGO = 43
 
 ANNIVERSARY_MEMORY_TITLE = "Unser Jahrestag am Fluss"
 BIRTHDAY_MEMORY_TITLE = "Geburtstagsfrühstück für Alex"
+OCCASION_MEMORY_ASSETS = {
+    ANNIVERSARY_MEMORY_TITLE: "memory-river-dusk",
+    BIRTHDAY_MEMORY_TITLE: "memory-birthday-cake",
+}
 
-# Fictional positions in two neighboring cities (about 34 km apart).
-LEA_POSITION = (50.9375, 6.9603)
-ALEX_POSITION = (51.2277, 6.7735)
+# Lea is at home in Saarbrücken; Alex is on a work trip in Trier this week
+# (about 70 km apart). Approximate public city-centre positions, no address.
+LEA_POSITION = (49.2354, 6.9969)
+ALEX_POSITION = (49.7560, 6.6400)
 POSITION_ACCURACY_METERS = 25.0
 
 SHOPPING_LIST_TITLE = "Wocheneinkauf"
@@ -80,13 +91,49 @@ SHOPPING_CURRENT_ITEMS = (
 )
 
 MULTI_DAY_PLAN_TITLE = "Wochenende in Hamburg"
+HAMBURG_PLACE_NAME = "Hamburger Hafen"
+
+# (written by Lea, name, description, latitude, longitude). Approximate public
+# positions; the map needs plausible points, never an exact address.
+MAP_PLACES = (
+    (
+        True,
+        "An der Saar",
+        "Unsere Bank am Ufer, nur ein paar Minuten von zu Hause.",
+        49.2318,
+        6.9975,
+    ),
+    (
+        False,
+        "Porta Nigra",
+        "Hier stehen wir jedes Mal, wenn wir in Trier sind.",
+        49.7597,
+        6.6439,
+    ),
+    (
+        False,
+        HAMBURG_PLACE_NAME,
+        "Fischbrötchen an den Landungsbrücken, so lange der Wind es zulässt.",
+        53.5457,
+        9.9666,
+    ),
+)
+# Place name to the titles of the moments that happened there.
+MAP_PLACE_MEMORIES = (
+    ("An der Saar", ("Unser erster Abend am Wasser", ANNIVERSARY_MEMORY_TITLE)),
+    ("Porta Nigra", ("Wochenendtrip nach Trier",)),
+    ("Stadtgarten", ("Picknick im Grünen", "Abendrunde im Regen")),
+    ("Alte Mühle", ("Spontaner Tagesausflug",)),
+    ("Waldsee", ("Ein Wochenende am Wasser", "Dieser Tag am See")),
+    ("Café am Markt", ("Pfannkuchen am Sonntag",)),
+    ("Kleines Programmkino", ("Filmabend auf dem Sofa",)),
+)
 # (written by Lea, title, body, pinned to Wir, the Wir tile shows the title only)
 SHARED_NOTE_EXAMPLES = (
     (
         False,
         "Wochenende am See",
-        "Treffpunkt um neun am Parkplatz. "
-        "Sonnencreme nicht vergessen, am Nachmittag soll es warm werden.",
+        "Treffpunkt um neun am Parkplatz. Wer zuerst da ist, holt Kaffee.",
         True,
         False,
     ),
@@ -177,24 +224,36 @@ def _ensure_occasion_memories(
             ANNIVERSARY_MEMORY_TITLE,
             "Picknickdecke, unser erster gemeinsamer Song und viel zu viel Kuchen.",
             anniversary,
+            OCCASION_MEMORY_ASSETS[ANNIVERSARY_MEMORY_TITLE],
         ),
         (
             result.alex_id,
             BIRTHDAY_MEMORY_TITLE,
-            "Kerzen auf den Pancakes und Kaffee im Bett. "
+            "Kerzen auf dem Kuchen und Kaffee im Bett. "
             "Alex hat so getan, als hätte er nichts geahnt.",
             alex_birthday,
+            OCCASION_MEMORY_ASSETS[BIRTHDAY_MEMORY_TITLE],
         ),
     )
-    for account_id, title, body, happened_on in examples:
+    assets = load_and_validate_assets()
+    for account_id, title, body, happened_on, asset_id in examples:
         if title in existing:
             continue
-        memory_service.create_memory(
+        context = _context(result, account_id)
+        memory = memory_service.create_memory(
             session,
-            _context(result, account_id),
+            context,
             title=title,
             body=body,
             happened_on=happened_on,
+        )
+        photo = import_demo_asset(session, context, assets.require(asset_id))
+        memory_service.replace_attachments(
+            session,
+            context,
+            memory.id,
+            expected_version=memory.version,
+            entries=[(photo.id, 0)],
         )
 
 
@@ -231,12 +290,55 @@ def _ensure_shopping_list(session: Session, result: DemoSeedResult) -> None:
         )
 
 
+def _ensure_map_places(session: Session, result: DemoSeedResult) -> None:
+    places = {
+        place.payload.name: place
+        for place in session.scalars(select(Place).where(Place.space_id == result.space_id))
+    }
+    for by_lea, name, description, latitude, longitude in MAP_PLACES:
+        if name in places:
+            continue
+        places[name] = place_service.create_place(
+            session,
+            _context(result, result.lea_id if by_lea else result.alex_id),
+            name=name,
+            description=description,
+            address=None,
+            latitude=latitude,
+            longitude=longitude,
+        )
+    memories = {
+        memory.payload.title: memory
+        for memory in session.scalars(select(Memory).where(Memory.space_id == result.space_id))
+    }
+    lea = _context(result, result.lea_id)
+    for name, titles in MAP_PLACE_MEMORIES:
+        place = places.get(name)
+        if place is None:
+            continue
+        for title in titles:
+            memory = memories.get(title)
+            if memory is None:
+                continue
+            relation_service.link(
+                session, lea, place.id, memory.id, relation_service.PLACE_MEMORIES
+            )
+
+
 def _ensure_multi_day_plan(
     session: Session, result: DemoSeedResult, *, reference_date: date
 ) -> None:
     exists = session.scalars(select(Plan).where(Plan.space_id == result.space_id)).all()
     if any(plan.payload.title == MULTI_DAY_PLAN_TITLE for plan in exists):
         return
+    hamburg = next(
+        (
+            place
+            for place in session.scalars(select(Place).where(Place.space_id == result.space_id))
+            if place.payload.name == HAMBURG_PLACE_NAME
+        ),
+        None,
+    )
     # The Friday two to three weeks after the reference date, through Sunday.
     first_day = reference_date + timedelta(days=(4 - reference_date.weekday()) % 7 + 14)
     plan_service.create_plan(
@@ -244,7 +346,7 @@ def _ensure_multi_day_plan(
         _context(result, result.alex_id),
         title=MULTI_DAY_PLAN_TITLE,
         description="Hafen, Fischbrötchen und abends ins Musical.",
-        place_id=None,
+        place_id=hamburg.id if hamburg is not None else None,
         planned_on=first_day,
         planned_until=first_day + timedelta(days=2),
     )
@@ -307,6 +409,7 @@ def ensure_feature_examples(
 ) -> None:
     """Idempotently add the recent-feature examples to the canonical demo Space."""
     _ensure_occasion_memories(session, result, reference_date=reference_date)
+    _ensure_map_places(session, result)
     _ensure_shopping_list(session, result)
     _ensure_multi_day_plan(session, result, reference_date=reference_date)
     _ensure_wish_date_proposal(session, result, reference_date=reference_date)

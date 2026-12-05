@@ -21,16 +21,17 @@ import type { PlanDetail } from '../api/generated/models/PlanDetail';
 import type { WishDetail } from '../api/generated/models/WishDetail';
 import { planListTitle } from '../client/discreetPlans';
 import { useFirstContentSettle } from '../client/firstContentSettle';
+import { useQuietHintWithTips } from '../client/firstVisitTips';
 import { formatCalendarDate } from '../client/formatRecency';
 import { groupPlanningOverviewPlans } from '../client/planningOverview';
 import { planScheduleLabel } from '../client/planningPresentation';
 import { usePrimaryTabActive } from '../client/primaryTabActive';
 import { usePrimaryTabPeeked } from '../client/primaryTabPeek';
 import { normalizeClientError } from '../client/problemDetails';
-import { useQuietHintWithTips } from '../client/firstVisitTips';
 import { useRootTabIntro } from '../client/rootTabIntro';
 import {
   appRoutePath,
+  DATE_IDEAS_ROUTE,
   MEMORY_CREATE_ROUTE,
   PLAN_CREATE_ROUTE,
   planDetailPath,
@@ -67,6 +68,8 @@ import { PlanCover } from './PlanCover';
 import { PlanningOccasions } from './PlanningOccasions';
 import { QuietHint } from './QuietHint';
 import './FirstContentSettle.css';
+import { type GuidedAnswers, hasDateIdeasFilter } from '../client/dateIdeas';
+import { matchWishFacts, wishFacts } from '../client/wishFacts';
 import { CollapsibleSearch } from './CollapsibleSearch';
 import {
   type PlanningScope,
@@ -75,19 +78,24 @@ import {
 } from './PlanningStatusScope';
 import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
+import {
+  WishesGuidedResult,
+  WishesGuideEntry,
+  type WishesGuideState,
+} from './WishesGuide';
 import { HiddenWishGroup } from './WishGameConcealment';
 import { WishOriginMark } from './WishJourney';
 import {
   CompletedWishList,
   OpenWishList,
   PlannedWishList,
-  WishSortMenu,
+  WishFilterMenu,
   WishTagFilter,
 } from './WishList';
 import { WishSelectionEntry } from './WishSelectionEntry';
 import './SharedPlanningPages.css';
 import './PlanningReference.css';
-import { FirstVisitTip } from './FirstVisitTip';
+import { FirstVisitTip, FirstVisitTipsOffer } from './FirstVisitTip';
 
 const PAGE_SIZE = 20;
 const JOURNEY_PAGE_SIZE = 100;
@@ -353,6 +361,28 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
   const [wishSearch, setWishSearch] = useState('');
   const [selectedWishTag, setWishTag] = useState<string | null>(null);
   const [wishSort, setWishSort] = useState<WishSort>('newest');
+  const [wishFactFilter, setWishFactFilter] = useState<GuidedAnswers>({});
+  // The guided entry (`dateIdeas.guided`, #2593): the guided result replaces the list.
+  const [wishGuide, setWishGuide] = useState<WishesGuideState | null>(null);
+  const wishGuideHeading = useRef<HTMLHeadingElement>(null);
+  const pendingWishGuide = useRef<GuidedAnswers | null>(null);
+  const focusWishGuideHeading = useRef(false);
+  const showsWishGuide = Boolean(wishGuide);
+  const focusWishGuideEntry = useRef(false);
+  useEffect(() => {
+    if (showsWishGuide && focusWishGuideHeading.current) {
+      focusWishGuideHeading.current = false;
+      wishGuideHeading.current?.focus({ preventScroll: true });
+    }
+    if (!showsWishGuide && focusWishGuideEntry.current) {
+      // Back on the list, the keyboard continues at the guided entry.
+      focusWishGuideEntry.current = false;
+      document
+        .getElementById(wishesPanelId)
+        ?.querySelector<HTMLElement>('.date-ideas-guide-entry')
+        ?.focus({ preventScroll: true });
+    }
+  }, [showsWishGuide, wishesPanelId]);
   // A primary selection opens the unfiltered Plans segment. Keep the original
   // choices for a cancelled swipe and for Back to the parked entry. A parked
   // panel nobody sees keeps its own view and reads nothing it did not before.
@@ -421,8 +451,11 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
         planningWishSearch: wishSearch,
         planningWishTag: selectedWishTag,
         planningWishSort: wishSort,
+        planningWishFacts: wishFactFilter,
+        planningWishGuide: wishGuide ?? undefined,
       }),
     [
+      wishGuide,
       activeSegment,
       wishStatus,
       planStatus,
@@ -430,6 +463,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       wishSearch,
       selectedWishTag,
       wishSort,
+      wishFactFilter,
       registerOriginMetadata,
     ],
   );
@@ -451,6 +485,8 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
         setWishSearch('');
         setWishTag(null);
         setWishSort('newest');
+        setWishFactFilter({});
+        setWishGuide(null);
       }
       return;
     }
@@ -460,6 +496,8 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
     setWishSearch(origin.planningWishSearch ?? '');
     setWishTag(origin.planningWishTag ?? null);
     setWishSort(origin.planningWishSort ?? 'newest');
+    setWishFactFilter(origin.planningWishFacts ?? {});
+    setWishGuide(origin.planningWishGuide ?? null);
     const segment = segmentForHash(location.hash) ?? origin.planningSegment;
     if (segment) setActiveSegment(segment);
     if (location.hash === '#experienced-plans') setPlanStatus('COMPLETED');
@@ -636,12 +674,18 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
   const openTags = wishStatus === 'OPEN' ? wishTags(visibleWishes) : [];
   // A remembered tag no open wish carries any more filters nothing.
   const wishTag = openTags.find((tag) => tag === selectedWishTag) ?? null;
-  const narrowed = Boolean(wishTag || wishSearch.trim());
+  // The quick-fact filter only applies to open wishes, like the order.
+  const factFilter = wishStatus === 'OPEN' ? wishFactFilter : {};
+  const narrowed = Boolean(
+    wishTag || wishSearch.trim() || hasDateIdeasFilter(factFilter),
+  );
   const hiddenWishes = narrowed ? [] : scopedWishes.filter(isHiddenDuringGame);
   const wishItems = sortOpenWishes(
     visibleWishes.filter(
       (wish) =>
         (!wishTag || hasWishTag(wish, wishTag)) &&
+        (!hasDateIdeasFilter(factFilter) ||
+          matchWishFacts(wishFacts(wish.facts), factFilter).kind === 'match') &&
         matchesPlanningSearch(wishSearch, wish.title, ...(wish.tags ?? [])),
     ),
     wishStatus === 'OPEN' ? wishSort : 'title',
@@ -670,7 +714,16 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       ...(plan.tags ?? []),
     ),
   );
-  const planGroups = groupPlanningOverviewPlans(planItems);
+  // Without a kept snapshot the plans wait for the hint's first read, so the
+  // hint above them never pushes them down later (layout shift).
+  const journeyPending =
+    planStatus === 'OPEN' &&
+    !planSearch.trim() &&
+    !journeyQuery.data &&
+    journeyQuery.isLoading;
+  const planGroups = groupPlanningOverviewPlans(
+    journeyPending ? [] : planItems,
+  );
   const hasPlans =
     planStatus === 'COMPLETED'
       ? planGroups.completed.length > 0
@@ -741,6 +794,8 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       planningWishSearch: wishSearch,
       planningWishTag: selectedWishTag,
       planningWishSort: wishSort,
+      planningWishFacts: wishFactFilter,
+      planningWishGuide: wishGuide ?? undefined,
       selectedKey,
     });
     void navigate(to, {
@@ -767,6 +822,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
   function showAllWishes() {
     setWishSearch('');
     setWishTag(null);
+    setWishFactFilter({});
     // The action goes with the empty result; keep the focus on the list's top.
     window.requestAnimationFrame(() =>
       (
@@ -825,6 +881,25 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       onClick: (event: MouseEvent<HTMLAnchorElement>) =>
         openFromOverview(event, to, segment, selectedKey),
     };
+  }
+
+  const activeWishGuide = wishStatus === 'OPEN' ? wishGuide : null;
+
+  /** A matching idea opens in the date ideas' guided result (#2593). */
+  function openGuidedIdea(ideaId: string, answers: GuidedAnswers) {
+    const taskOriginKey = captureOrigin({
+      planningSegment: 'wishes',
+      planningWishStatus: wishStatus,
+      planningWishSort: wishSort,
+      planningWishFacts: wishFactFilter,
+      planningWishGuide: wishGuide ?? undefined,
+    });
+    void navigate(DATE_IDEAS_ROUTE, {
+      state: {
+        ...(taskOriginKey ? { taskOriginKey } : {}),
+        dateIdeasGuide: { answers, featuredId: ideaId },
+      },
+    });
   }
 
   const wishLink = (to: string, selectedKey: string) =>
@@ -950,6 +1025,8 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       />
       {wishHint.tip ? (
         <FirstVisitTip tip={wishHint.tip} onDismiss={wishHint.dismissTip} />
+      ) : wishHint.offer ? (
+        <FirstVisitTipsOffer onAnswer={wishHint.answerOffer} />
       ) : null}
 
       <PlanenPanel
@@ -967,7 +1044,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
           value={planStatus}
           onChange={(status) => changeStatus('plans', status)}
         />
-        {plans.isLoading && !plans.data ? (
+        {(plans.isLoading && !plans.data) || journeyPending ? (
           <UiState kind="loading" title={t('states.loading.title')} />
         ) : null}
         {plans.error ? (
@@ -996,6 +1073,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
           </p>
         ) : null}
         {!plans.isLoading &&
+        !journeyPending &&
         !assemblingPlanSearch &&
         !plans.error &&
         !hasPlans ? (
@@ -1026,8 +1104,11 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
           </div>
         ) : null}
 
+        {/* The hint joins the plans: shown under their loading state it
+            jumped up when that state left (layout shift). */}
         {planStatus === 'OPEN' &&
         journeyHint &&
+        plans.data &&
         !planSearch.trim() &&
         !plans.error ? (
           <a
@@ -1156,7 +1237,12 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
             </ul>
           </section>
         ) : null}
-        {active && activeSegment === 'plans' && plans.hasNextPage ? (
+        {/* Hidden while the journey loads: with no rows above it, the
+            sentinel would sit in view and read a page nobody scrolled to. */}
+        {active &&
+        activeSegment === 'plans' &&
+        plans.hasNextPage &&
+        !journeyPending ? (
           <AutoLoadMore query={plans} className="tertiary compact-action">
             {plans.isFetchingNextPage
               ? t('m5s3.common.loadingMore')
@@ -1171,149 +1257,204 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
         labelledBy={wishesTabId}
         hidden={displayedSegment !== 'wishes'}
       >
-        <PlanningSearch
-          kind="wishes"
-          value={wishSearch}
-          onChange={setWishSearch}
-        />
-        {wishStatus === 'OPEN' && visibleWishes.length > 0 ? (
-          <WishSortMenu value={wishSort} onChange={setWishSort} />
-        ) : null}
-        <PlanningStatusScope
-          kind="wishes"
-          value={wishStatus}
-          onChange={(status) => changeStatus('wishes', status)}
-        />
-        {assemblingWishes ? null : (
-          <WishTagFilter
-            tags={openTags}
-            value={wishTag}
-            onChange={setWishTag}
-          />
-        )}
-        {wishStatus === 'OPEN' && !narrowed ? (
-          <WishSelectionEntry
-            api={apis.wishSelections}
-            apiBaseUrl={apiBaseUrl}
-            accountId={accountId}
-            spaceId={spaceId}
-            active={activeSegment === 'wishes'}
-          />
-        ) : null}
-        {(wishes.isLoading && !wishes.data) || assemblingWishes ? (
-          <UiState kind="loading" title={t('states.loading.title')} />
-        ) : null}
-        {wishes.error ? (
-          <ProblemState
-            error={wishes.error}
-            onRetry={() => void wishes.refetch()}
-          />
-        ) : null}
-        {wishes.data &&
-        (wishes.isCached ||
-          wishes.fetchStatus === 'paused' ||
-          (typeof navigator !== 'undefined' && navigator.onLine === false)) ? (
-          <OverviewCacheNotice
-            cachedAt={wishes.cachedAt ?? new Date(wishes.dataUpdatedAt)}
-          />
-        ) : null}
-        {narrowed && !wishes.isLoading && !assemblingWishes && !wishes.error ? (
-          <p
-            className={wishSearch.trim() ? 'planen-search-result' : 'sr-only'}
-            role="status"
-          >
-            {t('m5s3.overview.searchResults', { count: wishItems.length })}
-          </p>
-        ) : null}
-        {!wishes.isLoading &&
-        !assemblingWishes &&
-        !wishes.error &&
-        wishItems.length === 0 &&
-        hiddenWishes.length === 0 ? (
-          <div className="planen-empty-state">
-            <h2>
-              {t(
-                narrowed
-                  ? 'm5s3.overview.wishNoMatch'
-                  : wishStatus === 'COMPLETED'
-                    ? 'm5s3.overview.fulfilledWishesEmpty'
-                    : wishStatus === 'PLANNED'
-                      ? 'wishJourney.plannedEmpty'
-                      : 'm5s3.overview.wishesEmpty',
-              )}
-            </h2>
-            {narrowed ? (
-              <button
-                type="button"
-                className="tertiary"
-                onClick={showAllWishes}
-              >
-                {t('m5s3.overview.wishShowAll')}
-              </button>
-            ) : null}
-            {!narrowed && wishStatus === 'OPEN' ? (
-              <AddActionLink
-                className="first-step-action"
-                label={t('quietHints.firstWish')}
-                {...planningLinkProps(
-                  WISH_CREATE_ROUTE,
-                  'wishes',
-                  'planning-first-wish',
-                )}
+        {activeWishGuide ? (
+          (wishes.isLoading && !wishes.data) || assemblingWishes ? (
+            <UiState kind="loading" title={t('states.loading.title')} />
+          ) : (
+            <WishesGuidedResult
+              state={activeWishGuide}
+              onChange={setWishGuide}
+              onClose={() => {
+                focusWishGuideEntry.current = true;
+                setWishGuide(null);
+                window.scrollTo({ top: 0 });
+              }}
+              wishes={visibleWishes}
+              link={wishLink}
+              accountId={accountId}
+              spaceId={spaceId}
+              apiBaseUrl={apiBaseUrl}
+              accessToken={accessToken}
+              wishesApi={apis.wishes}
+              headingRef={wishGuideHeading}
+              onOpenIdea={openGuidedIdea}
+            />
+          )
+        ) : (
+          <>
+            <PlanningSearch
+              kind="wishes"
+              value={wishSearch}
+              onChange={setWishSearch}
+            />
+            {wishStatus === 'OPEN' && visibleWishes.length > 0 ? (
+              <WishFilterMenu
+                sort={wishSort}
+                onSortChange={setWishSort}
+                facts={wishFactFilter}
+                onFactsChange={setWishFactFilter}
               />
             ) : null}
-          </div>
-        ) : null}
-        {!assemblingWishes && wishItems.length && wishStatus !== 'OPEN' ? (
-          <div className="planen-wish-groups">
-            {wishStatus === 'COMPLETED' ? (
-              <CompletedWishList
-                wishes={wishItems}
-                link={wishLink}
-                spaceId={spaceId}
-                captureLink={renderCaptureLink}
+            <PlanningStatusScope
+              kind="wishes"
+              value={wishStatus}
+              onChange={(status) => changeStatus('wishes', status)}
+            />
+            {assemblingWishes ? null : (
+              <WishTagFilter
+                tags={openTags}
+                value={wishTag}
+                onChange={setWishTag}
               />
-            ) : (
-              <PlannedWishList wishes={plannedWishes} link={wishLink} />
             )}
-          </div>
-        ) : null}
-        {wishHint.activeId === PLAN_FROM_WISH_HINT ? (
-          <QuietHint
-            onDismiss={wishHint.dismiss}
-            action={
-              wishItems[0]
-                ? {
-                    to: wishDetailPath(wishItems[0].id),
-                    label: t('quietHints.tips.planFromWishAction'),
-                    selectedKey: wishItems[0].id,
-                  }
-                : undefined
-            }
-          >
-            {t('quietHints.tips.planFromWish')}
-          </QuietHint>
-        ) : null}
-        {!assemblingWishes &&
-        (wishItems.length || hiddenWishes.length) &&
-        wishStatus === 'OPEN' ? (
-          <div
-            className={
-              wishesSettle
-                ? 'planen-wish-groups first-content-settle'
-                : 'planen-wish-groups'
-            }
-          >
-            {wishItems.length ? (
-              <OpenWishList
-                wishes={wishItems}
-                link={wishLink}
+            {wishStatus === 'OPEN' && !narrowed ? (
+              <WishSelectionEntry
+                api={apis.wishSelections}
+                apiBaseUrl={apiBaseUrl}
                 accountId={accountId}
+                spaceId={spaceId}
+                active={activeSegment === 'wishes'}
               />
             ) : null}
-            <HiddenWishGroup wishes={hiddenWishes} />
-          </div>
-        ) : null}
+            {wishStatus === 'OPEN' && !narrowed && visibleWishes.length ? (
+              <WishesGuideEntry
+                showEntry
+                onComplete={(answers) => {
+                  pendingWishGuide.current = answers;
+                }}
+                onClosed={() => {
+                  // The result replaces the list once the sheet has gone,
+                  // so its heading can take the focus.
+                  const answers = pendingWishGuide.current;
+                  if (!answers) return;
+                  pendingWishGuide.current = null;
+                  focusWishGuideHeading.current = true;
+                  setWishGuide({ answers, offset: 0 });
+                }}
+              />
+            ) : null}
+            {(wishes.isLoading && !wishes.data) || assemblingWishes ? (
+              <UiState kind="loading" title={t('states.loading.title')} />
+            ) : null}
+            {wishes.error ? (
+              <ProblemState
+                error={wishes.error}
+                onRetry={() => void wishes.refetch()}
+              />
+            ) : null}
+            {wishes.data &&
+            (wishes.isCached ||
+              wishes.fetchStatus === 'paused' ||
+              (typeof navigator !== 'undefined' &&
+                navigator.onLine === false)) ? (
+              <OverviewCacheNotice
+                cachedAt={wishes.cachedAt ?? new Date(wishes.dataUpdatedAt)}
+              />
+            ) : null}
+            {narrowed &&
+            !wishes.isLoading &&
+            !assemblingWishes &&
+            !wishes.error ? (
+              <p
+                className={
+                  wishSearch.trim() ? 'planen-search-result' : 'sr-only'
+                }
+                role="status"
+              >
+                {t('m5s3.overview.searchResults', { count: wishItems.length })}
+              </p>
+            ) : null}
+            {!wishes.isLoading &&
+            !assemblingWishes &&
+            !wishes.error &&
+            wishItems.length === 0 &&
+            hiddenWishes.length === 0 ? (
+              <div className="planen-empty-state">
+                <h2>
+                  {t(
+                    narrowed
+                      ? 'm5s3.overview.wishNoMatch'
+                      : wishStatus === 'COMPLETED'
+                        ? 'm5s3.overview.fulfilledWishesEmpty'
+                        : wishStatus === 'PLANNED'
+                          ? 'wishJourney.plannedEmpty'
+                          : 'm5s3.overview.wishesEmpty',
+                  )}
+                </h2>
+                {narrowed ? (
+                  <button
+                    type="button"
+                    className="tertiary"
+                    onClick={showAllWishes}
+                  >
+                    {t('m5s3.overview.wishShowAll')}
+                  </button>
+                ) : null}
+                {!narrowed && wishStatus === 'OPEN' ? (
+                  <AddActionLink
+                    className="first-step-action"
+                    label={t('quietHints.firstWish')}
+                    {...planningLinkProps(
+                      WISH_CREATE_ROUTE,
+                      'wishes',
+                      'planning-first-wish',
+                    )}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            {!assemblingWishes && wishItems.length && wishStatus !== 'OPEN' ? (
+              <div className="planen-wish-groups">
+                {wishStatus === 'COMPLETED' ? (
+                  <CompletedWishList
+                    wishes={wishItems}
+                    link={wishLink}
+                    spaceId={spaceId}
+                    captureLink={renderCaptureLink}
+                  />
+                ) : (
+                  <PlannedWishList wishes={plannedWishes} link={wishLink} />
+                )}
+              </div>
+            ) : null}
+            {wishHint.activeId === PLAN_FROM_WISH_HINT ? (
+              <QuietHint
+                onDismiss={wishHint.dismiss}
+                action={
+                  wishItems[0]
+                    ? {
+                        to: wishDetailPath(wishItems[0].id),
+                        label: t('quietHints.tips.planFromWishAction'),
+                        selectedKey: wishItems[0].id,
+                      }
+                    : undefined
+                }
+              >
+                {t('quietHints.tips.planFromWish')}
+              </QuietHint>
+            ) : null}
+            {!assemblingWishes &&
+            (wishItems.length || hiddenWishes.length) &&
+            wishStatus === 'OPEN' ? (
+              <div
+                className={
+                  wishesSettle
+                    ? 'planen-wish-groups first-content-settle'
+                    : 'planen-wish-groups'
+                }
+              >
+                {wishItems.length ? (
+                  <OpenWishList
+                    wishes={wishItems}
+                    link={wishLink}
+                    accountId={accountId}
+                  />
+                ) : null}
+                <HiddenWishGroup wishes={hiddenWishes} />
+              </div>
+            ) : null}
+          </>
+        )}
         {activeSegment === 'wishes' && wishes.hasNextPage && wishes.error ? (
           <AutoLoadMore
             query={wishes}

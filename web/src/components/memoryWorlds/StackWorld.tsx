@@ -371,7 +371,13 @@ export function StackWorld({
       )
       .map((ghost) => ({ ...ghost, ghost: true })),
   ];
-  const order = (depth: Slot) => (depth === 'back' ? 3 : depth);
+  // The prints keep one DOM order for the whole visit (their place in the
+  // selection); `z-index` alone stacks the pile. Re-sorting them by depth
+  // made React move nodes on every swipe, and a moved node starts its
+  // style over: `@starting-style` hid every moved print for a frame (the
+  // flash) and its pose jumped instead of settling.
+  const position = new Map(entries.map((entry, at) => [entry.key, at]));
+  const domOrder = (key: string) => position.get(key) ?? count;
 
   return (
     <div className="memory-stack-world">
@@ -431,7 +437,7 @@ export function StackWorld({
         ))}
         {rendered
           .slice()
-          .sort((a, b) => order(b.depth) - order(a.depth))
+          .sort((a, b) => domOrder(a.entry.key) - domOrder(b.entry.key))
           .map(({ entry, depth, ghost }) => {
             const isTop = depth === 0 && !ghost;
             const travelling =

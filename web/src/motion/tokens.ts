@@ -28,6 +28,7 @@ export type DurationRole =
   | 'send-flight'
   | 'gesture-moment'
   | 'gesture-sequence'
+  | 'garden-flight'
   | 'connection-draw'
   | 'handwriting'
   | 'marker-sweep'
@@ -39,7 +40,12 @@ export type DurationRole =
   | 'stagger-item'
   | 'stagger-module'
   | 'ambient-rest'
-  | 'loading-cycle';
+  | 'loading-cycle'
+  | 'flight-landing'
+  | 'flight-landing-double'
+  | 'flight-tail'
+  | 'value-settle'
+  | 'trail-draw-max';
 
 export type EasingRole =
   | 'standard'
@@ -47,7 +53,8 @@ export type EasingRole =
   | 'exit'
   | 'playback'
   | 'travel'
-  | 'settle';
+  | 'settle'
+  | 'sheet';
 
 export type CountRole = 'ambient-repeat' | 'stagger-max-items';
 

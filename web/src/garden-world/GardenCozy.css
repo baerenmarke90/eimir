@@ -35,8 +35,11 @@
   --garden-paper: #efe3c8;
   --garden-hud-shadow: 0 6px 16px rgb(0 0 0 / 40%);
   /* The painted paper and wood dim to evening light on the dark app, so they
-     do not glare; ink and paper dim together and keep their contrast. */
+     do not glare; ink and paper dim together. */
   --garden-surface-dim: brightness(0.78) saturate(0.9);
+  /* The dimming narrows the gap between paper and the muted ink, so the
+     muted ink is deeper in Dark and keeps 4.5:1 as rendered. */
+  --garden-paper-muted: #5a4836;
 }
 
 /* The garden enters as the memory worlds do (memoryWorlds/WorldEnter): its
@@ -88,8 +91,8 @@
     var(--garden-paper) 55%,
     transparent 72%
   );
-  transition: filter calc(var(--duration-context) * 2) var(--easing-standard);
-  animation: eimir-motion-garden-pop-in calc(var(--duration-transition) * 2.3)
+  transition: filter var(--duration-garden-glow) var(--easing-standard);
+  animation: eimir-motion-garden-pop-in var(--duration-garden-pop-in)
     var(--duration-feedback) var(--easing-settle) both;
 }
 
@@ -246,6 +249,7 @@
   box-shadow: none;
   transition:
     transform var(--duration-feedback) var(--easing-exit),
+    scale var(--duration-feedback) var(--easing-standard),
     filter var(--duration-feedback) var(--easing-standard);
   filter: drop-shadow(0 5px 6px rgb(40 50 20 / 22%));
 }
@@ -303,7 +307,10 @@
   word-spacing: 0.1em;
   text-align: center;
   text-wrap: balance;
-  transition: transform var(--duration-transition) var(--easing-settle);
+  transition:
+    transform var(--duration-transition) var(--easing-settle),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
 .garden-cozy .garden-tools > button::before {
@@ -519,7 +526,6 @@
   inset-block-end: 0;
   inline-size: 2.6rem;
   block-size: 2.6rem;
-  will-change: transform, left;
   filter: drop-shadow(0 3px 3px rgb(40 30 20 / 25%));
 }
 
@@ -559,6 +565,18 @@
   --garden-book-gold: #f6dfa2;
   --garden-book-cream: #fbf1dc;
   --garden-book-cream-muted: #ead8b6;
+}
+
+/* The garden story sits on the painted paper in both themes, so its shared
+   app roles resolve to the paper palette: in Dark the app's light secondary
+   text and dark surfaces would otherwise land on light paper. */
+.garden-cozy .garden-history {
+  --color-text-secondary: var(--garden-paper-muted);
+  --color-surface: var(--garden-paper-tonal);
+  --color-surface-raised: var(--garden-paper-sunk);
+  --color-border-subtle: var(--garden-paper-line);
+
+  color: var(--garden-paper-ink);
 }
 
 :root .garden-game-page.garden-cozy .garden-journal {
@@ -746,6 +764,26 @@
   .garden-herbarium-unknown
   img {
   filter: grayscale(1) sepia(0.5) contrast(0.8) opacity(0.32);
+}
+
+/* Pressed flowers: the same cards, a line for who sent it and when. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium.garden-pressed
+  li {
+  aspect-ratio: auto;
+  padding-block-end: 0.75rem;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-pressed-sent {
+  color: var(--garden-paper-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-pressed-more {
+  justify-self: center;
 }
 
 /* What the garden discovered: postage stamps; secrets wait under a seal. */

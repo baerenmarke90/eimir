@@ -1,14 +1,25 @@
 import fs from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
 import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+  test,
+} from '@playwright/test';
+import AxeBuilder from '../support/axe';
+import { waitForSettledMotion } from '../support/settledMotion';
+import {
+  ACCOUNT_ID,
   bloom,
   capture,
   copy,
   expectReflow,
   fill,
+  GARDEN_PATH,
   gardenView,
   installMocks,
   openGarden,
+  PARTNER_ID,
 } from '../support/gardenFixture';
 
 /**
@@ -199,7 +210,7 @@ test('cozy garden at night with lanterns', async ({ page }, info) => {
   await capture(page, info, 'cozy-night-390.png');
 });
 
-test('the couple rests on the bench and plays a scene where the garden has room for it', async ({
+test('the couple rests in the front of the meadow and plays a scene where the garden has room for it', async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2026-12-02T11:00:00'));
@@ -219,10 +230,10 @@ test('the couple rests on the bench and plays a scene where the garden has room 
   await openGarden(page);
   await worldReady(page);
   const host = page.locator('[data-couple]');
-  await expect(host).toHaveAttribute('data-couple', 'sit');
+  await expect(host).toHaveAttribute('data-couple', 'grass');
   // Untouched, they stay seated: no scene plays by itself.
   await page.waitForTimeout(3000);
-  await expect(host).toHaveAttribute('data-couple', 'sit');
+  await expect(host).toHaveAttribute('data-couple', 'grass');
   const couple = page.getByRole('button', {
     name: copy.ambience.labels.couple,
   });
@@ -234,15 +245,282 @@ test('the couple rests on the bench and plays a scene where the garden has room 
   ]) {
     await couple.click();
     await expect(page.getByText(line)).toBeVisible();
-    await expect(host).not.toHaveAttribute('data-couple', 'sit');
+    await expect(host).not.toHaveAttribute('data-couple', 'grass');
     played.push((await host.getAttribute('data-couple')) ?? '');
-    // After the scene they sit down on the bench again.
-    await expect(host).toHaveAttribute('data-couple', 'sit', {
+    // After the scene they sit down in their place again.
+    await expect(host).toHaveAttribute('data-couple', 'grass', {
       timeout: 15_000,
     });
   }
   expect(played).toEqual(['dance', 'flower', 'swing']);
 });
+
+/** Fictional moments for the garden story: a gift with words, a watering
+ *  with a species detail, and a day both were there. */
+const HISTORY = {
+  items: [
+    {
+      key: 'seed-sent-1',
+      kind: 'SEED_SENT',
+      happenedOn: '2026-11-16',
+      actorId: PARTNER_ID,
+      senderId: PARTNER_ID,
+      species: 'POPPY',
+      words: 'MISS_YOU',
+      waiting: false,
+    },
+    {
+      key: 'watered-1',
+      kind: 'WATERED',
+      happenedOn: '2026-11-15',
+      actorId: ACCOUNT_ID,
+      senderId: ACCOUNT_ID,
+      species: 'STARFLOWER',
+    },
+    { key: 'shared-1', kind: 'SHARED_DAY', happenedOn: '2026-11-15' },
+  ],
+  nextCursor: null,
+  hasMore: false,
+};
+
+/** Saves an element screenshot as test output and, on request, as evidence. */
+async function shoot(
+  target: ReturnType<Page['getByTestId']>,
+  info: TestInfo,
+  name: string,
+  options: { style?: string } = {},
+) {
+  const output = info.outputPath(name);
+  await target.screenshot({ ...options, path: output });
+  if (process.env.VISUAL_EVIDENCE_DIR) {
+    fs.mkdirSync(process.env.VISUAL_EVIDENCE_DIR, { recursive: true });
+    fs.copyFileSync(output, `${process.env.VISUAL_EVIDENCE_DIR}/${name}`);
+  }
+}
+
+/**
+ * WCAG contrast as rendered, filters, opacity and overlays included: the
+ * element's own pixels, with its most common colour as the surface and the
+ * pixel that differs most from it as the ink.
+ */
+async function renderedContrast(page: Page, target: Locator) {
+  const png = (await target.screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No 2D canvas');
+    context.drawImage(image, 0, 0);
+    const { data: pixels } = context.getImageData(
+      0,
+      0,
+      image.width,
+      image.height,
+    );
+    const linear = (value: number) => {
+      const c = value / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    const counts = new Map<number, number>();
+    const luminances: number[] = [];
+    for (let index = 0; index < pixels.length; index += 4) {
+      const [r, g, b] = [pixels[index], pixels[index + 1], pixels[index + 2]];
+      luminances.push(
+        0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b),
+      );
+      // Quantized, so the paper's painted grain still counts as one surface.
+      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const [surfaceKey] = [...counts].sort((a, b) => b[1] - a[1])[0];
+    const surface = luminances.filter(
+      (_, index) =>
+        (((pixels[index * 4] >> 3) << 10) |
+          ((pixels[index * 4 + 1] >> 3) << 5) |
+          (pixels[index * 4 + 2] >> 3)) ===
+        surfaceKey,
+    );
+    const ground =
+      surface.reduce((sum, value) => sum + value, 0) / surface.length;
+    const ratio = (value: number) =>
+      (Math.max(value, ground) + 0.05) / (Math.min(value, ground) + 0.05);
+    const best = luminances.reduce(
+      (most, value) => Math.max(most, ratio(value)),
+      1,
+    );
+    return Math.round(best * 100) / 100;
+  }, png);
+}
+
+for (const { width, height, theme } of [
+  { width: 390, height: 844, theme: 'light' },
+  { width: 390, height: 844, theme: 'dark' },
+  { width: 1280, height: 800, theme: 'light' },
+  { width: 1280, height: 800, theme: 'dark' },
+] as const) {
+  test(`the garden story reads on the painted paper at ${width} px ${theme}`, async ({
+    page,
+  }, info) => {
+    await page.clock.setFixedTime(new Date('2026-11-16T10:30:00'));
+    await installMocks(page);
+    // Registered after the fixture's routes, so it answers the history first.
+    await page.route(
+      (url) => url.pathname === `${GARDEN_PATH}/history`,
+      (route) => route.fulfill({ json: HISTORY }),
+    );
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: theme });
+    await openGarden(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+    const story = page.getByTestId('garden-history');
+    await expect(story.getByTestId('garden-history-entry')).toHaveCount(3);
+    const detail = story.getByText(
+      fill(copy.history.speciesFromYou, {
+        species: copy.species.STARFLOWER.name,
+      }),
+    );
+    const words = story.getByText(
+      fill(copy.quoted, { words: copy.words.MISS_YOU }),
+    );
+    await expect(detail).toBeVisible();
+    await expect(words).toBeVisible();
+    await story.scrollIntoViewIfNeeded();
+    await expectReflow(page);
+    // The page enters with a cross-fade and the panels slide in; measure and
+    // capture the settled card, not a frame of the entrance.
+    await waitForSettledMotion(page);
+    await shoot(story, info, `garden-history-${width}-${theme}.png`);
+
+    // Contrast as rendered, with the Dark evening-light filter applied: each
+    // line of text against the paper or pill it sits on.
+    const rendered: { text: string; ratio: number }[] = [];
+    for (const line of await story
+      .locator(
+        'h2, .garden-history-intro, .garden-history-date, .garden-history-text > span',
+      )
+      .all()) {
+      rendered.push({
+        text: (await line.textContent())?.trim() ?? '',
+        ratio: await renderedContrast(page, line),
+      });
+    }
+    await info.attach('garden-history-rendered-contrast.json', {
+      body: JSON.stringify(rendered, null, 2),
+      contentType: 'application/json',
+    });
+    expect(rendered).toHaveLength(10);
+    for (const line of rendered) {
+      expect(line.ratio, line.text).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // WCAG contrast from the computed colours (before the filter): every
+    // line of text against the surface it sits on, and the flower marks and the thread as soft
+    // tones of the paper instead of the app's own (dark) surfaces.
+    const report = await story.evaluate((card) => {
+      const channels = (colour: string) => {
+        const match = /rgba?\(([^)]+)\)/u.exec(colour);
+        if (!match) throw new Error(`Unparsed colour ${colour}`);
+        const [r, g, b, a = 1] = match[1]
+          .split(/[\s,/]+/u)
+          .filter(Boolean)
+          .map(Number);
+        return { r, g, b, a };
+      };
+      const luminance = (colour: string) => {
+        const { r, g, b } = channels(colour);
+        const linear = (value: number) => {
+          const c = value / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      };
+      const ratio = (one: string, other: string) => {
+        const [high, low] = [luminance(one), luminance(other)].sort(
+          (a, b) => b - a,
+        );
+        return Math.round(((high + 0.05) / (low + 0.05)) * 100) / 100;
+      };
+      const surface = (element: Element) => {
+        for (
+          let node: Element | null = element;
+          node;
+          node = node.parentElement
+        ) {
+          const background = getComputedStyle(node).backgroundColor;
+          if (channels(background).a > 0) return background;
+        }
+        throw new Error('No opaque surface');
+      };
+      const paper = surface(card);
+      const text = [
+        ...card.querySelectorAll(
+          'h2, .garden-history-intro, .garden-history-date, .garden-history-text > span',
+        ),
+      ].map((element) => ({
+        text: element.textContent?.trim() ?? '',
+        ratio: ratio(getComputedStyle(element).color, surface(element)),
+      }));
+      const marks = [...card.querySelectorAll('.garden-history-mark')].map(
+        (mark) => ratio(getComputedStyle(mark).backgroundColor, paper),
+      );
+      const thread = [...card.querySelectorAll('.garden-history-entries')].map(
+        (list) =>
+          ratio(
+            getComputedStyle(list, '::before').borderInlineStartColor,
+            paper,
+          ),
+      );
+      return { text, marks, thread };
+    });
+    await info.attach('garden-history-contrast.json', {
+      body: JSON.stringify(report, null, 2),
+      contentType: 'application/json',
+    });
+    expect(report.text.length).toBeGreaterThanOrEqual(8);
+    for (const line of report.text) {
+      expect(line.ratio, line.text).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(report.marks).toHaveLength(3);
+    for (const mark of report.marks) expect(mark).toBeLessThan(1.5);
+    for (const line of report.thread) expect(line).toBeLessThan(1.5);
+
+    const axe = await new AxeBuilder({ page })
+      .include('[data-testid="garden-history"]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(axe.violations).toEqual([]);
+
+    if (width !== 390) return;
+    // 200% text on the phone: the story wraps instead of scrolling sideways.
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect(detail).toBeVisible();
+    await expect(words).toBeVisible();
+    await expectReflow(page);
+    const overflow = await story.evaluate((card) =>
+      [card, ...card.querySelectorAll('.garden-history-text > span')].some(
+        (element) => element.scrollWidth > element.clientWidth + 1,
+      ),
+    );
+    expect(overflow).toBe(false);
+    // The card is taller than the phone now; keep the fixed app chrome out of
+    // the evidence picture so it does not cover the card.
+    await page.evaluate(() => {
+      for (const element of document.querySelectorAll('body *')) {
+        if (/fixed|sticky/u.test(getComputedStyle(element).position)) {
+          element.setAttribute('data-evidence-hidden', '');
+        }
+      }
+    });
+    await shoot(story, info, `garden-history-390-${theme}-text-200.png`, {
+      style: '[data-evidence-hidden] { visibility: hidden !important; }',
+    });
+  });
+}
 
 test('cozy garden frame times on a simulated phone', async ({
   browser,

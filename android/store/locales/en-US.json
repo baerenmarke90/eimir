@@ -1,0 +1,19 @@
+{
+  "appLanguage": "en-US",
+  "joinButton": "Join as Lea",
+  "diaryTab": "Diary",
+  "memoriesTab": "Memories",
+  "featureGraphic": {
+    "tagline": "Your home for what connects you."
+  },
+  "captions": {
+    "today": "Your shared starting point",
+    "diary": "Your diary, sorted by month",
+    "memory": "Memories with photos, text and place",
+    "plan": "Collect wishes, make plans",
+    "lists": "Lists and notes for every day",
+    "story": "Your story with a countdown",
+    "garden": "A garden that grows with you",
+    "recaps": "Your month as a short film"
+  }
+}

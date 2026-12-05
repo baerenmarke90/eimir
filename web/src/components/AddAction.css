@@ -131,7 +131,9 @@ button.add-action[data-icon-only] {
   :is(button, a).add-action[data-floating-create] {
     transition:
       opacity var(--duration-transition) var(--easing-standard),
-      translate var(--duration-context) var(--easing-standard);
+      translate var(--duration-transition) var(--easing-standard),
+      scale var(--duration-feedback) var(--easing-standard),
+      filter var(--duration-feedback) var(--easing-standard);
   }
 
   :root[data-floating-create-tucked]

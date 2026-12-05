@@ -27,6 +27,7 @@ export type AppRouteIcon =
   | 'notifications'
   | 'people'
   | 'places'
+  | 'map'
   | 'collections'
   | 'notes'
   | 'media'

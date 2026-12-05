@@ -156,8 +156,10 @@ export function PlanNoteLinks({
   const preview: SharedNoteDetail | undefined = notes.find(
     (note) => note.id === previewId,
   );
-  if (!canManage && !linked.isPending && !linked.error && !notes.length)
-    return null;
+  // Outside editing the section exists only for linked items. A heading and
+  // loading line shown while the read is pending would collapse again for
+  // every plan without links and pull the comments up (layout shift).
+  if (!canManage && !linked.error && !notes.length) return null;
   return (
     <section
       ref={section}

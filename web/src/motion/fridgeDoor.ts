@@ -12,6 +12,8 @@
  * unchanged from the accepted prototype.
  */
 
+import { MEMORY_WORLD_EASING } from './memoryWorldEasing';
+
 /** Timings of the fridge door in ms. */
 export const FRIDGE_TIMING = Object.freeze({
   /** The magnet hops off the note that is opened. */
@@ -34,16 +36,16 @@ export const FRIDGE_TIMING = Object.freeze({
 const EASING = {
   hopUp: 'cubic-bezier(0.2, 0.7, 0.35, 1)',
   hopDown: 'cubic-bezier(0.55, 0, 0.85, 0.4)',
-  settle: 'cubic-bezier(0, 0, 0.58, 1)',
+  settle: MEMORY_WORLD_EASING.out,
   snapIn: 'cubic-bezier(0.6, 0, 0.9, 0.5)',
   snapOut: 'cubic-bezier(0.3, 0.6, 0.4, 1)',
   openTravel: 'cubic-bezier(0.3, 0.05, 0.2, 1)',
   openSettle: 'cubic-bezier(0.4, 0, 0.5, 1)',
-  sway: 'cubic-bezier(0.42, 0, 0.58, 1)',
+  sway: MEMORY_WORLD_EASING.inOut,
   closeLift: 'cubic-bezier(0.3, 0, 0.4, 1)',
   closeTravel: 'cubic-bezier(0.45, 0, 0.25, 1)',
-  fadeIn: 'cubic-bezier(0, 0, 0.58, 1)',
-  fadeOut: 'cubic-bezier(0.42, 0, 1, 1)',
+  fadeIn: MEMORY_WORLD_EASING.out,
+  fadeOut: MEMORY_WORLD_EASING.in,
 } as const;
 
 /** Offset and scale that put the card exactly over the note on the door. */

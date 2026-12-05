@@ -67,19 +67,11 @@
   --memory-scratch-bonus-ring: color-mix(in srgb, #f2c94c 80%, transparent);
   /* The dispenser: cherry enamel, chrome, brass, a glass window. */
   --memory-scratch-enamel: #c8473b;
-  --memory-scratch-enamel-light: #e2705f;
-  --memory-scratch-enamel-dark: #8e2a22;
-  --memory-scratch-enamel-shine: color-mix(in srgb, #fff 34%, transparent);
-  --memory-scratch-enamel-shade: color-mix(in srgb, #000 22%, transparent);
-  --memory-scratch-chrome: #e3e6e8;
-  --memory-scratch-chrome-mid: #a2a9ae;
-  --memory-scratch-chrome-dark: #5b6166;
+  /* Painted dispenser and paper (#2283): a shade over them at night. */
+  --memory-scratch-art-shade: transparent;
   --memory-scratch-metal-shade: color-mix(in srgb, #000 40%, transparent);
-  --memory-scratch-crank-shade: color-mix(in srgb, #000 35%, transparent);
   --memory-scratch-brass: #d8b45c;
   --memory-scratch-brass-dark: #8a6a24;
-  --memory-scratch-brass-glint: #fff6d8;
-  --memory-scratch-plate: #f1e6c8;
   --memory-scratch-slot: #24170f;
   --memory-scratch-slot-deep: color-mix(
     in srgb,
@@ -116,11 +108,7 @@
   --memory-scratch-card-grateful: #cbbda5;
   --memory-scratch-card-happy: #cbc29e;
   --memory-scratch-enamel: #9c3a30;
-  --memory-scratch-enamel-light: #b6544a;
-  --memory-scratch-enamel-dark: #5e1c16;
-  --memory-scratch-enamel-shine: color-mix(in srgb, #fff 18%, transparent);
-  --memory-scratch-chrome: #c9ced2;
-  --memory-scratch-plate: #cdbf9d;
+  --memory-scratch-art-shade: color-mix(in srgb, #000000 22%, transparent);
   --memory-scratch-roll-ring: color-mix(in srgb, #c4b898 70%, #4d3826);
   --memory-scratch-glass: color-mix(in srgb, #fff 18%, transparent);
   --memory-scratch-lamp: color-mix(in srgb, #ffd98a 16%, transparent);
@@ -152,11 +140,7 @@
     --memory-scratch-card-grateful: #cbbda5;
     --memory-scratch-card-happy: #cbc29e;
     --memory-scratch-enamel: #9c3a30;
-    --memory-scratch-enamel-light: #b6544a;
-    --memory-scratch-enamel-dark: #5e1c16;
-    --memory-scratch-enamel-shine: color-mix(in srgb, #fff 18%, transparent);
-    --memory-scratch-chrome: #c9ced2;
-    --memory-scratch-plate: #cdbf9d;
+    --memory-scratch-art-shade: color-mix(in srgb, #000000 22%, transparent);
     --memory-scratch-roll-ring: color-mix(in srgb, #c4b898 70%, #4d3826);
     --memory-scratch-glass: color-mix(in srgb, #fff 18%, transparent);
     --memory-scratch-lamp: color-mix(in srgb, #ffd98a 16%, transparent);
@@ -200,20 +184,12 @@
   inset: 0 0 12px;
   border-radius: 24px 24px 12px 12px;
   background:
-    radial-gradient(
-      110% 90% at 28% -10%,
-      var(--memory-scratch-enamel-shine),
-      transparent 52%
-    ),
     linear-gradient(
-      var(--memory-scratch-enamel-light),
-      var(--memory-scratch-enamel) 46%,
-      var(--memory-scratch-enamel-dark)
-    );
-  box-shadow:
-    inset 0 2px 0 var(--memory-scratch-enamel-shine),
-    inset 0 -3px 0 var(--memory-scratch-enamel-shade),
-    0 6px 12px var(--memory-scratch-shadow);
+      var(--memory-scratch-art-shade),
+      var(--memory-scratch-art-shade)
+    ),
+    url("./art/scratch-body.webp") 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 6px 6px var(--memory-scratch-shadow));
 }
 
 /* The name plate on top. */
@@ -229,40 +205,16 @@
   gap: 0 6px;
   inline-size: max-content;
   max-inline-size: calc(100% - 120px);
-  padding: 1px 14px 2px;
-  border: 1.5px solid var(--memory-scratch-brass-dark);
+  padding: 2.5px 15.5px 3.5px;
   border-radius: 6px;
-  background: linear-gradient(
-    var(--memory-scratch-plate),
-    color-mix(
-      in srgb,
-      var(--memory-scratch-plate) 88%,
-      var(--memory-scratch-brass-dark)
-    )
-  );
+  background:
+    linear-gradient(
+      var(--memory-scratch-art-shade),
+      var(--memory-scratch-art-shade)
+    ),
+    url("./art/scratch-plate.webp") 0 0 / 100% 100% no-repeat;
   color: var(--memory-scratch-ink);
   text-align: center;
-}
-.memory-scratch-disp-plate::before,
-.memory-scratch-disp-plate::after {
-  content: "";
-  position: absolute;
-  inset-block-start: calc(50% - 2px);
-  inline-size: 4px;
-  block-size: 4px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 35% 30%,
-    var(--memory-scratch-brass-glint),
-    var(--memory-scratch-brass) 50%,
-    var(--memory-scratch-brass-dark)
-  );
-}
-.memory-scratch-disp-plate::before {
-  inset-inline-start: 4px;
-}
-.memory-scratch-disp-plate::after {
-  inset-inline-end: 4px;
 }
 .memory-scratch-disp-plate-title {
   font-family: var(--font-display);
@@ -288,12 +240,12 @@
   block-size: 40px;
   padding: 3px;
   border-radius: 9px;
-  background: linear-gradient(
-    var(--memory-scratch-chrome),
-    var(--memory-scratch-chrome-mid) 55%,
-    var(--memory-scratch-chrome-dark)
-  );
-  box-shadow: 0 1px 2px var(--memory-scratch-metal-shade);
+  background:
+    linear-gradient(
+      var(--memory-scratch-art-shade),
+      var(--memory-scratch-art-shade)
+    ),
+    url("./art/scratch-window.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-scratch-disp-window::after {
   content: "";
@@ -382,19 +334,6 @@
   block-size: 11px;
   fill: var(--memory-scratch-pair-b);
 }
-/* The axle from the roll through the side to the crank. */
-.memory-scratch-disp-axle {
-  position: absolute;
-  inset-block-start: 48px;
-  inset-inline-end: 44px;
-  inline-size: 30px;
-  block-size: 8px;
-  border-radius: 4px;
-  background: linear-gradient(
-    var(--memory-scratch-chrome),
-    var(--memory-scratch-chrome-dark)
-  );
-}
 
 /* The heart crank on the axle: turns when a ticket comes out; tap to turn. */
 .memory-scratch-disp-crank {
@@ -404,52 +343,21 @@
   inline-size: 44px;
   block-size: 44px;
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 38% 32%,
-    var(--memory-scratch-chrome),
-    var(--memory-scratch-chrome-mid) 60%,
-    var(--memory-scratch-chrome-dark)
-  );
-  box-shadow: 0 2px 3px var(--memory-scratch-crank-shade);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .memory-scratch-disp-crank::after {
-  /* The hub. */
+  /* The painted disc, hub and heart handle, turning with the crank. */
   content: "";
   position: absolute;
-  inset: calc(50% - 5px);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 35% 30%,
-    var(--memory-scratch-brass-glint),
-    var(--memory-scratch-brass) 50%,
-    var(--memory-scratch-brass-dark)
-  );
-}
-.memory-scratch-disp-crank-arm {
-  position: absolute;
-  inset-block-start: 6px;
-  inset-inline-start: calc(50% - 2.5px);
-  inline-size: 5px;
-  block-size: calc(50% - 6px);
-  border-radius: 3px;
-  background: linear-gradient(
-    90deg,
-    var(--memory-scratch-chrome-dark),
-    var(--memory-scratch-chrome),
-    var(--memory-scratch-chrome-dark)
-  );
-}
-.memory-scratch-disp-crank-handle {
-  position: absolute;
-  inset-block-start: -4px;
-  inset-inline-start: calc(50% - 9px);
-  inline-size: 18px;
-  block-size: 17px;
-  fill: var(--memory-scratch-pair-b);
-  stroke: var(--memory-scratch-metal-shade);
-  stroke-width: 1.4;
+  inset: -8px 0 0;
+  background:
+    linear-gradient(
+      var(--memory-scratch-art-shade),
+      var(--memory-scratch-art-shade)
+    ),
+    url("./art/scratch-crank.webp") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
 }
 
 /* The slot with its serrated tear bar, overlapping the ticket's top edge. */
@@ -459,26 +367,24 @@
   inset-block-end: 4px;
   block-size: 12px;
   border-radius: 4px 4px 7px 7px;
-  background: linear-gradient(
-    var(--memory-scratch-slot),
-    var(--memory-scratch-slot-deep)
-  );
-  box-shadow: 0 1px 0 var(--memory-scratch-enamel-shine);
+  background:
+    linear-gradient(
+      var(--memory-scratch-art-shade),
+      var(--memory-scratch-art-shade)
+    ),
+    url("./art/scratch-mouth.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-scratch-disp-blade {
   position: absolute;
   inset-inline: -4px;
   inset-block-end: -8px;
   block-size: 11px;
-  background: linear-gradient(
-    var(--memory-scratch-chrome),
-    var(--memory-scratch-chrome-mid) 60%,
-    var(--memory-scratch-chrome-dark)
-  );
-  mask:
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
-    50% / 8px 100%;
-  filter: drop-shadow(0 1px 1px var(--memory-scratch-metal-shade));
+  background:
+    linear-gradient(
+      var(--memory-scratch-art-shade),
+      var(--memory-scratch-art-shade)
+    ),
+    url("./art/scratch-blade.webp") 0 0 / 100% 100% no-repeat;
 }
 
 /* ---------- Ticket track: tickets stack in one cell, clipped at the slot ---------- */
@@ -536,17 +442,16 @@
   padding: 22px 28px 40px;
   color: var(--memory-scratch-ink);
   background:
-    radial-gradient(
-      120% 70% at 50% 40%,
-      var(--memory-scratch-paper-glow),
-      transparent 70%
+    linear-gradient(
+      var(--memory-scratch-art-shade),
+      var(--memory-scratch-art-shade)
     ),
-    var(--memory-scratch-grain),
     repeating-linear-gradient(
       115deg,
       var(--memory-scratch-security-line) 0 1px,
       transparent 1px 5px
     ),
+    url("./art/scratch-paper.webp") 50% 50% / cover no-repeat,
     var(--memory-scratch-paper);
   /* Punched holes left and right, zig-zag perforations top and bottom. */
   mask:

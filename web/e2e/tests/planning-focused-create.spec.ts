@@ -1,25 +1,27 @@
-import { expectFloatingAddAction } from '../support/addAction';
-import { fulfillFreeEntitlements } from '../support/freeEntitlements';
-import { pickPlanDay } from '../support/planCalendar';
-import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
-import { fulfillEmptyPlanComments } from '../support/planComments';
-import { fulfillDefaultAppIcon } from '../support/appIcon';
-import AxeBuilder from '../support/axe';
-import { expect, test, type Page } from '@playwright/test';
-import de from '../../src/i18n/locales/de';
-import m5s3 from '../../src/i18n/locales/m5s3';
+import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import contextTags from '../../src/i18n/locales/contextTags';
+import de from '../../src/i18n/locales/de';
+import m5s3 from '../../src/i18n/locales/m5s3';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
+import germanFixture from '../fixtures/locales/de';
+import {
+  expectFloatingAddAction,
+  expectLabeledComposerTool,
+} from '../support/addAction';
+import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
+import { fulfillFreeEntitlements } from '../support/freeEntitlements';
 import {
   deleteViaMenu,
   editViaMenu,
   itemMenuTrigger,
 } from '../support/itemMenu';
+import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
+import { pickPlanDay } from '../support/planCalendar';
+import { fulfillEmptyPlanComments } from '../support/planComments';
 import { captureR3Evidence } from './r3-evidence';
-import { expectLabeledComposerTool } from '../support/addAction';
-import germanFixture from '../fixtures/locales/de';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
@@ -617,10 +619,98 @@ test('contextual Plan and Wish actions open directly and browser Back restores t
   await wishAction.click();
   await expect(page).toHaveURL(/\/plan\/wishes\/new$/);
   await expect(page.getByLabel(m5s3.wish.intentionLabel)).toBeEditable();
-  expect(await main.evaluate((element) => element.getAnimations().length)).toBe(
-    0,
+  // Reduced motion keeps only a short fade of the editor (Motion Contract M9).
+  await expect(main).toHaveAttribute('data-e2e-create-entries', '3');
+  await expect
+    .poll(() => main.evaluate((element) => element.getAnimations().length))
+    .toBe(0);
+});
+
+test('an add action raises its editor like a sheet, and Back lets it sink away', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await installPlanningMocks(page);
+  await signIn(page);
+  await page.goto('/plan');
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __taskMotion: string[] }).__taskMotion = seen;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const animation = animate.call(this, keyframes, options);
+      const element = this as HTMLElement;
+      const role = element.matches('.motion-task-exit-layer')
+        ? 'exit'
+        : element.matches('#main-content')
+          ? 'main'
+          : element.matches('#main-content > .page')
+            ? 'page'
+            : 'other';
+      const duration =
+        typeof options === 'number' ? options : options?.duration;
+      seen.push(`${role} ${JSON.stringify(keyframes)} ${duration}`);
+      return animation;
+    };
+  });
+  const motions = () =>
+    page.evaluate(
+      () => (window as unknown as { __taskMotion: string[] }).__taskMotion,
+    );
+
+  await page.getByRole('link', { name: m5s3.overview.addPlan }).click();
+  await expect(page).toHaveURL(/\/plan\/plans\/new$/);
+  // The editor page rises on the sheet curve while the surface fades up.
+  await expect
+    .poll(motions)
+    .toContain('page [{"top":"32px"},{"top":"0px"}] 280');
+  expect(await motions()).toContain('main [{"opacity":0},{"opacity":1}] 180');
+  // Focus is in the editor and typing never waits for the entrance.
+  expect(
+    await page.evaluate(
+      () => !!document.activeElement?.closest('#main-content > .page'),
+    ),
+  ).toBe(true);
+  const intention = page.getByLabel(m5s3.plan.intentionLabel);
+  await intention.fill('A picnic by the lake');
+  await expect(intention).toHaveValue('A picnic by the lake');
+  // It rests where it belongs, with nothing left running.
+  const main = page.locator('#main-content');
+  await expect
+    .poll(() =>
+      main.evaluate(
+        (element) => element.getAnimations({ subtree: true }).length,
+      ),
+    )
+    .toBe(0);
+  await expect(main).toHaveCSS('opacity', '1');
+
+  // Draft safety still guards the typed words before the editor may leave.
+  await page.goBack();
+  const discard = page.getByRole('alertdialog', {
+    name: taskBoundary.discardTitle,
+  });
+  await expect(discard).toBeVisible();
+  await discard
+    .getByRole('button', { name: taskBoundary.discardConfirm })
+    .click();
+  await expect(page).toHaveURL(/\/plan$/);
+  // The editor sinks away above the list, which then fades up; no sideways
+  // Back slide competes with it.
+  await expect
+    .poll(motions)
+    .toContain(
+      'exit [{"opacity":1,"translate":"0 0"},{"opacity":0,"translate":"0 32px"}] 180',
+    );
+  expect((await motions()).some((entry) => entry.includes('"left"'))).toBe(
+    false,
   );
-  await expect(main).toHaveAttribute('data-e2e-create-entries', '2');
+  await expect(page.locator('.motion-task-exit-layer')).toHaveCount(0);
+  await expect(main).toHaveCSS('opacity', '1');
+  await expect(
+    page.getByRole('link', { name: m5s3.overview.addPlan }),
+  ).toBeVisible();
 });
 
 test('an undated Plan is valid while optional context remains available', async ({

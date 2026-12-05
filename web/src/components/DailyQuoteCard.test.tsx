@@ -203,7 +203,7 @@ describe('DailyQuoteCard', () => {
         quote: {
           attributionRequired: false,
           authorDisplay: '',
-          categoryIds: ['motivation'],
+          categoryIds: ['general'],
           id: 'saying-de-simrock-001',
           locale: 'de',
           rightsClassification: 'PUBLIC_DOMAIN',

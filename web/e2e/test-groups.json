@@ -190,8 +190,13 @@
     },
     "app-tour.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 4,
-      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
+      "baselineTests": 5,
+      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03); on the demo instance Wir offers the tour once per browser session, opened only on request, and Start or Later retires the offer across reload (Product Owner 2026-12-04): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
+    },
+    "first-visit-tip-spacing.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 8,
+      "reason": "Feature-owned acceptance for the first-visit tip slot (Product Owner 2026-12-03): one content gap below the tip in block flow (Spielen, Menschen), in a grid without row gap (Listen) and in a grid with its own row gap that is not doubled (Orte); the games tip folds away with its gap; after the third Got it the same slot asks once whether to stop the tips, No more tips hides the next screen's tip and the question across reload, Keep showing keeps the tips without asking again. 320 px with 200 percent text: no overflow or clipping, both offer answers reachable, the gap scales with the token. 390 Light/Dark evidence screenshots. No always-run expansion."
     },
     "quiet-hints.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -227,8 +232,8 @@
     },
     "planning-focused-create.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "Focused Plan and Wish creation, draft safety, live route entry, and Back to the active Planning segment."
+      "baselineTests": 9,
+      "reason": "Focused Plan and Wish creation, draft safety, the rising create-task entry and its sinking exit, and Back to the active Planning segment."
     },
     "planning-reference.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -448,7 +453,7 @@
     },
     "memory-world-selection.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 15,
+      "baselineTests": 17,
       "reason": "Erinnerungswelten (#2283): per-person world choice with Free/Pro boundary, kept Pro world after downgrade, explicit save, reflow/accessibility of the world sheet, and the chosen world shown in Momente › Erinnerungen with its switch back to the setting."
     },
     "heart-hunt.spec.ts": {
@@ -543,18 +548,23 @@
     },
     "date-inspiration.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 12,
-      "reason": "Pro date inspiration and shared Pro paywall (#1892): Free hint without catalog read and deliberate context paywall with return, editorial catalog filters, adoption only through the existing Wish/Plan composers and Wish-to-Plan conversion, Account feature overview for Free and active Pro with keyboard and reduced-motion coverage, retry, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance."
+      "baselineTests": 17,
+      "reason": "Pro date inspiration and shared Pro paywall (#1892): Free hint without catalog read and deliberate context paywall with return, editorial catalog filters, adoption only through the existing Wish/Plan composers and Wish-to-Plan conversion, Account feature overview for Free and active Pro with keyboard and reduced-motion coverage, retry, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance; the guided three-question entry (`dateIdeas.guided`, #2582) with three answers, the three-idea result, adoption and return to the result, the hand-over to the ordinary filtered list, and 360/390/430/Expanded Light/Dark and reduced-motion reflow and axe acceptance."
     },
     "shared-wish-selection.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 16,
       "reason": "Explicit private favorites, authorized shared/zero-match/solo results, canonical Plan conversion and return, offline no-replay and Compact/Expanded theme/reflow acceptance for #1535; the one Wishes entry row, the composing hub with two sources, heart favourites and a manual choice among several common favourites (#1907 J1)."
     },
-    "wish-selection-date-ideas.spec.ts": {
+    "wishes-guided.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 8,
-      "reason": "Pro date ideas as typed candidates of the one shared selection (#465 within #1535): Free Wish-only round with the calm Pro hint and no catalog read, combined Wish/idea round, private choice and deliberate publication, common idea planned only through the existing composer with return, downgrade pause with a Wish-only replacement, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance."
+      "reason": "Wish quick facts and the guided three questions on Wishes (#2593): the filter symbol on Wishes with order and quick-fact filters, its count and reset through show all; own matching Wishes, the one-tap fill of a missing fact with If-Match, offline-disabled fill, the Free Pro line without catalog read, Pro idea previews opening the featured idea, inherited facts when an idea is saved, the quick facts tool on create and edit, return to the result and to all Wishes, and 390/1280 Light/Dark reflow and axe acceptance."
+    },
+    "wish-selection-date-ideas.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 13,
+      "reason": "Pro date ideas as typed candidates of the one shared selection (#465 within #1535): Free Wish-only round with the calm Pro hint and no catalog read, combined Wish/idea round, private choice and deliberate publication, common idea planned only through the existing composer with return, downgrade pause with a Wish-only replacement, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance; the guided three-question entry in pick mode (`dateIdeas.guided`, #2589) with the three-idea result, picking under the candidate limit, show others, the way back to the filtered list, and 390/Expanded Light/Dark and reduced-motion reflow and axe acceptance."
     },
     "automatic-recaps.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -726,8 +736,8 @@
     },
     "partner-location-settings.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 20,
-      "reason": "Feature-owned #1792 partner-distance acceptance: one-time start sheet after the push prompt (Not now remembered, OS permission only after Share distance), Settings › Relationship › Location & distance share/duration/Stop with body-only coordinates, calm Pro state with Stop for a stored share, Android prominent background disclosure before Allow all the time, and Compact/Expanded Light/Dark/large-text evidence. No always-run expansion."
+      "baselineTests": 18,
+      "reason": "Feature-owned #1792 partner-distance acceptance: one-time start sheet after the push prompt (Not now remembered, OS permission only after Share distance), Settings › Relationship › Location & distance share/duration/Stop with body-only coordinates, calm Pro state with Stop for a stored share, Android prominent background disclosure before Allow all the time, the More entry to the where-we-are map right after Places (setup while nothing is shared, the map once shared; PO 2026-12-05), and Compact/Expanded Light/Dark/large-text evidence. No always-run expansion."
     },
     "wir-opening-timeline.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -861,13 +871,18 @@
     },
     "garden-cozy.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "The painted garden world (cozy rework): the PixiJS world goes live, plants, visitors and features are named buttons over the canvas, planting and watering play through the world, night with lanterns, the couple resting and playing a scene only where the garden has room for it, reflow at 360/390 px and phone landscape in Light/Dark without console errors, and a frame-time budget on a simulated phone (DPR 3, 4x CPU)."
+      "baselineTests": 12,
+      "reason": "The painted garden world (cozy rework): the PixiJS world goes live, plants, visitors and features are named buttons over the canvas, planting and watering play through the world, night with lanterns, the couple resting and playing a scene only where the garden has room for it, reflow at 360/390 px and phone landscape in Light/Dark without console errors, a frame-time budget on a simulated phone (DPR 3, 4x CPU), and the garden story on the painted paper at 390 and 1280 px in Light/Dark with WCAG contrast from computed colours, axe and 200% text reflow at 390 px."
     },
     "garden-world-rules.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 7,
       "reason": "Feature-owned acceptance for the garden following the memory worlds' rules (Product Owner 2026-12-03): the app's own header with Back and a ⋮ menu holding the sound toggle and full screen instead of painted controls, the loading card cross-fading into the painted scene (instant with reduced motion), the evening light and dimmed painted panels in the dark theme, seed names that hyphenate instead of breaking mid-word, full screen closing back to the menu button, and Back returning to Games; 360/390/430 and Expanded 1280 in Light/Dark with reduced motion, axe and evidence screenshots. No always-run expansion."
+    },
+    "garden-meadow.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 9,
+      "reason": "Feature-owned acceptance for the garden meadow (Product Owner report 2026-12-04): the snowy winter garden with more plants than the meadow holds shows exactly its newest MEADOW_CAPACITY plants as buttons and the couple standing in their own place in the front of the meadow, looking into the garden (painted from behind; the garden has no bench); the garden book keeps the plants the meadow made room for as pressed flowers, newest first, a dozen at a time, and lists no bench; a called visitor's name hangs centred above the visitor and follows it while it moves; reflow and evidence at 360/390/430 and Expanded 1280 in Light/Dark with reduced motion. Placement bounds are covered by layout unit tests. No always-run expansion."
     },
     "diary-month-picker.spec.ts": {
       "disposition": "PR_CRITICAL",

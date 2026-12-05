@@ -46,7 +46,13 @@ export function useFloatingCreateScrollTuck(): void {
     let lastInputAt = Number.NEGATIVE_INFINITY;
     let frame = 0;
 
+    let current = root.hasAttribute(FLOATING_CREATE_TUCKED_ATTRIBUTE);
+    // Write the root attribute only when the state changes: every root
+    // attribute write invalidates style for the whole document, and the next
+    // `scrollY` read would force a layout on every scroll frame (#2548 P5).
     const setTucked = (tucked: boolean) => {
+      if (tucked === current) return;
+      current = tucked;
       if (tucked) root.setAttribute(FLOATING_CREATE_TUCKED_ATTRIBUTE, '');
       else root.removeAttribute(FLOATING_CREATE_TUCKED_ATTRIBUTE);
     };

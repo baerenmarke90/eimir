@@ -143,8 +143,10 @@ export function PlanCollectionLinks({
     });
   }
   const pending = disabled || mutation.isPending;
-  if (!canManage && !linked.isPending && !linked.error && !lists.length)
-    return null;
+  // Outside editing the section exists only for linked items. A heading and
+  // loading line shown while the read is pending would collapse again for
+  // every plan without links and pull the comments up (layout shift).
+  if (!canManage && !linked.error && !lists.length) return null;
   return (
     <section
       className="planen-section plan-collection-links"

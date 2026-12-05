@@ -1093,7 +1093,6 @@ function Dispenser({
             <span className="memory-scratch-roll-end" data-side="end" />
           </span>
         </span>
-        <span className="memory-scratch-disp-axle" />
       </span>
       <span
         className="memory-scratch-disp-crank"
@@ -1101,17 +1100,7 @@ function Dispenser({
         data-motion={crankMotion ?? undefined}
         aria-hidden="true"
         onClick={onCrank}
-      >
-        <span className="memory-scratch-disp-crank-arm" />
-        <svg
-          className="memory-scratch-disp-crank-handle"
-          viewBox="0 0 24 22"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d={heartPathIn(1, 1, 22, 20)} />
-        </svg>
-      </span>
+      ></span>
       <span className="memory-scratch-disp-mouth" aria-hidden="true">
         <span className="memory-scratch-disp-blade" />
       </span>

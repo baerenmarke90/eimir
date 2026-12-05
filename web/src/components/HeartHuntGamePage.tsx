@@ -753,7 +753,7 @@ function FoundPanel({
     trail.length,
     durationMs('sequence-beat'),
     durationMs('connection-draw'),
-    durationMs('gesture-sequence') * 2,
+    durationMs('trail-draw-max'),
   );
   const place = round.heart
     ? t(`games.heartHunt.places.${placeKey(round.heart)}`)

@@ -221,7 +221,6 @@ const games = {
     titles: {
       one: 'Unser Kunstwerk',
       two: 'Zwischen uns gemalt',
-      three: 'Kleine Kritzelei',
       four: 'Zwei Hände, ein Bild',
       five: 'Von hier nach dort',
       six: 'Unser Gekritzel',
@@ -497,10 +496,12 @@ const games = {
       lastBite: 'Wer überlässt dem anderen eher den letzten Bissen?',
       morningCoffee: 'Wer braucht morgens zuerst einen Kaffee oder Tee?',
       dessert: 'Wer bestellt eher noch einen Nachtisch?',
-      menuDecision: 'Wer braucht im Restaurant länger für die Auswahl?',
+      menuDecision:
+        'Wer möchte eher noch wissen, welchen Nachtisch es gibt, bevor ihr bestellt?',
       tasteOther: 'Wer probiert öfter vom Teller des anderen?',
       kitchenChaos: 'Wer hinterlässt beim Kochen mehr Chaos?',
-      picnic: 'Wer packt das bessere Picknick?',
+      picnic:
+        'Wer würde eher mit Snacks in der Tasche zu einem Spaziergang auftauchen?',
       secretRecipe: 'Wer hat das bessere Lieblingsrezept?',
       fridgeAtNight: 'Wer steht abends eher noch einmal vor dem Kühlschrank?',
       favouriteRestaurant: 'Wer bleibt lieber beim Lieblingsrestaurant?',
@@ -522,11 +523,13 @@ const games = {
       comforter: 'Wer tröstet eher mit einer Umarmung?',
       surprisePlanner: 'Wer plant lieber Überraschungen?',
       rememberDates: 'Wer merkt sich besondere Tage besser?',
-      loveYouFirst: 'Wer sagt öfter zuerst „Ich hab dich lieb“?',
+      loveYouFirst:
+        'Wer schickt eher aus dem Nichts ein „Musste gerade an dich denken“?',
       smallNotes: 'Wer hinterlässt eher kleine Botschaften?',
       listener: 'Wer hört geduldiger zu?',
       compliments: 'Wer macht öfter Komplimente?',
-      giftWrapping: 'Wer verpackt Geschenke liebevoller?',
+      giftWrapping:
+        'Wer sagt beim Einpacken eher: „Das bisschen Klebeband sieht man kaum“?',
       encourager: 'Wer macht dem anderen eher Mut?',
       photoOfUs: 'Wer macht öfter ein Foto von euch beiden?',
       songForUs: 'Wer schickt öfter ein Lied, das an euch erinnert?',
@@ -546,7 +549,8 @@ const games = {
       puns: 'Wer macht mehr Wortwitze?',
       facesInThings: 'Wer entdeckt eher Gesichter in Wolken oder Dingen?',
       nicknames: 'Wer erfindet mehr Spitznamen?',
-      giggles: 'Wer bekommt eher einen Lachanfall zur falschen Zeit?',
+      giggles:
+        'Wer muss eher schon lachen, bevor die Geschichte überhaupt angefangen hat?',
       trivia: 'Wer kennt mehr unnützes Wissen?',
       humming: 'Wer summt eher vor sich hin?',
       boardGames: 'Wer gewinnt eher bei Brettspielen?',
@@ -554,7 +558,8 @@ const games = {
       bookworm: 'Wer liest mehr?',
       outdoors: 'Wer will am Wochenende eher raus?',
       newHobby: 'Wer fängt eher ein neues Hobby an?',
-      playlist: 'Wer stellt die schöneren Playlists zusammen?',
+      playlist:
+        'Wer packt eher drei völlig verschiedene Lieder in dieselbe Playlist?',
       lazySunday: 'Wer genießt faule Sonntage mehr?',
       karaoke: 'Wer singt beim Karaoke eher mit?',
       crafts: 'Wer bastelt oder werkelt lieber?',
@@ -698,9 +703,9 @@ const games = {
       together: {
         swing:
           'Ihr zwei sitzt zusammen auf der Schaukel und habt euch heute Saatgut geschenkt',
-        tree: 'Ihr zwei sitzt zusammen auf einer Bank unter eurem Baum und habt euch heute Saatgut geschenkt',
-        bench:
-          'Ihr zwei sitzt zusammen auf einer Bank und habt euch heute Saatgut geschenkt',
+        tree: 'Ihr zwei sitzt zusammen unter eurem Baum und habt euch heute Saatgut geschenkt',
+        meadow:
+          'Ihr zwei sitzt zusammen im Gras und habt euch heute Saatgut geschenkt',
       },
       birdhouseLabel: 'Im Vogelhäuschen steckt ein Zettel von {{name}}',
       birdhouseStatus:
@@ -787,7 +792,6 @@ const games = {
       finds: {
         PATH: 'Ein Weg',
         POND: 'Ein Teich mit Seerosen',
-        BENCH: 'Eine Bank für euch zwei',
         TREE: 'Euer Baum',
         MORE_ROOM: 'Mehr Platz zum Pflanzen',
         BIRDHOUSE: 'Ein Vogelhäuschen',
@@ -804,6 +808,12 @@ const games = {
       book: 'Gartenbuch',
       bookPlants: 'Eure Pflanzen',
       bookFinds: 'Im Garten entdeckt',
+      bookPressed: 'Gepresste Blumen',
+      bookPressedHint:
+        'Ist die Wiese voll, macht die älteste Pflanze einer neuen Platz und kommt hierher.',
+      pressedSent: '{{name}}, {{date}}',
+      pressedMore_one: 'Eine ältere zeigen',
+      pressedMore_other: '{{count}} ältere zeigen',
       undiscovered: 'Noch nicht entdeckt',
       secret: 'Noch ein Geheimnis',
       bookFootnote:

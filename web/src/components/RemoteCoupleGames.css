@@ -146,8 +146,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .remote-game-pulse {
-    animation: eimir-motion-remote-game-pulse
-      calc(var(--duration-gesture-sequence) * 2) var(--easing-standard) infinite;
+    animation: eimir-motion-remote-game-pulse var(--duration-remote-game-pulse)
+      var(--easing-standard) infinite;
   }
 }
 

@@ -1,0 +1,14 @@
+eimir. Android 0.2.0-test.118
+
+- The garden stands firmly on its meadow: plants, tree, arch and animals stay on the painted island, the bench is gone, older plants move into the garden book as pressed flowers, and people and animals blend smoothly between their movements.
+- The moment cloud turns a bubble into its card in one continuous motion.
+- The photo album folds a turning page over in view instead of letting it vanish.
+- The stack no longer flashes when swiping, and every photo sits inside its print.
+- In the post, a read card travels visibly into the shoebox.
+- In the jar, a note comes out and is laid down in one smooth motion.
+- Every date idea has its own photo.
+- Clearer sign-up, verification and deletion emails with the eimir. logo.
+- Hardened Android backup, file sharing and app links.
+
+The product changes come from main at ef65cc8681b6f5c856e4862211d14b59d089248c.
+Install over test.117 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 118.

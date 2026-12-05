@@ -20,7 +20,16 @@ import { togetherSeat } from '../client/gardenAmbience';
 import type { SceneAmbience, SceneGrowth, ScenePlant } from './sceneTypes';
 import { useTranslation } from '../i18n';
 import type { Hit, Messenger, WorldState } from './engine';
-import { LAWN, plantSpot, pondSpot, seededRandom, tendedShare } from './layout';
+import {
+  FEATURES,
+  LAWN,
+  MEMORY_CORNER,
+  meadowPlants,
+  plantSpot,
+  pondSpot,
+  seededRandom,
+  tendedShare,
+} from './layout';
 import { useScene } from '../motion/scene';
 import { gardenAudio, type GardenCue } from './sound';
 import '../motion/garden.css';
@@ -66,6 +75,11 @@ export interface GardenWorldProps {
   gustKey: number;
   celebrationKey: number;
   lively: boolean;
+  /**
+   * A decorative preview that used up its visible time (`useAmbientRest`):
+   * the world holds its current frame and renders nothing more (M8).
+   */
+  resting?: boolean;
   label: string;
   look: WorldLook;
   growth: SceneGrowth;
@@ -136,9 +150,11 @@ function fallbackHits(
   box: { width: number; height: number },
   story?: StoryWorld,
 ): Hit[] {
+  // The same plants the painted meadow shows (the newest once it is full).
+  const shown = meadowPlants(plants);
   const share = tendedShare(
     unlocks,
-    plants.filter((p) => !p.inPond).map((p) => p.slot),
+    shown.filter((p) => !p.inPond).map((p) => p.slot),
   );
   const width = box.width || 360;
   const height = box.height || 420;
@@ -150,7 +166,7 @@ function fallbackHits(
     x: x * scale + width / 2,
     y: y * scale + height * 0.56,
   });
-  const hits: Hit[] = plants.map((plant) => {
+  const hits: Hit[] = shown.map((plant) => {
     const at = plant.inPond ? pondSpot(plant.slot) : plantSpot(plant.slot);
     const p = project(at.x, at.y);
     return {
@@ -163,7 +179,7 @@ function fallbackHits(
     };
   });
   (story?.memories ?? []).forEach((memory, index) => {
-    const p = project(-200 + index * 30, 130);
+    const p = project(MEMORY_CORNER.x + index * 30, MEMORY_CORNER.y);
     hits.push({
       id: memory.id,
       kind: 'memory',
@@ -195,9 +211,12 @@ function fallbackHits(
       height: 44,
     });
   };
-  if (unlocks.includes('TREE')) feature('tree', -250, -96);
-  if (unlocks.includes('POND')) feature('pond', 170, 70);
-  if (unlocks.includes('BIRDHOUSE')) feature('birdhouse', 300, -112);
+  if (unlocks.includes('TREE'))
+    feature('tree', FEATURES.tree.x, FEATURES.tree.y);
+  if (unlocks.includes('POND'))
+    feature('pond', FEATURES.pond.x, FEATURES.pond.y + 18);
+  if (unlocks.includes('BIRDHOUSE'))
+    feature('birdhouse', FEATURES.birdhouse.x, FEATURES.birdhouse.y);
   feature('cloud', 0, -LAWN.ry - 120);
   visitors.forEach((kind, index) => {
     const p = project(-LAWN.rx * 0.5 + index * 120, LAWN.ry * 0.6);
@@ -223,6 +242,7 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       gustKey,
       celebrationKey,
       lively,
+      resting = false,
       label,
       look,
       growth,
@@ -245,7 +265,10 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
     const [box, setBox] = useState({ width: 0, height: 0 });
     const [live, setLive] = useState(false);
     // The motion layer decides when the world may run (#2079 M4).
-    const scene = useScene(host, { active: lively, onScreen: !cover });
+    const scene = useScene(host, {
+      active: lively && !resting,
+      onScreen: !cover,
+    });
     // Whether the world may run now, for an engine that is still starting.
     const playable = useRef(false);
     playable.current = scene.playing && !growth.reduced;
@@ -381,7 +404,13 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       }
     };
     const [revealWords, setRevealWords] = useState(false);
+    /**
+     * A visitor's name, shown on a tap or a call. It hangs above the visitor
+     * and follows it while it moves (the engine reports the head point); the
+     * stored point only serves before the first layout.
+     */
     const [nameTag, setNameTag] = useState<{
+      kind: GardenAnimal;
       text: string;
       x: number;
       y: number;
@@ -618,6 +647,7 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       if (name) {
         const width = host.current?.clientWidth ?? 360;
         setNameTag({
+          kind: call.kind,
           text: name,
           x: width / 2,
           y: (host.current?.clientHeight ?? 400) * 0.55,
@@ -666,6 +696,11 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       ? hits
       : fallbackHits(plants, visitors, growth.unlocks, box, story);
     const plantById = new Map(plants.map((plant) => [plant.id, plant]));
+    const nameTagAt = nameTag
+      ? shownHits.find(
+          (hit) => hit.kind === 'visitor' && hit.id === nameTag.kind,
+        )?.head
+      : undefined;
 
     return (
       // biome-ignore lint/a11y/useSemanticElements: a canvas world, not a form group
@@ -747,9 +782,10 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
                       const name = growth.labels.name?.(kind);
                       if (name) {
                         setNameTag({
+                          kind,
                           text: name,
-                          x: hit.x + hit.width / 2,
-                          y: hit.y,
+                          x: hit.head?.x ?? hit.x + hit.width / 2,
+                          y: hit.head?.y ?? hit.y,
                         });
                         later(() => setNameTag(null), 2600);
                       }
@@ -844,7 +880,10 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
             className="garden-world-name"
             aria-hidden="true"
             data-testid="garden-name-tag"
-            style={{ left: `${nameTag.x}px`, top: `${nameTag.y}px` }}
+            style={{
+              left: `${nameTagAt?.x ?? nameTag.x}px`,
+              top: `${nameTagAt?.y ?? nameTag.y}px`,
+            }}
           >
             {nameTag.text}
           </span>

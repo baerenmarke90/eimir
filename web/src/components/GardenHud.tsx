@@ -10,10 +10,9 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { GardenFlight } from '../client/garden';
 import { messengerIcon } from '../garden-world/icons';
+import { run } from '../motion/run';
+import { durationMs, easing } from '../motion/tokens';
 import { PersonIdentity } from './PersonIdentity';
-
-/** The flight's base duration; the distance scales it (same as the page). */
-const FLIGHT_BASE_MS = 1400;
 
 export function GardenHud({
   bandRef,
@@ -41,34 +40,47 @@ export function GardenHud({
     const element = traveller.current;
     if (!flying || !element) return;
     setShown(true);
-    const duration = FLIGHT_BASE_MS * flight.durationScale;
-    const start = performance.now();
-    let frame = 0;
-    const [x0, x1] = flying.direction === 'toPartner' ? [0, 100] : [100, 0];
+    // The distance scales the flight's role (Motion Contract 4.8, M1); the
+    // page's landing timer reads the same role.
+    const duration = durationMs('garden-flight') * flight.durationScale;
     let hide = 0;
-    element.style.opacity = '1';
-    const step = (now: number) => {
-      const k = Math.min(1, (now - start) / duration);
-      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-      const x = x0 + (x1 - x0) * e;
-      const y = -Math.sin(e * Math.PI) * lift;
-      element.style.left = `${x}%`;
-      element.style.transform = `translate(-50%, ${y.toFixed(1)}px) scaleX(${flying.direction === 'toMe' ? -1 : 1})`;
-      element.dataset.flying = k < 1 ? flying.direction : '';
-      if (k < 1) frame = window.requestAnimationFrame(step);
-      else {
-        element.style.opacity = '0';
-        hide = window.setTimeout(() => setShown(false), 400);
-      }
+    let land = 0;
+    let animation: Animation | null = null;
+    const flip = flying.direction === 'toMe' ? -1 : 1;
+    const finish = () => {
+      element.dataset.flying = '';
+      element.style.opacity = '0';
+      hide = window.setTimeout(() => setShown(false), 400);
     };
     // A short beat after the band fades in, the messenger takes off.
     const takeOff = window.setTimeout(() => {
-      frame = window.requestAnimationFrame(step);
+      // The messenger crosses the band with `translate`, never `left` (M6),
+      // measured once at take-off; the arc rises with the same eased progress.
+      const span = element.parentElement?.getBoundingClientRect().width ?? 0;
+      const [x0, x1] = flying.direction === 'toPartner' ? [0, span] : [span, 0];
+      const pose = (e: number) =>
+        `translate(${(x0 + (x1 - x0) * e).toFixed(1)}px, ${(-Math.sin(e * Math.PI) * lift).toFixed(1)}px) translateX(-50%) scaleX(${flip})`;
+      const frames: Keyframe[] = [];
+      for (let i = 0; i <= 24; i += 1) frames.push({ transform: pose(i / 24) });
+      element.style.left = '0%';
+      element.style.opacity = '1';
+      element.dataset.flying = flying.direction;
+      // The messenger rests at its landing pose under the animation (M11).
+      element.style.transform = pose(1);
+      animation = run(element, frames, {
+        duration,
+        easing: easing('travel'),
+        channel: 'flight',
+        willChange: 'transform',
+      });
+      if (animation) animation.finished.then(finish, () => undefined);
+      else land = window.setTimeout(finish, duration);
     }, 250);
     return () => {
       window.clearTimeout(takeOff);
       window.clearTimeout(hide);
-      window.cancelAnimationFrame(frame);
+      window.clearTimeout(land);
+      animation?.cancel();
     };
   }, [flying, flight.durationScale, lift]);
 

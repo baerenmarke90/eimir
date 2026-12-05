@@ -125,10 +125,6 @@
   width: 100% !important;
 }
 
-.garden-scene-stack > .garden-scene {
-  will-change: transform;
-}
-
 .garden-scene-stack > .garden-scene-targets {
   position: relative;
   width: 100%;

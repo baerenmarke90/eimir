@@ -67,7 +67,8 @@
   transition:
     background var(--duration-feedback) var(--easing-standard),
     border-color var(--duration-feedback) var(--easing-standard),
-    transform var(--duration-feedback) var(--easing-standard);
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -84,8 +85,19 @@
   outline-offset: 2px;
 }
 
-.partner-quick-action:active:not(:disabled):not([aria-disabled="true"]) {
-  transform: scale(0.99);
+/* The shared token press for the buttons and the link alike (4.3). */
+.partner-quick-action:is(:active, [data-control-pressed]):not(:disabled):not(
+  [aria-disabled="true"]
+) {
+  filter: brightness(var(--control-pressed-brightness));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .partner-quick-action:is(:active, [data-control-pressed]):not(:disabled):not(
+    [aria-disabled="true"]
+  ) {
+    scale: var(--control-pressed-scale);
+  }
 }
 
 .partner-quick-action:disabled {

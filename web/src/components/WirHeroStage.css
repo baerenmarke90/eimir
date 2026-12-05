@@ -17,8 +17,44 @@
   --wir-stage-mark-height: 1.75rem;
   --wir-own-accent: var(--person-own-accent);
   --wir-partner-accent: var(--person-partner-accent);
+  /*
+   * The portraits lie on the stage like two pictures (Product Owner,
+   * 2026-12-05): each photo fills its ring, which sits on the photo's edge in
+   * the person's colour, and the photo with its ring casts one soft shadow
+   * tinted by that colour; a quiet sheen from the upper left gives it a light
+   * edge. The heart between them catches the same light. Nothing here moves.
+   */
+  --wir-portrait-ring-width: 3.5px;
+  --wir-portrait-shadow-contact: rgb(35 30 40 / 30%);
+  --wir-portrait-shadow-ambient: rgb(35 30 40 / 24%);
+  --wir-portrait-glow-share: 30%;
+  --wir-portrait-sheen: rgb(255 255 255 / 22%);
+  --wir-portrait-shade: rgb(25 35 62 / 18%);
+  --wir-heart-shadow-contact: rgb(35 30 40 / 22%);
+  --wir-heart-shadow-ambient: rgb(35 30 40 / 14%);
+  --wir-heart-sheen: rgb(255 255 255 / 50%);
+  --wir-heart-sheen-clear: rgb(255 255 255 / 0%);
   position: relative;
   margin-bottom: var(--space-section);
+}
+
+/* On a dark page the same depth needs deeper shadows to be seen at all. */
+:root[data-theme="dark"] .today-page .wir-stage {
+  --wir-portrait-shadow-contact: rgb(0 0 0 / 60%);
+  --wir-portrait-shadow-ambient: rgb(0 0 0 / 50%);
+  --wir-portrait-shade: rgb(0 0 0 / 38%);
+  --wir-heart-shadow-contact: rgb(0 0 0 / 50%);
+  --wir-heart-shadow-ambient: rgb(0 0 0 / 35%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .today-page .wir-stage {
+    --wir-portrait-shadow-contact: rgb(0 0 0 / 60%);
+    --wir-portrait-shadow-ambient: rgb(0 0 0 / 50%);
+    --wir-portrait-shade: rgb(0 0 0 / 38%);
+    --wir-heart-shadow-contact: rgb(0 0 0 / 50%);
+    --wir-heart-shadow-ambient: rgb(0 0 0 / 35%);
+  }
 }
 
 /* The page title repeats the active tab; the stage already names the couple. */
@@ -87,6 +123,59 @@
   box-shadow: 0 12px 26px var(--color-shadow-card);
 }
 
+.today-page .wir-stage .today-hero .partner-avatar-stack > * {
+  --wir-portrait-accent: var(--wir-own-accent);
+}
+
+.today-page .wir-stage .today-hero .partner-avatar-stack > :nth-child(2) {
+  --wir-portrait-accent: var(--wir-partner-accent);
+}
+
+/* The photo fills its ring's box, so the picture with its ring keeps the
+   size and place the ring had; the column, the line and the marks still
+   measure the portrait by --wir-avatar. The invitation stays as it was. */
+.today-page
+  .wir-stage
+  .today-hero
+  .partner-avatar-pair-hero
+  .partner-avatar:not(.partner-avatar-waiting) {
+  width: calc(var(--wir-avatar) + 2 * var(--wir-ring));
+  height: calc(var(--wir-avatar) + 2 * var(--wir-ring));
+  margin: calc(-1 * var(--wir-ring)) calc(-1 * var(--wir-ring))
+    calc(var(--space-1) - var(--wir-ring));
+  box-shadow:
+    0 3px 7px var(--wir-portrait-shadow-contact),
+    0 18px 34px var(--wir-portrait-shadow-ambient),
+    0 24px 48px -6px
+    color-mix(
+      in srgb,
+      var(--wir-portrait-accent) var(--wir-portrait-glow-share),
+      transparent
+    );
+}
+
+/* The light edge: a sheen from the upper left that turns into a soft shade
+   at the lower right, over the photo or the initials. */
+.today-page
+  .wir-stage
+  .today-hero
+  .partner-avatar-pair-hero
+  .partner-avatar:not(.partner-avatar-waiting)::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    120% 120% at 30% 22%,
+    var(--wir-portrait-sheen),
+    transparent 38%,
+    transparent 62%,
+    var(--wir-portrait-shade)
+  );
+  content: "";
+  pointer-events: none;
+}
+
 /* Each portrait's ring is its own element so it can draw itself. It ends
    where the arm of the heart line leaves: on the side facing the partner. */
 .today-page .wir-stage .today-hero .partner-avatar-stack > *::before {
@@ -100,6 +189,29 @@
   border-radius: 50%;
   content: "";
   pointer-events: none;
+}
+
+/* The ring lies on the photo's edge, so the two are one picture. */
+.today-page
+  .wir-stage
+  .today-hero
+  .partner-avatar-stack
+  > :not(.partner-avatar-waiting, :has(.partner-avatar-waiting))::before {
+  z-index: 3;
+  border-width: var(--wir-portrait-ring-width);
+}
+
+/* A portrait without adornments is its own column: its box already is the
+   ring's box, so the ring lies inside it instead of being clipped. */
+.today-page
+  .wir-stage
+  .today-hero
+  .partner-avatar-stack
+  > .partner-avatar:not(.partner-avatar-waiting)::before {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .today-page
@@ -256,15 +368,18 @@
 }
 
 .wir-bridge-line svg {
-  /* Same 32:28 ratio as the heart path (taken from the viewBox); the thin
-     outline keeps the fill, not the rim, as the heart's weight. The share of
-     the column keeps it clear of the portraits when the text is enlarged. */
+  /* Same 32:28 ratio as the heart path (taken from the viewBox). Its outline
+     is as firm as the portraits' rings and it casts the same soft shadow, so
+     the three lie on the stage together. The share of the column keeps it
+     clear of the portraits when the text is enlarged. */
   width: min(2.75rem, 55%);
   height: auto;
   flex: none;
   overflow: visible;
+  filter: drop-shadow(0 1px 1.5px var(--wir-heart-shadow-contact))
+    drop-shadow(0 5px 8px var(--wir-heart-shadow-ambient));
   fill: none;
-  stroke-width: 1.25;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -290,6 +405,19 @@
 .wir-bridge-moon-partner {
   fill: var(--wir-partner-accent);
   stroke: none;
+}
+
+.wir-bridge-moon-sheen {
+  stroke: none;
+}
+
+.wir-bridge-sheen-light {
+  stop-color: var(--wir-heart-sheen);
+}
+
+.wir-bridge-sheen-clear {
+  /* The sheen's own colour at no strength, so the fade never greys. */
+  stop-color: var(--wir-heart-sheen-clear);
 }
 
 .wir-bridge-moon-beat {

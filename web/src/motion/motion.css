@@ -683,3 +683,28 @@
     background-position: -50% 0;
   }
 }
+
+/*
+ * Create task exit (Replace `navigate` `task-close`, `taskEntry.ts`): the
+ * editor page that React has just removed sinks away and fades out once more
+ * in this viewport-sized layer, inert and hidden from assistive technology.
+ * The layer is fixed and viewport sized, so it is the containing block of the
+ * editor's fixed controls while it moves (they stay where they were); it lies
+ * below the shell's bars. The frame carries the page at its last place on
+ * screen. Durations and easings come from the script (M1); reduced motion
+ * keeps only a short fade.
+ */
+.motion-task-exit-layer {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  container: product-shell / inline-size;
+}
+
+.motion-task-exit-layer > .product-main {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+}

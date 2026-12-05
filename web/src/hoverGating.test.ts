@@ -48,6 +48,8 @@ type StyleRule = {
   /** The at-rule preludes around the rule, outermost first. */
   context: string[];
   line: number;
+  /** The declaration text of the rule, without nested rules. */
+  body: string;
 };
 
 /**
@@ -61,7 +63,12 @@ function styleRules(css: string): StyleRule[] {
     .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, blank);
 
   const rules: StyleRule[] = [];
-  const stack: { prelude: string; isAtRule: boolean }[] = [];
+  const stack: {
+    prelude: string;
+    isAtRule: boolean;
+    ruleIndex: number;
+    bodyStart: number;
+  }[] = [];
   let start = 0;
   let line = 1;
   let startLine = 1;
@@ -72,20 +79,26 @@ function styleRules(css: string): StyleRule[] {
     if (char === '{') {
       const prelude = text.slice(start, index).replace(/\s+/g, ' ').trim();
       const isAtRule = prelude.startsWith('@');
+      let ruleIndex = -1;
       if (!isAtRule && prelude) {
+        ruleIndex = rules.length;
         rules.push({
           selector: prelude,
           context: stack
             .filter((frame) => frame.isAtRule)
             .map((f) => f.prelude),
           line: startLine,
+          body: '',
         });
       }
-      stack.push({ prelude, isAtRule });
+      stack.push({ prelude, isAtRule, ruleIndex, bodyStart: index + 1 });
       start = index + 1;
       startLine = line;
     } else if (char === '}') {
-      stack.pop();
+      const frame = stack.pop();
+      if (frame && frame.ruleIndex >= 0) {
+        rules[frame.ruleIndex].body = text.slice(frame.bodyStart, index);
+      }
       start = index + 1;
       startLine = line;
     } else if (char === ';') {
@@ -145,5 +158,114 @@ describe('hover feedback applies to fine pointers only', () => {
       .map(({ file, rule }) => `${file}:${rule.line}  ${rule.selector}`);
 
     expect(bundled).toEqual([]);
+  });
+});
+
+describe('reduced motion drops the press scale of link cards', () => {
+  it('resets the scale of every link card that has a press', () => {
+    // Motion Contract 4.3: with reduced motion the pressed state stays
+    // visible (brightness) but nothing scales or travels.
+    const rules = styleRules(readStylesheets()['src/styles.css'] ?? '');
+    const press = rules.find(
+      (rule) =>
+        rule.context.length === 0 &&
+        rule.selector.endsWith('):is(:active, [data-control-pressed])') &&
+        !rule.selector.startsWith('button') &&
+        rule.body.includes('scale: var(--control-pressed-scale)'),
+    );
+    const pressClasses = press?.selector.match(/\.[a-z0-9-]+/g) ?? [];
+    expect(pressClasses.length).toBeGreaterThanOrEqual(10);
+
+    const resetSelectors = rules
+      .filter((rule) =>
+        rule.context.some((c) => /prefers-reduced-motion:\s*reduce/.test(c)),
+      )
+      .filter((rule) => /scale:\s*none/.test(rule.body))
+      .flatMap((rule) => rule.selector.match(/\.[a-z0-9-]+/g) ?? []);
+    const missing = pressClasses.filter(
+      (name) => !resetSelectors.includes(name),
+    );
+
+    expect(
+      missing,
+      'Add these classes to the reduced-motion `scale: none` reset in ' +
+        'styles.css (Motion Contract 4.3)',
+    ).toEqual([]);
+    // Product Owner decision #2450: rows in lists a finger scrolls show no
+    // press on touch contact.
+    expect(pressClasses).not.toContain('.settings-category-link');
+    expect(pressClasses).not.toContain('.more-destination');
+  });
+});
+
+describe('press feedback keeps its transition', () => {
+  // A component rule that declares its own `transition` replaces the shared
+  // button list, so a press without `scale` and `filter` there snaps in one
+  // frame. Exemptions name a file and a selector part with the reason.
+  const exempt: { file: string; selector: string; reason: string }[] = [
+    {
+      file: 'src/components/memoryWorlds/PhotoAlbumWorld.css',
+      selector: 'button.memory-album-end-action',
+      reason: 'printed on the page: the world sets `scale: none` on press',
+    },
+    {
+      file: 'src/components/memoryWorlds/RecordCrateWorld.css',
+      selector: 'button.memory-crate-speed-key',
+      reason: 'the crate keys opt out of the global press (`scale: none`)',
+    },
+  ];
+  // `(?!-)` keeps class names such as `.button-icon` (a descendant icon,
+  // not the pressed control) out of the element match.
+  const PRESSABLE =
+    /^(button|summary|\.button-link|\[role="button"\]|:is\(button, a\)\.add-action)|(^|[.:\]])\b(button|summary)\b(?!-)/;
+
+  /** The last compound of a selector; combinators inside `(...)` stay. */
+  function lastCompound(selector: string): string {
+    const text = selector.trim();
+    let depth = 0;
+    let start = 0;
+    for (let index = 0; index < text.length; index++) {
+      const char = text[index];
+      if (char === '(') depth++;
+      else if (char === ')') depth--;
+      else if (depth === 0 && /[\s>+~]/.test(char)) start = index + 1;
+    }
+    return text.slice(start);
+  }
+
+  it('lists scale in every own transition of a pressable control', () => {
+    const missing = allRules()
+      .filter(({ rule }) => /(^|[;\s])transition\s*:/.test(rule.body))
+      .filter(
+        ({ rule }) =>
+          !rule.context.some((c) => /prefers-reduced-motion:\s*reduce/.test(c)),
+      )
+      .filter(({ rule }) =>
+        rule.selector
+          .split(/,(?![^()]*\))/)
+          .map(lastCompound)
+          .some(
+            (compound) => PRESSABLE.test(compound) && !compound.includes('::'),
+          ),
+      )
+      .filter(({ rule }) => {
+        const value = rule.body.match(/(?:^|[;\s])transition\s*:\s*([^;]+)/);
+        return !/\b(scale|all|none)\b/.test(value?.[1] ?? '');
+      })
+      .filter(
+        ({ file, rule }) =>
+          !exempt.some(
+            (entry) =>
+              entry.file === file && rule.selector.includes(entry.selector),
+          ),
+      )
+      .map(({ file, rule }) => `${file}:${rule.line}  ${rule.selector}`);
+
+    expect(
+      missing,
+      'Add `scale var(--duration-feedback) var(--easing-standard)` and ' +
+        '`filter …` to this transition, or exempt it with a reason ' +
+        '(Motion Contract 4.3 press)',
+    ).toEqual([]);
   });
 });

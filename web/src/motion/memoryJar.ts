@@ -11,35 +11,81 @@
  * drawn slip's paper, its two flaps and its two attachments. The world owns
  * the elements and hands them in; a loop stops as soon as everything rests.
  * With reduced motion the world never starts any of this and shows each
- * result at once; only the slip pulled up by its tag still follows the
+ * result at once (the drawn slip fades into the page, `fadeInJarSlip`); only the slip pulled up by its tag still follows the
  * finger (direct manipulation, Motion Contract 4.6) and then lands at once.
- * The one-shot effects (the lid popping, the slip jumping
- * out, the unfolding on the stage, the drop back into the pile) and the
- * candle's ambient loops are CSS (`memory-worlds.css`, jar roles). The values
- * were tuned with the Product Owner in the accepted prototype and are kept
- * unchanged.
+ * The take-out (the slip rising out of the jar, turning towards the viewer
+ * and unfolding on the stage) and laying it down in the page are one sampled
+ * timeline each, played as Web Animations on transform and opacity
+ * (`JAR_REVEAL`, `playJarStage`). The other one-shot effects (the lid
+ * popping, the drop back into the pile) and the candle's ambient loops are
+ * CSS (`memory-worlds.css`, jar roles). The jar's values were tuned with the
+ * Product Owner in the accepted prototype and are kept unchanged.
  */
 
 import { GESTURE, rubberBand } from './gesture/follow';
+import { MEMORY_WORLD_EASING } from './memoryWorldEasing';
+import { run } from './run';
+
+/**
+ * One timeline for the whole take-out (#2283, Product Owner video
+ * 2026-12-04): the slip rises from its place in the pile through the jar's
+ * mouth, turns towards the viewer, grows onto the stage and unfolds there,
+ * top third first, the bottom third overlapping it, while the room dims and
+ * the slip's tag and diary tab appear. Every part plays on the same clock
+ * and the ranges overlap, so the slip never comes to rest in between. All
+ * of it is sampled here and handed to Web Animations as transform and
+ * opacity keyframes: the compositor plays it, a busy main thread cannot
+ * stall it, and it can be stopped at any point and continued from exactly
+ * there (`jarRevealAt`).
+ */
+export const JAR_REVEAL = Object.freeze({
+  /** The whole take-out in ms. */
+  duration: 1600,
+  /** Shares of the timeline: [start, end]. */
+  rise: Object.freeze([0, 0.56] as const),
+  scrim: Object.freeze([0.04, 0.4] as const),
+  top: Object.freeze([0.36, 0.8] as const),
+  bottom: Object.freeze([0.5, 0.94] as const),
+  shade: Object.freeze([0.78, 0.92] as const),
+  attach: Object.freeze([0.82, 1] as const),
+  /** Laying it down in the page in ms. */
+  close: 520,
+  /** How far a flap swings past flat before it settles, in deg. */
+  overshoot: 7,
+  /** How far the slip tips back as it tumbles out of the mouth, in deg. */
+  tumble: 38,
+  /** Keyframes per second of a sampled timeline. */
+  samplesPerSecond: 40,
+  /** Where in its range a flap swings furthest and lands (`jarFlapSwing`). */
+  flapPeak: 0.7,
+});
+
+/** When a flap of the take-out lands, in ms from its start. */
+function revealLand(flap: 'top' | 'bottom'): number {
+  const [start, end] = JAR_REVEAL[flap];
+  return Math.round(
+    JAR_REVEAL.duration * (start + JAR_REVEAL.flapPeak * (end - start)),
+  );
+}
 
 /** Timings of the Glas in ms (the CSS lengths are the jar roles). */
 export const JAR_TIMING = Object.freeze({
   /** The commit haptic as the lid jumps up. */
-  popHaptic: 300,
-  /** The slip jumps out (`--memory-jar-jump-delay` + `-duration`), then the stage opens. */
-  popToStage: 1400,
-  /** On the stage the top flap lands (`--memory-jar-top-delay` + `--memory-jar-unfold-duration`)… */
-  stageTopLand: 1860,
-  /** … then the bottom one (`--memory-jar-bottom-delay` + `--memory-jar-unfold-duration`). */
-  stageBottomLand: 2460,
-  /** Both flaps lie flat: the real sheet takes over. */
-  stageUnfolded: 2520,
-  /** The stage fades out (`--memory-jar-close-duration`). */
-  stageClose: 420,
-  /** From closing the stage until the page has settled and the slip goes back. */
-  stageToReturn: 760,
-  /** The page's slip is brought into view once the jar has shrunk. */
-  revealPage: 640,
+  popHaptic: 120,
+  /** The lid has lifted off the mouth: the slip starts to rise. */
+  popToStage: 180,
+  /** The take-out's top flap lands (`JAR_REVEAL`) … */
+  stageTopLand: revealLand('top'),
+  /** … then the bottom one. */
+  stageBottomLand: revealLand('bottom'),
+  /** The take-out rests: the real sheet takes over. */
+  stageUnfolded: JAR_REVEAL.duration,
+  /** The slip is laid down in the page (`JAR_REVEAL.close`). */
+  stageClose: JAR_REVEAL.close,
+  /** From laying the slip down until it goes back by itself. */
+  stageToReturn: JAR_REVEAL.close + 120,
+  /** With reduced motion the drawn slip fades into the page, at most `--duration-transition` (Motion Contract 4.2). */
+  calmFade: 180,
   /** Folding the whole slip when it is not pulled by hand. */
   fold: 1000,
   /** The folded slip flies into the jar's mouth. */
@@ -77,11 +123,6 @@ export const JAR_GEOMETRY = Object.freeze({
   mouthY: 30,
   /** The folded slip's width when it reaches the mouth. */
   mouthSlip: 38,
-  /** The neck a jumping slip passes, and where it leaves on the left. */
-  neckX: 92,
-  neckY: 92,
-  exitX: 62,
-  exitY: -34,
 });
 
 /** Half the free play of the slips inside the jar, in px. */
@@ -456,69 +497,352 @@ export function createJarDriver(
   };
 }
 
-/* ---------- The slip that jumps out, and the stage ---------- */
+/* ---------- The drawn slip: out of the jar, onto the stage and back down ---------- */
 
-/** A slip's box and turn inside the jar's artwork. */
-export interface JarSlipBox {
-  left: number;
-  top: number;
-  w: number;
-  h: number;
+/** The pose of the stage's slip, relative to its own place on the stage. */
+export interface JarSlipPose {
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  /** Turn in the screen plane, deg. */
   rot: number;
+  /** Tipped back about its horizontal axis, deg (0 faces the viewer). */
+  tilt: number;
 }
 
-/**
- * The jump of a slip (the `--memory-jar-*` values of the CSS jump): up
- * through the neck, then out on the left, where the tipped lid leaves the
- * mouth open.
- */
-export function jumpVars(slip: JarSlipBox): Record<string, string> {
-  const cx = slip.left + slip.w / 2;
-  const cy = slip.top + slip.h / 2;
-  return {
-    '--memory-jar-r0': `${slip.rot}deg`,
-    '--memory-jar-nx': `${JAR_GEOMETRY.neckX - cx}px`,
-    '--memory-jar-ny': `${JAR_GEOMETRY.neckY - cy}px`,
-    '--memory-jar-ax': `${JAR_GEOMETRY.exitX - cx}px`,
-    '--memory-jar-ay': `${JAR_GEOMETRY.exitY - cy}px`,
-  };
+/** Everything one moment of the take-out shows. */
+export interface JarRevealFrame {
+  pose: JarSlipPose;
+  /** The flaps' turns in deg: top from -180, bottom from 180, both to 0. */
+  top: number;
+  bottom: number;
+  scrim: number;
+  /** The shadow of the folded slip (0) or of the open sheet (1). */
+  shade: number;
+  attach: number;
 }
 
-/** Where the jumping slip was on screen, and how wide it was there. */
-export interface JarFlightStart {
+/** A box on screen: its centre and size. */
+export interface JarBox {
   cx: number;
   cy: number;
   w: number;
+  h: number;
+}
+
+/** The drawn slip in the pile, on screen: its box (unturned) and its turn. */
+export interface JarSlipOnScreen extends JarBox {
+  rot: number;
+}
+
+/** The way of one take-out, relative to the stage slip's centre. */
+export interface JarRevealPath {
+  from: JarSlipPose;
+  /** Bezier handles: up out of the mouth, then down onto the stage. */
+  c1: { x: number; y: number };
+  c2: { x: number; y: number };
+}
+
+const REST: JarSlipPose = Object.freeze({
+  x: 0,
+  y: 0,
+  sx: 1,
+  sy: 1,
+  rot: 0,
+  tilt: 0,
+});
+
+function mix(a: number, b: number, t: number) {
+  return a + (b - a) * t;
+}
+
+/** Where `t` is inside `[start, end]`, from 0 to 1. */
+function within(t: number, [start, end]: readonly [number, number]) {
+  return clamp((t - start) / (end - start), 0, 1);
+}
+
+/** Smooth start and end, no overshoot. */
+function smooth(t: number) {
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+/** Up and back down again: 0 at both ends, 1 halfway. */
+function arch(t: number) {
+  return t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t);
+}
+
+/** A soft start and a long, calm arrival (the rise). */
+function arrive(t: number) {
+  return 1 - (1 - t) ** 3 * (1 + 1.2 * t);
 }
 
 /**
- * The stage's slip flies in from where the jumping slip was (the
- * `--memory-jar-f*` values of the CSS flight); without a start it rises
- * from below, without a measured sheet from a third of the way down.
+ * A flap's swing from folded (0) to flat (1): it starts gently, swings a
+ * little past flat and settles, without a stop on the way.
  */
-export function stageFlightVars(
-  sheet: DOMRect | null,
-  start: JarFlightStart | null,
+export function jarFlapSwing(t: number): number {
+  const over = JAR_REVEAL.overshoot / 180;
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const peak = JAR_REVEAL.flapPeak;
+  if (t < peak) return (1 + over) * smooth(t / peak);
+  const v = (t - peak) / (1 - peak);
+  return 1 + over * Math.cos(1.5 * Math.PI * v) * (1 - v);
+}
+
+function bezier(p0: number, p1: number, p2: number, p3: number, t: number) {
+  const u = 1 - t;
+  return (
+    u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
+  );
+}
+
+/**
+ * The take-out's way: from the slip in the pile (or, unmeasured, from
+ * below the stage) up out of the jar's mouth and down onto the stage.
+ * `stage` is the open slip's place on the stage, `mouth` the jar's mouth
+ * on screen.
+ */
+export function jarRevealPath(
+  stage: JarBox,
+  slip: JarSlipOnScreen | null,
+  mouth: { x: number; y: number } | null,
   viewportHeight: number,
-): Record<string, string> {
-  let fx = 0;
-  let fy = viewportHeight * 0.35;
-  let fs = 0.14;
-  if (sheet && sheet.width > 0) {
-    const cx = sheet.left + sheet.width / 2;
-    const cy = sheet.top + sheet.height / 2;
-    if (start) {
-      fx = start.cx - cx;
-      fy = start.cy - cy;
-      fs = Math.max(0.05, start.w / sheet.width);
-    } else fy = viewportHeight - cy;
+): JarRevealPath {
+  const folded = stage.h / 3;
+  if (!slip || stage.w <= 0 || folded <= 0) {
+    const y = viewportHeight - stage.cy + folded;
+    return {
+      from: { x: 0, y, sx: 0.3, sy: 0.3, rot: -8, tilt: JAR_REVEAL.tumble },
+      c1: { x: 0, y: y * 0.4 },
+      c2: { x: 0, y: y * 0.1 },
+    };
   }
-  return {
-    '--memory-jar-fx': `${fx.toFixed(1)}px`,
-    '--memory-jar-fy': `${fy.toFixed(1)}px`,
-    '--memory-jar-fs': fs.toFixed(3),
-    '--memory-jar-fr': '-10deg',
+  const from: JarSlipPose = {
+    x: slip.cx - stage.cx,
+    y: slip.cy - stage.cy,
+    sx: Math.max(0.04, slip.w / stage.w),
+    sy: Math.max(0.04, slip.h / folded),
+    rot: slip.rot,
+    tilt: 0,
   };
+  const out = mouth ?? { x: slip.cx, y: slip.cy - 80 };
+  const lift = Math.max(48, (slip.cy - out.y) * 0.9);
+  return {
+    from,
+    // Straight up towards the mouth, and beyond it …
+    c1: { x: out.x - stage.cx, y: out.y - stage.cy - lift },
+    // … then it arrives on the stage from above.
+    c2: { x: 0, y: Math.min(0, out.y - stage.cy) - 40 },
+  };
+}
+
+/** The take-out at `t` (0 to 1). */
+export function jarRevealAt(path: JarRevealPath, t: number): JarRevealFrame {
+  const rise = within(t, JAR_REVEAL.rise);
+  const along = arrive(rise);
+  const grow = smooth(within(rise, [0.08, 1]));
+  const turn = smooth(rise);
+  const { from, c1, c2 } = path;
+  return {
+    pose: {
+      x: bezier(from.x, c1.x, c2.x, 0, along),
+      y: bezier(from.y, c1.y, c2.y, 0, along),
+      sx: mix(from.sx, 1, grow),
+      sy: mix(from.sy, 1, grow),
+      rot: mix(from.rot, 0, turn),
+      // It tips back as it tumbles out, then turns to face the viewer.
+      tilt:
+        mix(from.tilt, 0, turn) +
+        JAR_REVEAL.tumble * arch(smooth(within(rise, [0, 0.8]))),
+    },
+    top: 180 * (jarFlapSwing(within(t, JAR_REVEAL.top)) - 1),
+    bottom: 180 * (1 - jarFlapSwing(within(t, JAR_REVEAL.bottom))),
+    scrim: smooth(within(t, JAR_REVEAL.scrim)),
+    shade: smooth(within(t, JAR_REVEAL.shade)),
+    attach: smooth(within(t, JAR_REVEAL.attach)),
+  };
+}
+
+/**
+ * Laying the slip down: from wherever the take-out is (also halfway, when it
+ * was laid down early) onto its place in the page (`to`), unfolding the rest
+ * of the way while the room brightens. `s` runs from 0 to 1.
+ */
+export function jarLayDownAt(
+  start: JarRevealFrame,
+  to: JarSlipPose,
+  s: number,
+): JarRevealFrame {
+  const e = smooth(s);
+  const settle = smooth(clamp(s / 0.7, 0, 1));
+  const pose = start.pose;
+  return {
+    pose: {
+      x: mix(pose.x, to.x, e),
+      y: mix(pose.y, to.y, e),
+      sx: mix(pose.sx, to.sx, e),
+      sy: mix(pose.sy, to.sy, e),
+      rot: mix(pose.rot, to.rot, e),
+      tilt: mix(pose.tilt, to.tilt, e),
+    },
+    top: mix(start.top, 0, settle),
+    bottom: mix(start.bottom, 0, settle),
+    scrim: mix(start.scrim, 0, e),
+    shade: mix(start.shade, 1, settle),
+    attach: mix(start.attach, 1, settle),
+  };
+}
+
+/** The pose that puts the stage's slip onto `target` (its place in the page). */
+export function jarLayDownPose(
+  stage: JarBox,
+  target: JarBox | null,
+  turn: number,
+): JarSlipPose {
+  if (!target || stage.w <= 0) return { ...REST, y: 24, sx: 0.96, sy: 0.96 };
+  const k = target.w / stage.w;
+  return {
+    x: target.cx - stage.cx,
+    y: target.cy - stage.cy,
+    sx: k,
+    sy: k,
+    rot: turn,
+    tilt: 0,
+  };
+}
+
+/** The pose as one transform (always the same function list). */
+export function jarPoseTransform(pose: JarSlipPose): string {
+  return (
+    `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) ` +
+    `perspective(900px) rotateX(${pose.tilt.toFixed(2)}deg) ` +
+    `rotate(${pose.rot.toFixed(2)}deg) ` +
+    `scale(${pose.sx.toFixed(4)}, ${pose.sy.toFixed(4)})`
+  );
+}
+
+/** The stage's parts that the take-out moves. */
+export interface JarRevealParts {
+  scrim: HTMLElement | null;
+  paper: HTMLElement | null;
+  top: HTMLElement | null;
+  bottom: HTMLElement | null;
+  /** The shadow of the folded slip, and of the open sheet. */
+  shadeFolded: HTMLElement | null;
+  shadeOpen: HTMLElement | null;
+  attach: readonly HTMLElement[];
+}
+
+/** A playing timeline of the stage. */
+export interface JarStagePlay {
+  /** Where it is now, from 0 to 1. */
+  progress(): number;
+  /** True once every part rests at its end; false when it was cancelled. */
+  finished: Promise<boolean>;
+  /** Stops every part where it is, then drops the animations. */
+  cancel(): void;
+}
+
+function keyframesFor(
+  frameAt: (t: number) => JarRevealFrame,
+  count: number,
+): Record<string, Keyframe[]> {
+  const out: Record<string, Keyframe[]> = {
+    scrim: [],
+    paper: [],
+    top: [],
+    bottom: [],
+    shadeFolded: [],
+    shadeOpen: [],
+    attach: [],
+  };
+  for (let index = 0; index <= count; index += 1) {
+    const offset = index / count;
+    const frame = frameAt(offset);
+    out.scrim.push({ offset, opacity: frame.scrim });
+    out.paper.push({ offset, transform: jarPoseTransform(frame.pose) });
+    out.top.push({ offset, transform: `rotateX(${frame.top.toFixed(2)}deg)` });
+    out.bottom.push({
+      offset,
+      transform: `rotateX(${frame.bottom.toFixed(2)}deg)`,
+    });
+    out.shadeFolded.push({ offset, opacity: 1 - frame.shade });
+    out.shadeOpen.push({ offset, opacity: frame.shade });
+    out.attach.push({ offset, opacity: frame.attach });
+  }
+  return out;
+}
+
+/**
+ * Plays `frameAt` over `duration` on the stage's parts as one timeline of
+ * Web Animations (`fill: both`, so the last frame holds until the caller
+ * shows the same state by itself and cancels). Null without Web Animations
+ * or a duration: the caller shows the end at once.
+ */
+export function playJarStage(
+  parts: JarRevealParts,
+  frameAt: (t: number) => JarRevealFrame,
+  duration: number,
+): JarStagePlay | null {
+  const paper = parts.paper;
+  if (!(duration > 0) || !paper || typeof paper.animate !== 'function')
+    return null;
+  const count = Math.max(
+    8,
+    Math.round((duration / 1000) * JAR_REVEAL.samplesPerSecond),
+  );
+  const keyframes = keyframesFor(frameAt, count);
+  const targets: [HTMLElement | null, Keyframe[]][] = [
+    [parts.scrim, keyframes.scrim],
+    [paper, keyframes.paper],
+    [parts.top, keyframes.top],
+    [parts.bottom, keyframes.bottom],
+    [parts.shadeFolded, keyframes.shadeFolded],
+    [parts.shadeOpen, keyframes.shadeOpen],
+    ...parts.attach.map((el): [HTMLElement, Keyframe[]] => [
+      el,
+      keyframes.attach,
+    ]),
+  ];
+  // Created in one go, the parts start together on the next frame, after
+  // whatever the main thread still has to do for it (a mount, a layout):
+  // no part runs ahead of the others, and nothing is skipped.
+  const animations: Animation[] = [];
+  for (const [el, frames] of targets) {
+    if (!el) continue;
+    animations.push(
+      el.animate(frames, { duration, easing: 'linear', fill: 'both' }),
+    );
+  }
+  const first = animations[0];
+  return {
+    progress() {
+      const time = Number(first?.currentTime ?? duration);
+      return clamp(time / duration, 0, 1);
+    },
+    finished: Promise.all(animations.map((a) => a.finished)).then(
+      () => true,
+      () => false,
+    ),
+    cancel() {
+      for (const animation of animations) animation.cancel();
+    },
+  };
+}
+
+/**
+ * With reduced motion the drawn slip appears in the page with a calm
+ * crossfade instead of the take-out (opacity only, Motion Contract 4.2).
+ */
+export function fadeInJarSlip(el: HTMLElement | null): void {
+  run(el, [{ opacity: 0 }, { opacity: 1 }], {
+    duration: JAR_TIMING.calmFade,
+    easing: MEMORY_WORLD_EASING.soft,
+    channel: 'jar-calm-fade',
+    willChange: 'opacity',
+  });
 }
 
 /* ---------- Putting the slip back: it folds as it goes up ---------- */

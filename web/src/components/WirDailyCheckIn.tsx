@@ -16,7 +16,14 @@ import {
   DailyVibe,
   type DailyVibe as DailyVibeValue,
 } from '../api/generated/models/DailyVibe';
-import { dailyCheckInTodayQueryOptions } from '../client/dailyCheckIn';
+import {
+  dailyCheckInLiveRefreshOptions,
+  dailyCheckInTodayQueryOptions,
+} from '../client/dailyCheckIn';
+import {
+  usePrimaryTabActive,
+  usePrimaryTabReturn,
+} from '../client/primaryTabActive';
 import { ClientProblemError } from '../client/problemDetails';
 import { postSnackbar } from '../client/snackbar';
 import { refreshSpaceConfiguration } from '../client/spaceConfiguration';
@@ -1534,11 +1541,52 @@ export function useWirDailyCheckIn({
     panel,
     partnerBlock,
     announcement: (
-      <span className="sr-only" role="status" aria-live="polite">
-        {announcementText}
-      </span>
+      <>
+        <span className="sr-only" role="status" aria-live="polite">
+          {announcementText}
+        </span>
+        <DailyCheckInLiveRefresh
+          api={api}
+          accountId={account}
+          spaceId={spaceId}
+          enabled={active}
+        />
+      </>
     ),
   };
+}
+
+/**
+ * Repeats today's read while Wir is shown, and reads once when Wir is shown
+ * again (a kept tab does not mount again). Renders nothing; only it, not the
+ * Wir page, re-renders when the tab is shown or parked (#2548 P8).
+ */
+function DailyCheckInLiveRefresh({
+  api,
+  accountId,
+  spaceId,
+  enabled,
+}: {
+  api?: DailyCheckInsApi;
+  accountId: string;
+  spaceId: string;
+  enabled: boolean;
+}) {
+  const shown = usePrimaryTabActive();
+  const options = dailyCheckInLiveRefreshOptions(
+    api,
+    accountId,
+    spaceId,
+    shown,
+  );
+  const { refetch } = useQuery({
+    ...options,
+    enabled: options.enabled && enabled,
+  });
+  usePrimaryTabReturn(() => {
+    if (options.enabled && enabled) void refetch();
+  });
+  return null;
 }
 
 /**

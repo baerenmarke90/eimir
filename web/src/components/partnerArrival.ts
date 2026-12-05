@@ -112,7 +112,7 @@ export function startPartnerArrival(
           { transform: 'scale(1)' },
         ],
         {
-          duration: roles.context * 2,
+          duration: roles.landing,
           easing: roles.standard,
           channel: LANDING_CHANNEL,
         },
@@ -139,38 +139,51 @@ export function startPartnerArrival(
       return null;
     }
     pulseBadge(1.05);
-    const motion =
+    const motions =
       item.kind === 'energy'
-        ? run(
-            slot,
-            [
-              { clipPath: 'inset(0 100% 0 0)', opacity: 0 },
-              { clipPath: 'inset(0 0 0 0)', opacity: 1 },
-            ],
-            {
-              duration: roles.context * 1.5,
+        ? [
+            run(slot, [{ opacity: 0 }, { opacity: 1 }], {
+              duration: roles.valueSettle,
               easing: roles.standard,
               channel: LANDING_CHANNEL,
-            },
-          )
-        : run(
-            slot,
-            [
-              { transform: 'scale(0) rotate(-20deg)' },
-              { transform: 'scale(1.35) rotate(10deg)', offset: 0.5 },
-              { transform: 'scale(0.95) rotate(-6deg)', offset: 0.75 },
-              { transform: 'scale(1) rotate(0)' },
-            ],
-            {
-              duration: roles.context * 2,
-              easing: roles.standard,
-              channel: LANDING_CHANNEL,
-            },
-          );
-    moving.push(motion);
+            }),
+            // The level charges from the left on its filled layer (M6). One
+            // keyframe: it ends at the level the stylesheet gives the fill.
+            run(
+              slot.querySelector('.daily-energy-battery-fill'),
+              [{ transform: 'scaleX(0)' }],
+              {
+                duration: roles.valueSettle,
+                easing: roles.standard,
+                channel: LANDING_CHANNEL,
+              },
+            ),
+          ]
+        : [
+            run(
+              slot,
+              [
+                { transform: 'scale(0.9) rotate(-12deg)', opacity: 0 },
+                {
+                  transform: 'scale(1.12) rotate(6deg)',
+                  opacity: 1,
+                  offset: 0.5,
+                },
+                { transform: 'scale(1) rotate(0)', opacity: 1 },
+              ],
+              {
+                duration: roles.landing,
+                easing: roles.standard,
+                channel: LANDING_CHANNEL,
+              },
+            ),
+          ];
+    moving.push(...motions);
     pulseRing(layer, slot.getBoundingClientRect(), roles, 2.2);
     return {
-      done: (motion?.finished ?? Promise.resolve()).then(finish, finish),
+      done: Promise.all(
+        motions.map((motion) => motion?.finished ?? Promise.resolve()),
+      ).then(finish, finish),
       cancel,
     };
   }
@@ -185,7 +198,7 @@ export function startPartnerArrival(
           { transform: 'scale(1)' },
         ],
         {
-          duration: roles.context * 2,
+          duration: roles.landing,
           easing: roles.standard,
           channel: LANDING_CHANNEL,
         },
@@ -270,10 +283,10 @@ export function startPartnerArrival(
         farewell,
         [
           { transform: 'scale(1)', opacity: 1 },
-          { transform: 'scale(0)', opacity: 0 },
+          { transform: 'scale(0.9)', opacity: 0 },
         ],
         {
-          duration: roles.context / 2,
+          duration: roles.tail,
           easing: roles.standard,
           fill: 'forwards',
         },

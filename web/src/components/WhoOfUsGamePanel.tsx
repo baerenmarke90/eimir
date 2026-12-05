@@ -59,7 +59,7 @@ function ActiveWhoOfUsSessionView({
     const differentCount = snapshot.roundsPlayed - snapshot.agreementCount;
     return (
       <section
-        className="who-of-us-card who-of-us-finish eimir-motion-success"
+        className="who-of-us-card who-of-us-finish eimir-motion-success eimir-motion-success-card"
         aria-labelledby="who-of-us-finish-title"
       >
         <p className="eyebrow">{t('games.whoOfUs.finishEyebrow')}</p>

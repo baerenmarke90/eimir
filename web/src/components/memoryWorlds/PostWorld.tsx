@@ -92,6 +92,9 @@ export const POST_TIMING = Object.freeze({
   cardSettle: 1000,
   fileLift: 520,
   fileSink: 680,
+  /** The card lands when its sink transition has finished; without one to
+      track, this long after the clock. */
+  fileLandGrace: 160,
   /** After filing: a new letter drops through the slot, then the flag pops up. */
   deliveryPause: 520,
   slotLetter: 1100,
@@ -158,6 +161,8 @@ interface Filed {
   shift: number;
   /** 0 = picture side up, 1 = writing side up. */
   side: number;
+  /** A photo filed picture side up keeps showing its photo in the box. */
+  photo?: Entry;
 }
 
 interface CardGesture {
@@ -456,6 +461,63 @@ function clamp(value: number, min: number, max: number) {
 /** 0 = front, 1 = back, for any accumulated turn angle. */
 export function sideOf(turn: number) {
   return ((Math.round(turn / 180) % 2) + 2) % 2;
+}
+
+type Box = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+
+/**
+ * The carry poses of a card filed into the shoebox: hovering above the front
+ * wall, then resting on the floor exactly where `.memory-post-boxed` draws it.
+ *
+ * `rest` is the screen box of the card's wrapper, which stays at the resting
+ * place while the card is carried: the carry transform lives on a child, so
+ * any carry offset is already excluded. The poses are offsets from that
+ * resting place in the tilted mail layer, so the flight starts from wherever
+ * the card is drawn now and ends on the box floor.
+ */
+export function filingPoses({
+  rest,
+  box,
+  mouth,
+  width,
+  height,
+  tilt,
+  shift,
+}: {
+  rest: Box;
+  box: Box;
+  mouth: Pick<DOMRect, 'top'>;
+  /** The card's untransformed layout size. */
+  width: number;
+  height: number;
+  /** The filed card's own tilt and sideways shift. */
+  tilt: number;
+  shift: number;
+}): { hover: CarryPose; rest: CarryPose } {
+  const scale = (box.width * BOXED_WIDTH) / width;
+  const boxedHeight = scale * height;
+  const centerX = rest.left + rest.width / 2;
+  const centerY = rest.top + rest.height / 2;
+  const targetX = box.left + box.width / 2 + shift;
+  // Resting on the floor of the box, exactly like `.memory-post-boxed`.
+  const restY = box.top + box.height - BOXED_FLOOR - boxedHeight / 2;
+  // Hovering just above the front wall before it sinks in.
+  const hoverY = mouth.top + 4 - boxedHeight / 2;
+  // The card moves inside the tilted mail layer: turn screen offsets back.
+  const angle = (-MAIL_TILT * Math.PI) / 180;
+  const local = (dx: number, dy: number) => ({
+    x: dx * Math.cos(angle) - dy * Math.sin(angle),
+    y: dx * Math.sin(angle) + dy * Math.cos(angle),
+  });
+  const turn = tilt - MAIL_TILT;
+  return {
+    hover: {
+      ...local(targetX - centerX, hoverY - centerY),
+      r: turn + 2.5,
+      s: scale,
+    },
+    rest: { ...local(targetX - centerX, restY - centerY), r: turn, s: scale },
+  };
 }
 
 /** The suppress-click flag that follows a drag, reset shortly after. */
@@ -1451,7 +1513,6 @@ export function PostWorld({
     carrySettle.current?.stop();
     carrySettle.current = null;
     cardWriter.current?.flush();
-    const carried = carryPose.current;
     const wrapper = cardRef.current;
     const card = wrapper?.getBoundingClientRect();
     const box = shoeboxRef.current?.getBoundingClientRect();
@@ -1471,6 +1532,8 @@ export function PostWorld({
           tilt,
           shift,
           side: filedSide,
+          photo:
+            current.kind === 'photo' && filedSide === 0 ? current : undefined,
         },
       ]);
       setCarry(null);
@@ -1501,59 +1564,78 @@ export function PostWorld({
       setAnnouncement(t('memoryWorlds.post.announce.filedNew'));
       return;
     }
+    // Measured now, at the start of the flight, from the card's resting
+    // place (the wrapper; the carry offset lives on its child) to the box.
     // Unrotated card size; the bounding box includes the mail tilt.
-    const width = wrapper.offsetWidth;
-    const height = wrapper.offsetHeight;
-    const scale = (box.width * BOXED_WIDTH) / width;
-    const boxedHeight = scale * height;
-    const centerX = card.left + card.width / 2;
-    const centerY = card.top + card.height / 2;
-    const targetX = box.left + box.width / 2 + shift;
-    // Resting on the floor of the box, exactly like `.memory-post-boxed`.
-    const restY = box.bottom - BOXED_FLOOR - boxedHeight / 2;
-    // Hovering just above the front wall before it sinks in.
-    const hoverY = mouth.top + 4 - boxedHeight / 2;
-    // The card moves inside the tilted mail layer: turn screen offsets back.
-    const angle = (-MAIL_TILT * Math.PI) / 180;
-    const local = (dx: number, dy: number) => ({
-      x: dx * Math.cos(angle) - dy * Math.sin(angle),
-      y: dx * Math.sin(angle) + dy * Math.cos(angle),
+    const { hover, rest } = filingPoses({
+      rest: card,
+      box,
+      mouth,
+      width: wrapper.offsetWidth,
+      height: wrapper.offsetHeight,
+      tilt,
+      shift,
     });
-    // The measured card is drawn at its carry offset: add it back, since the
-    // offsets below are relative to the card's resting place.
-    const toHover = local(targetX - centerX, hoverY - centerY);
-    const toRest = local(targetX - centerX, restY - centerY);
-    const hover = { x: toHover.x + carried.x, y: toHover.y + carried.y };
-    const rest = { x: toRest.x + carried.x, y: toRest.y + carried.y };
-    const restTurn = tilt - MAIL_TILT;
     setNear(false);
     nearRef.current = false;
     setPhase('filing');
-    setCarry({ ...hover, r: restTurn + 2.5, s: scale, mode: 'lift' });
-    later(
-      () => setCarry({ ...rest, r: restTurn, s: scale, mode: 'sink' }),
-      POST_TIMING.fileLift,
-    );
+    setCarry({ ...hover, mode: 'lift' });
+    // The card lands when its sink transition has really finished (Web
+    // Animations API), so the filed card replaces it in the very same place
+    // (no jump or pop). A `transitionend` would not do: the lift's own end
+    // event can arrive after the sink has started.
+    let landed = false;
+    let tracked = false;
+    const carryElement = carryRef.current;
     later(() => {
+      setCarry({ ...rest, mode: 'sink' });
+      requestAnimationFrame(() => {
+        if (landed || typeof carryElement?.getAnimations !== 'function') return;
+        const sink = carryElement
+          .getAnimations()
+          .find(
+            (animation) =>
+              'transitionProperty' in animation &&
+              animation.transitionProperty === 'transform',
+          );
+        if (!sink) return;
+        tracked = true;
+        // Finished, or cancelled by a restyle: the card lands where it is
+        // drawn; a closed world lands nothing.
+        const settled = () => {
+          if (carryElement.isConnected) land();
+        };
+        sink.finished.then(settled, settled);
+      });
+    }, POST_TIMING.fileLift);
+    const land = () => {
+      if (landed) return;
+      landed = true;
       haptic('commit');
       finish();
       setPhase('delivering');
       setAnnouncement(t('memoryWorlds.post.announce.filed'));
-    }, POST_TIMING.fileLift + POST_TIMING.fileSink);
-    const delivered =
-      POST_TIMING.fileLift + POST_TIMING.fileSink + POST_TIMING.deliveryPause;
-    later(() => setDeliveries((value) => value + 1), delivered);
-    const flagAt = delivered + POST_TIMING.slotLetter - 250;
-    later(() => {
-      setFlagUp(true);
-      haptic('success');
-    }, flagAt);
+      const delivered = POST_TIMING.deliveryPause;
+      later(() => setDeliveries((value) => value + 1), delivered);
+      const flagAt = delivered + POST_TIMING.slotLetter - 250;
+      later(() => {
+        setFlagUp(true);
+        haptic('success');
+      }, flagAt);
+      later(
+        () => {
+          setPhase('waiting');
+          setAnnouncement(t('memoryWorlds.post.announce.newPost'));
+        },
+        flagAt + POST_TIMING.flagRaise * 0.6,
+      );
+    };
+    // Without a trackable transition the card lands on the clock.
     later(
       () => {
-        setPhase('waiting');
-        setAnnouncement(t('memoryWorlds.post.announce.newPost'));
+        if (!tracked) land();
       },
-      flagAt + POST_TIMING.flagRaise * 0.6,
+      POST_TIMING.fileLift + POST_TIMING.fileSink + POST_TIMING.fileLandGrace,
     );
   };
 
@@ -2040,7 +2122,9 @@ export function PostWorld({
         <div
           className="memory-post-shoebox"
           ref={shoeboxRef}
-          data-near={near ? 'true' : undefined}
+          // The lid stays up while a card is carried near or filed into it,
+          // and closes once the card has landed.
+          data-near={near || phase === 'filing' ? 'true' : undefined}
         >
           <span className="memory-post-shoebox-lid" aria-hidden="true" />
           <span className="memory-post-shoebox-back" aria-hidden="true" />
@@ -2052,13 +2136,23 @@ export function PostWorld({
                 className="memory-post-boxed"
                 data-kind={item.kind}
                 data-side={item.side === 0 ? 'front' : 'back'}
+                data-fresh={
+                  item === filed[filed.length - 1] ? 'true' : undefined
+                }
                 style={
                   {
                     '--memory-post-tilt': item.tilt,
                     '--memory-post-shift': item.shift,
                   } as CSSProperties
                 }
-              />
+              >
+                {item.photo ? (
+                  <MemoryPhoto
+                    entry={item.photo}
+                    loadMemoryImage={loadMemoryImage}
+                  />
+                ) : null}
+              </span>
             ))}
           </span>
           <button

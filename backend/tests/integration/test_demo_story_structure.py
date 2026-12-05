@@ -16,6 +16,7 @@ from eimir.comments.models import CommentTarget
 from eimir.config import Environment
 from eimir.context_tags import service as context_tag_service
 from eimir.demo import create_demo_space, reset_demo_space
+from eimir.demo.feature_examples import MAP_PLACE_MEMORIES
 from eimir.demo.service import DemoSeedResult
 from eimir.demo.story import CHAPTERS, MEMORIES
 from eimir.heart_moments.models import HeartMoment
@@ -83,11 +84,16 @@ def test_completed_demo_preserves_mixed_place_and_memory_media_coverage(session:
     result = _seed(session)
 
     cafe = _place_by_name(session, result.space_id, "Café am Markt")
-    lake = _place_by_name(session, result.space_id, "Waldsee")
+    mill = _place_by_name(session, result.space_id, "Alte Mühle")
     assert cafe.latitude is not None
     assert cafe.longitude is not None
-    assert lake.latitude is None
-    assert lake.longitude is None
+    assert mill.latitude is None
+    assert mill.longitude is None
+    # The map has enough positioned places to look lived-in.
+    positioned = session.scalars(
+        select(Place).where(Place.space_id == result.space_id, Place.has_coordinates.is_(True))
+    ).all()
+    assert len(positioned) >= 6
 
     movie_night = _memory_by_title(session, result.space_id, "Filmabend auf dem Sofa")
     assert attachment_binding.attachments_of_memory(session, movie_night.id) == []
@@ -124,10 +130,13 @@ def test_completed_demo_has_authored_tags_and_manual_memory_place_links(session:
     ).all()
     place_names = {place.id: place.payload.name for place in places}
     memory_titles = {memory.id: memory.payload.title for memory in memories}
-    assert {(place_names[link.place_id], memory_titles[link.memory_id]) for link in links} == {
+    expected = {
         ("Café am Markt", "Frühstück in Saarbrücken"),
         ("Waldsee", "Spaziergang am See"),
-    }
+    } | {(name, title) for name, titles in MAP_PLACE_MEMORIES for title in titles}
+    assert {(place_names[link.place_id], memory_titles[link.memory_id]) for link in links} == (
+        expected
+    )
     assert all(not link.photo_generated for link in links)
 
 
@@ -248,7 +257,15 @@ def test_demo_diary_only_marks_authored_chapter_starts_for_both_personas(session
 
 def test_demo_places_exercise_alphabetical_pages_and_lifecycle_scopes(session: Session) -> None:
     result = _seed(session)
-    active = ["Alte Mühle", "Café am Markt", "Stadtgarten", "Waldsee"]
+    active = [
+        "Alte Mühle",
+        "An der Saar",
+        "Café am Markt",
+        "Hamburger Hafen",
+        "Porta Nigra",
+        "Stadtgarten",
+        "Waldsee",
+    ]
     archived = ["Kleines Programmkino"]
     for account_id in (result.lea_id, result.alex_id):
         context = AuthorizationContext(account_id=account_id, space_id=result.space_id)

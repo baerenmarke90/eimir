@@ -273,13 +273,13 @@ paths = ["**"]
 reason = "The private tree names the old repository only where its publisher still needs the monorepository default."
 [[gates.forbidden_text.allow]]
 path = ".github/workflows/release-publish.yml"
-reason = "test-checked-main defaults EIMIR_TEST_CHANNEL_REPOSITORY to the monorepository (test channel publisher, P2); set the variable in eimir-pro."
+reason = "test-checked-main defaults EIMIR_TEST_CHANNEL_REPOSITORY to the monorepository (test channel publisher, P2), and on the release line the Android test release jobs default EIMIR_ANDROID_TEST_PUBLISHER_REPOSITORY and EIMIR_ANDROID_TEST_ASSET_REPOSITORY to it, so the bridge is published with the variables unset (decision D7, C17); set the variables in eimir-pro."
 [[gates.forbidden_text.allow]]
 path = "scripts/test_deployment_channel.py"
 reason = "DEFAULT_REPOSITORY reproduces the monorepository behaviour until the variable is set (P2)."
 [[gates.forbidden_text.allow]]
 path = "tools/ci/test_release_publish_workflow.py"
-reason = "Asserts the test-checked-main default above (P2)."
+reason = "Asserts the test-checked-main default and, on the release line, the Android test release defaults above (P2, D7)."
 [[gates.forbidden_text.allow]]
 path = ".claude/skills/android-test-release/SKILL.md"
 reason = "The Android test-release skill names the standing release-branch pull request of the old repository; it changes with the Android release line (P4 part B), not in the export."

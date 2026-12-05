@@ -307,7 +307,8 @@ is a draft until its checks are green. The old pull request is closed with a poi
 ### Block D: the old repository
 
 **C11. Set the old repository private, rename it and archive it.** Only after C3 (bundle), C6 and C8 (both new
-repositories exist with content), C9 and C10, and after the bridge release of C17 is installed (G4).
+repositories exist with content), C9 and C10, after the bridge release of C17 is installed (G4), and after the
+predecessor copy of section 6.4, step 6, is verified.
 
 - Action (PO):
 
@@ -428,9 +429,9 @@ repository is private: every installed test APK reads the anonymous feed of `O/e
      (`EIMIR_ANDROID_TEST_PUBLISHER_REPOSITORY=O/eimir-pro`, `EIMIR_ANDROID_TEST_ASSET_REPOSITORY=O/eimir-core`, and
      the environment secret `EIMIR_ANDROID_TEST_RELEASE_TOKEN` of C16). The tag then targets the exact APK source as
      today, so the "tag is the APK source" checks of the publisher and of the release plan checker stay unchanged.
-     Still open (section 6.4, step 6): the publisher downloads the predecessor release (`<N>`, the bridge) from the
-     asset repository to verify its signer and package contract, but the bridge lives in `O/eimir`, which is private
-     after C11.
+     The publisher downloads the predecessor release (`<N>`, the bridge) from the asset repository to verify its
+     signer and package contract. The bridge was published to `O/eimir`, which is private after C11, so its APK and
+     `SHA256SUMS` are copied into `O/eimir-core` before C11 (section 6.4, step 6).
 - Verify: `apksigner verify --print-certs` of the bridge APK and of `<N+1>` prints the same certificate SHA-256 as
   `test.103`; the new release has the four assets `eimir-android-test-v0.2.0-test.<N+1>.apk`,
   `eimir-test-update.json`, `native-acceptance.md` and `SHA256SUMS`; an anonymous request to the new feed returns 200;
@@ -660,12 +661,35 @@ the same name, made from one release-line revision with the same export tool and
      follow-up to [#2295](https://github.com/baerenmarke90/eimir/pull/2295), whose guard already refuses a source
      commit that the asset repository does not contain.
    - The Environment `android-test-release` of `eimir-pro` allows the release branch of the same name (C5).
-6. **Still open: the predecessor of `<N+1>`.** The publisher downloads the APK and `SHA256SUMS` of the previous
-   release from the asset repository to verify its signer and package contract. For `<N+1>` that is the bridge in
-   `O/eimir`, private after C11, and the publishing token of item D1 is limited to `eimir-core`. Options: a predecessor
-   repository parameter used once for `<N+1>` with a separate read-only token for the archive, removed afterwards; or
-   publishing `<N+1>` before C11 while `O/eimir` is still public. This needs a decision before G3; it is the only
-   release-line point that only the rehearsal can prove.
+6. **Copy the predecessor of `<N+1>`** (D0, after step 4 and before C11; Coordinator after the PO's go, PO confirms
+   in chat). The publisher downloads the APK and `SHA256SUMS` of the previous release from the asset repository to
+   verify its signer and package contract. For `<N+1>` that is the bridge, published to `O/eimir`, which becomes
+   private in C11, and the publishing token of item D1 is limited to `eimir-core`. Decided by the PO on 2026-12-05: no
+   token for the archive and no job change; the bridge's APK and `SHA256SUMS` are copied unchanged into a release of
+   the same tag in `O/eimir-core`, without the update marker (the commands are those of `docs/ANDROID-TEST-UPDATES.md`
+   on the release branch, section "The cut-over bridge and the first release after it"):
+
+   ```sh
+   TAG=android-test-v0.2.0-test.<N>
+   APK=eimir-$TAG.apk
+   gh release download "$TAG" --repo O/eimir --pattern "$APK" --pattern SHA256SUMS --dir bridge
+   (cd bridge && sha256sum --check --strict SHA256SUMS)
+   gh release create "$TAG" --repo O/eimir-core --draft --prerelease --latest=false \
+     --target release/android-test.14-20261026 \
+     --title "eimir. Android 0.2.0-test.<N> (bridge predecessor copy)" \
+     --notes "Verbatim copy of the bridge APK and SHA256SUMS, kept as the predecessor of the next test release. It has no update marker, so no updater offers it."
+   gh release upload "$TAG" --repo O/eimir-core "bridge/$APK" bridge/SHA256SUMS
+   gh release download "$TAG" --repo O/eimir-core --dir bridge-check
+   cmp "bridge/$APK" "bridge-check/$APK" && cmp bridge/SHA256SUMS bridge-check/SHA256SUMS
+   gh release edit "$TAG" --repo O/eimir-core --draft=false --prerelease --latest=false
+   ```
+
+   Verify: the release `<N>` of `O/eimir-core` is a published prerelease, not the latest release, with exactly the
+   two assets, both byte-identical to the bridge's (the `cmp` above prints nothing). No updater offers it: the catalog
+   skips a release without `eimir-test-update.json`, and its version code is not higher than the installed bridge.
+   Its tag targets the release branch of `O/eimir-core`, not the bridge's source commit (which exists only in
+   `O/eimir`); nothing verifies a predecessor's tag target. Only the rehearsal and `<N+1>` itself prove the step end to
+   end.
 
 Measured on 2026-11-25. The release line at `3e339d5df` (`test.103`) exports with the current allow-lists, but its
 `plugin-imports` and `secret-scan` gates fail: it predates
@@ -742,7 +766,7 @@ decides otherwise.
 | D4 | Default `GITHUB_TOKEN` permission in the new repositories | (a) read, proven in the rehearsal; (b) write as today | **(a)**, falling back to write only for a job the rehearsal shows to need it. |
 | D5 | Code scanning and attestations for the private `eimir-pro` | (a) accept no CodeQL and no GitHub attestations there at the cut-over, recorded in the evidence, with a follow-up for a free Python security linter (for example Bandit) and key-based image signing before Self-Hosted; (b) pay for an organization with the security products | **(a)**: `eimir-core` keeps CodeQL and attestations for free; the Pro images are consumed only by the operator's own deployment for now. |
 | D6 | Secret scanning and push protection in `eimir-core` | (a) on; (b) off as today | **(a)**: free for a public repository and complements the gitleaks check. |
-| D7 | Which commit the Android test release tag in `eimir-core` points at once the publisher runs in `eimir-pro` (found 2026-11-25 while adapting the release path; C17 step 3) | (a) the release branch with the sideload updater lives in `eimir-core` (public; it holds only Core client code), `eimir-pro` signs and publishes from a pinned commit of it, so the tag targets the exact APK source as today; (b) the release branch lives in `eimir-pro` and the tag targets the pinned `eimir-core` revision, with the exact APK source bound only by the marker's `sourceRevision` and `native-acceptance.md` | **Decided by the PO on 2026-11-25: (a).** It keeps the existing "tag is the APK source" check of the publisher and the release plan checker unchanged; the updater code is public anyway. Consequences: the bridge release has update location `eimir-core` while its marker and assets stay in the old repository; from `<N+1>` both are `eimir-core` (C17). The release line becomes the branch `release/android-test.14-20261026` of both snapshots, from one integrated release-line revision through the same export tool and allow-lists, with the files to review before C8 (section 6.4). Still open: the predecessor of `<N+1>` (section 6.4, step 6). |
+| D7 | Which commit the Android test release tag in `eimir-core` points at once the publisher runs in `eimir-pro` (found 2026-11-25 while adapting the release path; C17 step 3) | (a) the release branch with the sideload updater lives in `eimir-core` (public; it holds only Core client code), `eimir-pro` signs and publishes from a pinned commit of it, so the tag targets the exact APK source as today; (b) the release branch lives in `eimir-pro` and the tag targets the pinned `eimir-core` revision, with the exact APK source bound only by the marker's `sourceRevision` and `native-acceptance.md` | **Decided by the PO on 2026-11-25: (a).** It keeps the existing "tag is the APK source" check of the publisher and the release plan checker unchanged; the updater code is public anyway. Consequences: the bridge release has update location `eimir-core` while its marker and assets stay in the old repository; from `<N+1>` both are `eimir-core` (C17). The release line becomes the branch `release/android-test.14-20261026` of both snapshots, from one integrated release-line revision through the same export tool and allow-lists, with the files to review before C8 (section 6.4). The predecessor of `<N+1>` is a byte-identical copy of the bridge in `eimir-core`, made before C11 (decided by the PO on 2026-12-05; section 6.4, step 6). |
 
 ## 9. What this runbook could not verify
 

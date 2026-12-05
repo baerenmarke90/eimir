@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import ClassVar
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -68,6 +68,53 @@ def wish_status_type() -> SqlEnum:
     )
 
 
+class WishDuration(StrEnum):
+    """Rough time a Wish takes, bucketed like the guided questions (#2593)."""
+
+    UP_TO_30_MIN = "UP_TO_30_MIN"
+    UP_TO_60_MIN = "UP_TO_60_MIN"
+    LONGER = "LONGER"
+
+
+class WishPlace(StrEnum):
+    """Whether a Wish happens at home or out, like a date idea's place type."""
+
+    HOME = "HOME"
+    OUT = "OUT"
+
+
+class WishCost(StrEnum):
+    """Rough cost for both partners, bucketed like the guided budget answers."""
+
+    FREE = "FREE"
+    UP_TO_10_EUR = "UP_TO_10_EUR"
+    UP_TO_20_EUR = "UP_TO_20_EUR"
+    MORE = "MORE"
+
+
+class WishFacts(BaseModel):
+    """Optional quick facts of a Wish; an absent fact means "not known yet".
+
+    They are authored shared content like the title and therefore live inside
+    the protected payload: matching happens on the client, never by a query
+    over plaintext columns.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    duration: WishDuration | None = Field(default=None, exclude_if=lambda value: value is None)
+    place: WishPlace | None = Field(default=None, exclude_if=lambda value: value is None)
+    cost: WishCost | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    def is_empty(self) -> bool:
+        return self.duration is None and self.place is None and self.cost is None
+
+
+def stored_facts(facts: WishFacts | None) -> WishFacts | None:
+    """Store no empty object, so a Wish without facts keeps its original payload."""
+    return None if facts is None or facts.is_empty() else facts
+
+
 class WishPayload(ProtectedPayload):
     """Protected content of a wish.
 
@@ -80,6 +127,7 @@ class WishPayload(ProtectedPayload):
     title: str
     description: str | None = Field(default=None, exclude_if=lambda value: value is None)
     tags: ContextTags = Field(default_factory=list)
+    facts: WishFacts | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Wish(
@@ -195,10 +243,10 @@ class WishDateProposal(IdMixin, Base):
     wish_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, unique=True)
     space_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, index=True)
     proposed_by: Mapped[UUID] = mapped_column(
-        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False
     )
     recipient_id: Mapped[UUID] = mapped_column(
-        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False
     )
     planned_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     counter: Mapped[bool] = mapped_column(nullable=False)

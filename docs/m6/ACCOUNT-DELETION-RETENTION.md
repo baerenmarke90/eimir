@@ -38,7 +38,7 @@ The current baseline already provides the following useful authority boundaries:
 - Identity credentials and tokens are Account/AccountEmail-owned and already use cascading foreign keys where appropriate;
 - `relationship.require_membership(...)` is the server-side Space access gate;
 - `relationship.end_membership(...)` preserves historical Membership rows while changing `ACTIVE` to `LEFT`/`REMOVED` and setting `ended_at`;
-- `PrivateResourceMixin` makes `space_id`, `owner_id` and `privacy_class` explicit; its current `owner_id -> accounts` foreign key uses `ON DELETE CASCADE`;
+- `PrivateResourceMixin` makes `space_id`, `owner_id` and `privacy_class` explicit; its `owner_id -> accounts` foreign key uses `ON DELETE RESTRICT` since migration 0188 (§4);
 - Attachment upload rows are `OWNER_ONLY`, while a bound attachment's read authorization follows its parent resource;
 - attachment deletion already has retry-safe `DELETING` / `DELETE_FAILED` states and MediaStore purge;
 - the PostgreSQL Job queue and Outbox are the only asynchronous infrastructure to use;
@@ -88,7 +88,8 @@ These are Account-deletion side effects, not user-facing "leave Space" commands.
 
 ## 4. Historical Account representation
 
-The Account row is pseudonymized instead of blindly hard-deleted while retained shared/history references exist.
+The Account row is pseudonymized first. Retained shared/history references then move to an
+anonymous former member, and the row is hard-deleted (Product Owner decision 2026-11-29, #2389).
 
 At completion:
 
@@ -99,9 +100,76 @@ At completion:
 - `disabled_at` remains set and a completed-deletion timestamp/state is retained;
 - no credential can recreate an authenticated session for that Account.
 
-The remaining UUID is a pseudonymous technical/historical key, not an active user profile. It is retained only while a shared/audit/reference or restore-reconciliation need exists. It becomes eligible for final hard deletion only when no retained references remain **and** no supported backup capable of resurrecting the pre-deletion Account remains in the operator retention window.
+The remaining UUID is a pseudonymous technical/historical key, not an active user profile. It is retained only while a shared or other retained reference exists. It is hard-deleted once no retained references remain and the journal confirms the deletion (Product Owner decision 2026-11-29, below).
 
 No ownership is transferred to the surviving partner merely to make foreign keys convenient.
+
+### 4.1 Anonymous former member (#2389)
+
+Every Space with a remaining active member, or inside its 30 days, gets one anonymous former
+member that takes over all retained references of the deleted Account:
+
+- a disabled Account row with a random (version 4) id, no credentials and no personal data,
+  marked by a fixed timestamp instead of any real one;
+- it inherits the ended Membership, so the Space stays closed for a new partner. Only the
+  day of `ended_at` is kept; the instant would equal the journal entry;
+- content, versions and modification times do not change, and the partner gains no author
+  rights. Configuration authority is cleared, never inherited;
+- outbox rows of the Space are rewritten, and finished jobs that name the removed Account
+  are deleted, because both would otherwise resolve the former member to it;
+- private rows of the Account must be gone before; the step fails closed otherwise;
+- ServerAdmin neither lists nor counts it. It goes together with its Space.
+
+What remains is the journal entry (§7), which no longer leads to any content. Backups keep
+the original rows until they expire.
+
+### 4.2 Space of the last active member (#2389)
+
+When an Account deletion, and nothing later, ends the last active Membership of a Space, the
+Space is purged at once through the existing retention purge instead of after 30 days. Its
+deadline is still frozen first, so a failing media deletion keeps the Space and retries. An
+ordinary exit keeps the 30 days, also when it happens after an accepted deletion.
+
+### 4.3 The person's choice (#2389)
+
+When deleting the Account in the app, the person chooses what happens to shared content in
+every Space. Product Owner decisions 2026-11-29; they take precedence over the `SPACE_SHARED`
+rows of §5 when the person does not keep it:
+
+| Choice | Effect |
+|---|---|
+| `KEEP` (default) | Everything stays; §4.1 applies. |
+| `OWN` | Memories, heart moments, milestones, comments, recap reflections, media and list items the person owns are erased. Collaborative content stays. |
+| `ALL_CREATED` | Additionally every list, plan, place, chapter, wish and selection round, note, person, date and reminder the person created. |
+
+- Contributions of the partner inside or attached to erased content go with it, and so do
+  recaps built from it, activities, notifications, view data and generated reminders. Top-level
+  content the partner created stays; the partner's answer in a shared experience is such
+  content and keeps its discussion.
+- The choice is part of the journal entry and its digest. An entry without a choice means
+  `KEEP`, and `KEEP` is never written, so existing journals stay valid. The first accepted
+  choice is final. A release before #2389 refuses a journal that contains another choice.
+- ServerAdmin deletion and deletion on request always keep shared content.
+
+The database enforces the reference half of this rule (#2363). Content that outlives its
+author, its attribution, Membership history and another member's private rows about the
+Account reference `accounts` with `ON DELETE RESTRICT`: a hard delete of a still-referenced
+row fails instead of cascading into them. Personal and technical Account rows keep
+`CASCADE`, and nullable attribution keeps `SET NULL`. Whole-Space retention (#518) still
+removes everything through `space_id`. `backend/tests/support/account_references.py`
+records the reviewed rule of every reference.
+
+The Product Owner decision of 2026-11-29 (#2363) replaces the backup half: the row is
+hard-deleted as soon as no retained reference remains, without waiting for backups to
+expire. The forward journal (§7) covers backups instead. Only a `COMPLETED` tombstone
+that the validated journal confirms and that nothing but content-free instance records
+refers to is removed. Tombstones completed before #2389 are detached by the same run. The removal does not touch the journal, whose entries follow §7, so
+restoring an older backup re-applies the deletion, and then removes the row again.
+
+Cloud/Managed removes the row right after convergence and checks hourly for rows that
+become unreferenced later ([authority](CLOUD-MANAGED-ACCOUNT-DELETION-AUTHORITY.md) §5).
+Self-Hosted has an operator command, because its worker has no journal
+([ACCOUNT-DELETION-SELF-HOSTED.md](../ACCOUNT-DELETION-SELF-HOSTED.md) §6).
 
 ## 5. Version 1 deletion / retention matrix
 
@@ -109,7 +177,7 @@ No ownership is transferred to the surviving partner merely to make foreign keys
 
 | Data class | Action | Retention event / period | Who may read after deletion | Export / restore | Cleanup / retry rule |
 |---|---|---|---|---|---|
-| `Account` core row | Pseudonymize; keep disabled tombstone while referenced | Until no retained references remain and every pre-deletion backup is outside its bounded retention horizon | No active profile read; only normal shared-history presentation may resolve a neutral former-member marker | Not exported as an active Account; restore must re-run deletion | Idempotent by account id; never re-enable |
+| `Account` core row | Pseudonymize; keep disabled tombstone while referenced | Until no retained references remain; backups are covered by the journal (§4, §7) | No active profile read; only normal shared-history presentation may resolve a neutral former-member marker | Not exported as an active Account; restore must re-run deletion | Idempotent by account id; never re-enable |
 | `AccountEmail` | Hard delete | Immediate | Nobody | Never restore as usable identity after reconciliation | Idempotent cascade/delete |
 | `AuthIdentity` / local password hash / OIDC binding | Hard delete | Immediate | Nobody | Never exported; restore reconciliation deletes again | Idempotent delete |
 | WebAuthn credentials/challenges | Hard delete | Immediate | Nobody | Never exported; restore reconciliation deletes again | Idempotent delete |
@@ -197,6 +265,22 @@ restore database + durable media
 The recovery command/runbook must fail closed if a launch/production restore cannot access the required journal. A developer-only synthetic recovery test may use a synthetic journal fixture.
 
 The journal is retained at least until the oldest backup that could contain the pre-deletion Account has expired, plus the operator's documented safety margin. This couples tombstone retention to the **bounded backup-retention horizon**, not to an invented universal number of days.
+
+### 7.4 Pruning the journal (#2409)
+
+Product Owner decision 2026-11-29. Cloud/Managed prunes the journal in the hourly run of §4, but
+only when the operator configured how long a backup can be restored
+(`EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS`). Unset, the journal keeps every entry.
+
+- An entry goes when the Account row is gone and the configured days plus a 7-day margin have
+  passed since an hourly run **first saw the row gone**. The acceptance time is not used: a
+  deletion that took weeks to converge is still in recent backups. The instant is kept next to
+  the journal; losing it only restarts the period. A row that exists again restarts it too.
+- The remaining entries are written as a new chain of the same format under the journal's
+  exclusive lock, in place. An interrupted rewrite is refused by every release and completed
+  from a durable copy on the next access.
+- Between a restore and the replay of the journal no backup may be taken.
+- A failure fails neither a deletion nor the tombstone purge.
 
 ## 8. Relationship-offboarding boundary (#518)
 

@@ -63,6 +63,18 @@
   display: inline-flex;
   gap: var(--space-1);
 }
+/* Enlarged text: the discs repeat what the sheet says, the label needs room. */
+.shared-list-cartbar-wrap {
+  container-type: inline-size;
+}
+@container (max-width: 15rem) {
+  :is(.shared-list-cartbar-people, .shared-list-cartbar-icon) {
+    display: none;
+  }
+  .shared-list-cartbar {
+    border-radius: var(--radius-large);
+  }
+}
 .shared-list-cart-entries {
   display: grid;
   gap: var(--space-2);

@@ -51,7 +51,14 @@ it('saves map-picked coordinates even while technical details stay collapsed, in
   }));
   const apis = {
     places: {
-      listPlaces: vi.fn(async () => ({ items: [], nextCursor: null })),
+      getPlacesOverview: vi.fn(async () => ({
+        items: [],
+        grouped: false,
+        total: 0,
+        cities: [],
+        nextCursor: null,
+        hasMore: false,
+      })),
       createPlace,
     },
   } as unknown as SharedPlanningApis;
@@ -71,7 +78,7 @@ it('saves map-picked coordinates even while technical details stay collapsed, in
   expect(details?.hasAttribute('open')).toBe(false);
   fireEvent.click(
     screen.getByRole('button', {
-      name: i18n.t('m5s3.common.save'),
+      name: i18n.t('common.save'),
     }),
   );
   await waitFor(() =>
@@ -79,7 +86,9 @@ it('saves map-picked coordinates even while technical details stay collapsed, in
       spaceId: 'space-1',
       placeCreate: {
         name: 'Weekend stop',
-        address: 'Coast',
+        street: 'Coast',
+        postalCode: undefined,
+        city: undefined,
         description: undefined,
         latitude: 0,
         longitude: 8.612346,

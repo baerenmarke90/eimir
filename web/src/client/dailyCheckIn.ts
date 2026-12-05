@@ -1,3 +1,4 @@
+import type { NotifyOnChangeProps } from '@tanstack/react-query';
 import type { DailyCheckInsApi } from '../api/generated/apis/DailyCheckInsApi';
 import type { DailyCheckInTodayView } from '../api/generated/models/DailyCheckInTodayView';
 import type { DailyCheckInUpdate } from '../api/generated/models/DailyCheckInUpdate';
@@ -83,12 +84,8 @@ export function dailyCheckInTodayQueryOptions(
     enabled: Boolean(api && accountId && spaceId),
     retry: false,
     staleTime: 0,
-    // Vibe and Energy are shared current-day presence signals. Keep the active
-    // Today surface converged while both partners leave it open; focus/reconnect
-    // alone is not enough because the other partner can update from a separate
-    // device without causing any browser lifecycle event here.
-    refetchInterval: DAILY_CHECK_IN_REFRESH_INTERVAL_MS,
-    refetchIntervalInBackground: false,
+    // The periodic read lives in `dailyCheckInLiveRefreshOptions`: it runs
+    // only while Wir is shown (#2548 P8).
     // Keep React Query's default deep structural sharing. The response ETag is
     // intentionally caller-owner state only; partner projection can change while
     // that ETag remains stable, so it must never be used as a cache equality key.
@@ -99,5 +96,36 @@ export function dailyCheckInTodayQueryOptions(
     refetchOnMount: 'always' as const,
     refetchOnWindowFocus: 'always' as const,
     refetchOnReconnect: 'always' as const,
+  };
+}
+
+/**
+ * Options of the observer that keeps a shown Wir converged with the partner's
+ * Daily Check-in (#2548 P8). Vibe and Energy are shared current-day presence
+ * signals: focus or reconnect alone is not enough, because the other partner
+ * can update from a separate device without any browser lifecycle event here.
+ *
+ * The read repeats only while `shown` (the Wir tab is the one shown) and the
+ * page is visible (`refetchIntervalInBackground: false`). It is a separate
+ * observer that never renders on data (`notifyOnChangeProps: []`), so a tab
+ * switch re-renders only it, not the Wir page. Mount, focus and reconnect
+ * reads stay with the main observer.
+ */
+export function dailyCheckInLiveRefreshOptions(
+  api: DailyCheckInsApi | null | undefined,
+  accountId: string,
+  spaceId: string,
+  shown: boolean,
+) {
+  return {
+    ...dailyCheckInTodayQueryOptions(api, accountId, spaceId),
+    refetchInterval: shown
+      ? DAILY_CHECK_IN_REFRESH_INTERVAL_MS
+      : (false as const),
+    refetchIntervalInBackground: false,
+    refetchOnMount: false as const,
+    refetchOnWindowFocus: false as const,
+    refetchOnReconnect: false as const,
+    notifyOnChangeProps: [] as NotifyOnChangeProps,
   };
 }

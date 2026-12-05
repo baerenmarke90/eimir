@@ -1,18 +1,16 @@
-import composer from '../../src/i18n/locales/composer';
-import taskSheets from '../../src/i18n/locales/taskSheets';
-import { expectFloatingAddAction } from '../support/addAction';
-import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
-import { fulfillEmptyPlanComments } from '../support/planComments';
-import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
-import { showMemoryDetails } from '../support/memoryDiary';
-import { fulfillDefaultAppIcon } from '../support/appIcon';
-import { expectToday } from '../support/today';
-import AxeBuilder from '../support/axe';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import navigation from '../../src/i18n/locales/navigation';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
+import { expectFloatingAddAction } from '../support/addAction';
+import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
+import { showMemoryDetails } from '../support/memoryDiary';
+import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
+import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
+import { fulfillEmptyPlanComments } from '../support/planComments';
+import { expectToday } from '../support/today';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
@@ -31,6 +29,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 async function installApiMocks(page: Page): Promise<void> {
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     if (await fulfillDefaultAppIcon(route)) return;
     if (await fulfillEmptyPlanComments(route)) return;
     if (await fulfillUnconfiguredPhotoSources(route)) return;
@@ -205,7 +204,7 @@ async function installApiMocks(page: Page): Promise<void> {
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/overview`
     ) {
       await fulfillJson({ hasMore: false, items: [], nextCursor: null });
       return;
@@ -419,12 +418,15 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     expect(sheetBox.y + sheetBox.height).toBeCloseTo(844);
     await expect(trigger).toBeHidden();
 
-    const momentChoices = dialog.getByRole('link');
+    // The create choices; the play section below them (PO 2026-12-03) is
+    // not something to add and is checked in wir-play-menu.spec.ts.
+    const momentChoices = dialog
+      .locator('.contextual-create-view > .contextual-create-choices')
+      .getByRole('link');
     // The Wir overview offers every create task (#2063).
+    // One Moment entry; its kind is chosen in the moment editor.
     await expect(momentChoices).toHaveText([
-      composer.diaryEntry,
-      de.story.kind.heartMoment,
-      de.story.kind.milestone,
+      navigation.quickCreateMoment,
       navigation.quickCreatePlan,
       navigation.quickCreateWish,
       navigation.quickCreateList,
@@ -465,12 +467,12 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     });
 
     const closeButton = dialog.getByRole('button', {
-      name: taskSheets.close,
+      name: de.common.close,
     });
     await expect(momentChoices.first()).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(closeButton).toBeFocused();
-    await expect(closeButton).toHaveAttribute('title', taskSheets.close);
+    await expect(closeButton).toHaveAttribute('title', de.common.close);
     await expect(closeButton).toHaveText('');
 
     const closeBox = await closeButton.boundingBox();
@@ -496,7 +498,8 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     expect(headerBox.height).toBeLessThan(44);
 
     await page.keyboard.press('Shift+Tab');
-    const lastItem = momentChoices.last();
+    // The sheet's last control is the play row below the create choices.
+    const lastItem = dialog.locator('.contextual-create-choice').last();
     // Native dialog traversal may visit browser chrome at the boundary. It
     // must never focus the inactive page; returning enters the modal again.
     const backwardFocus = await dialog.evaluate((element) => ({
@@ -640,7 +643,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       await expectNoHorizontalOverflow(page);
 
-      await dialog.getByRole('button', { name: taskSheets.close }).click();
+      await dialog.getByRole('button', { name: de.common.close }).click();
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
     }
@@ -682,13 +685,13 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     expect(smallSheetBox.y + smallSheetBox.height).toBeCloseTo(500);
 
     const lastChoice = dialog.getByRole('link', {
-      name: de.story.kind.milestone,
+      name: navigation.quickCreateList,
     });
     await lastChoice.scrollIntoViewIfNeeded();
     await expect(lastChoice).toBeInViewport();
 
     const closeButton = dialog.getByRole('button', {
-      name: taskSheets.close,
+      name: de.common.close,
     });
     await closeButton.click();
     await expect(dialog).toHaveCount(0);
@@ -855,9 +858,12 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     const floatingShell = page.locator('.mobile-bottom-shell');
     await expect(floatingShell).toHaveCount(0);
 
-    const saveButton = page.getByRole('button', { name: de.memory.save });
+    const saveButton = page.getByRole('button', {
+      name: de.common.save,
+      exact: true,
+    });
     const cancelButton = page.getByRole('button', {
-      name: taskBoundary.close,
+      name: de.common.close,
       exact: true,
     });
     await expect(saveButton).toBeVisible();
@@ -900,7 +906,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
 
     await page.goto('/story/memories/new');
     await expect(
-      page.getByRole('button', { name: de.memory.save, exact: true }),
+      page.getByRole('button', { name: de.common.save, exact: true }),
     ).toBeVisible();
     const memoryAxe = await new AxeBuilder({ page })
       .disableRules(['color-contrast'])
@@ -1005,7 +1011,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
         ),
     );
     const cancelButton = page.getByRole('button', {
-      name: taskBoundary.close,
+      name: de.common.close,
       exact: true,
     });
     const zoomShell = page.locator('.mobile-bottom-shell');
@@ -1046,7 +1052,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     await signIn(page);
     await page.waitForURL('**/today');
     await expect(
-      page.getByRole('button', { name: navigation.newContent }),
+      page.getByRole('button', { name: 'Neu festhalten' }),
     ).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: navigation.quickCreateTitle }),

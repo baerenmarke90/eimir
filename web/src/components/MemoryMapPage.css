@@ -116,6 +116,22 @@
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
 }
+/* A map that could not start: its notice sits in the middle of the map's
+   place, clear of the tool buttons in the top corner. */
+.memory-map-unavailable {
+  padding: var(--space-16) var(--space-6);
+  text-align: center;
+}
+.memory-map-unavailable p {
+  margin: 0;
+  max-inline-size: 28rem;
+}
+.memory-map-fullscreen-surface .memory-map-loading {
+  flex: 1 1 0;
+  height: auto;
+  min-height: min(16rem, 45dvh);
+  border-radius: var(--radius-medium);
+}
 .memory-map-marker {
   display: grid;
   place-items: center;
@@ -464,12 +480,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   .memory-map-place,
-  .memory-map-page .memory-map-place:hover,
   .memory-map-page .memory-map-place:active,
   .memory-map-selection .memory-map-memory,
   .memory-map-page .memory-map-memory:active {
     transition: none;
     transform: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .memory-map-page .memory-map-place:hover {
+      transition: none;
+      transform: none;
+    }
   }
 }
 
@@ -500,6 +521,18 @@
   border: var(--border-surface-width) solid var(--color-surface-raised);
   background: var(--color-brand-strong);
   color: var(--color-on-accent);
+}
+/* Without a photo the number is the whole marker: it sits on the point itself
+   instead of at the corner of the empty photo box, which at country scale
+   shifted it tens of kilometres north-east (Belgium looked like the
+   Netherlands). */
+.memory-map-marker-photo:empty + .memory-map-marker-count {
+  /* Physical left/right: the translate is physical too, also in RTL. */
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
 }
 .memory-map-photo-stack {
   display: block;

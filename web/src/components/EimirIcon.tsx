@@ -18,6 +18,10 @@ export const EIMIR_ICON_NAMES = [
   'paperclip',
   'external-link',
   'download',
+  'cart',
+  'checklist',
+  'checkbox',
+  'suitcase',
   'microphone',
   'photo-library',
   'tag',
@@ -40,6 +44,7 @@ export const EIMIR_ICON_NAMES = [
   'logout',
   'spiele',
   'orte',
+  'karte',
   'kapitel',
   'geburtstag',
   'profil',
@@ -53,6 +58,7 @@ export const EIMIR_ICON_NAMES = [
   'quote',
   'close',
   'check',
+  'moon',
   'lock-open',
   'lock',
   'eye',
@@ -66,6 +72,13 @@ export const EIMIR_ICON_NAMES = [
   'pen',
   'text',
   'undo',
+  'unlink',
+  'sprache',
+  'vibration',
+  'sound',
+  'comment',
+  'zeit',
+  'geld',
 ] as const;
 export type EimirIconName = (typeof EIMIR_ICON_NAMES)[number];
 export type EimirIconVariant = 'outline' | 'filled' | 'duotone';
@@ -80,6 +93,31 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   'external-link': (
     <path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
+  ),
+  cart: (
+    <>
+      <path d="M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.600a1 1 0 0 0 1-.8L19 8H6.200" />
+      <circle className="accent" cx="9" cy="19" r="1.2" />
+      <circle className="accent" cx="17" cy="19" r="1.2" />
+    </>
+  ),
+  checklist: (
+    <>
+      <path className="accent" d="m4 7 2 2 3-4M4 16l2 2 3-4" />
+      <path d="M13 7h7M13 16h7" />
+    </>
+  ),
+  checkbox: (
+    <>
+      <path d="M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" />
+      <path className="accent" d="m8 12 3 3 5-6" />
+    </>
+  ),
+  suitcase: (
+    <>
+      <path d="M5 8h14v12H5zM9 8V5h6v3" />
+      <path className="accent" d="M9 12v4M15 12v4" />
+    </>
   ),
   download: (
     <path d="M12 4v11m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3" />
@@ -97,6 +135,9 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   filter: <path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z" />,
   'chevron-right': <path d="m9 5 7 7-7 7" />,
+  unlink: (
+    <path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M4 4l16 16" />
+  ),
   // #1790 F2: the quiet mark of a wish on its way; filled so it stays legible
   // at caption size.
   sparkle: (
@@ -130,6 +171,22 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
   check: <path d="m5 12 4.5 4.5L19 7" />,
+  sprache: (
+    <path d="M3.5 6h10M8.5 3.5V6M12 6c-.8 4-3.6 7-8 8.5M5.5 9c1.200 2.300 3.200 4 6 5M11.5 20.5l4.5-11 4.5 11M13.200 17h5.6" />
+  ),
+  vibration: (
+    <>
+      <rect x="8" y="3.5" width="8" height="17" rx="2" />
+      <path d="M4.5 8.5v7M19.5 8.5v7M11.200 17.5h1.6" />
+    </>
+  ),
+  sound: (
+    <>
+      <path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z" />
+      <path d="M15.2 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.4 7.4 0 0 1 0 10.4" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z" />,
   lock: (
     <>
       <rect x="4.4" y="10" width="15.2" height="11" rx="2.7" />
@@ -183,6 +240,21 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
       <rect x="3.5" y="5.5" width="17" height="15" rx="2.7" />
       <path d="M3.5 10h17M8 3.5v4M16 3.5v4" />
       <path className="accent" d="M8 3.5v4M16 3.5v4" />
+    </>
+  ),
+  // #2593: a Wish's quick facts (rough time, place and cost).
+  zeit: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path className="accent" d="M12 7.5V12l3 2" />
+    </>
+  ),
+  // #2593: the rough cost of a Wish, a wallet with its clasp as the accent.
+  geld: (
+    <>
+      <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-9Z" />
+      <path d="M6.5 6 15 3.6a1.5 1.5 0 0 1 1.9 1.4V6" />
+      <path className="accent" d="M20 11h-3.5a2 2 0 0 0 0 4H20" />
     </>
   ),
   kalender: (
@@ -441,6 +513,14 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
       <circle className="accent" cx="12" cy="9" r="2.5" />
     </>
   ),
+  // The where-we-are map (2026-12-05): a folded map with the two of you on it.
+  karte: (
+    <>
+      <path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2-6-2ZM9 4.5v13M15 6.5v13" />
+      <circle className="accent" cx="6.25" cy="10.5" r="1.2" />
+      <circle className="accent" cx="17.75" cy="13.5" r="1.2" />
+    </>
+  ),
   // #1907 C3: a book with the V-cut ribbon of the Album chapter strips.
   kapitel: (
     <>
@@ -494,6 +574,13 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
       <path d="M11.3 8.2h4.6M11.3 12h4.6M11.3 15.8h3" />
     </g>
   ),
+  // A comment: the Heart Moment's speech bubble (denken) without its heart.
+  comment: (
+    <>
+      <path d="M7.5 17h-1A2.5 2.5 0 0 1 4 14.5v-9A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H12l-4.5 3.8V17Z" />
+      <path className="accent" d="M8.5 8.5h7M8.5 11.5h4.5" />
+    </>
+  ),
 };
 
 const HEART_PATH =
@@ -503,16 +590,117 @@ const PLANE_PATH =
 const STAR_PATH =
   'm12 2.2 2.1 7.7 7.7 2.1-7.7 2.1-2.1 7.7-2.1-7.7-7.7-2.1 7.7-2.1 2.1-7.7Z';
 
-const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
-  wir: (id) => (
+type Gradient =
+  | 'cool'
+  | 'warm'
+  | 'cool-warm'
+  | 'heart'
+  | 'lock-filled'
+  | 'lock-duotone';
+
+/** Returns the fill that paints with `gradient` and records its use. */
+type Paint = (gradient: Gradient) => string;
+
+const GRADIENTS: Record<Gradient, (id: string) => ReactNode> = {
+  cool: (id) => (
+    <linearGradient
+      key="cool"
+      id={`${id}-cool`}
+      x1="0%"
+      y1="0%"
+      x2="100%"
+      y2="100%"
+    >
+      <stop stopColor="var(--identity-icon-cool-fill)" />
+      <stop
+        offset="1"
+        stopColor="var(--identity-icon-cool-fill)"
+        stopOpacity=".65"
+      />
+    </linearGradient>
+  ),
+  warm: (id) => (
+    <linearGradient
+      key="warm"
+      id={`${id}-warm`}
+      x1="0%"
+      y1="0%"
+      x2="100%"
+      y2="100%"
+    >
+      <stop stopColor="var(--identity-icon-warm-fill)" />
+      <stop
+        offset="1"
+        stopColor="var(--identity-icon-warm-fill)"
+        stopOpacity=".65"
+      />
+    </linearGradient>
+  ),
+  'cool-warm': (id) => (
+    <linearGradient
+      key="cool-warm"
+      id={`${id}-cool-warm`}
+      x1="0%"
+      y1="0%"
+      x2="100%"
+      y2="100%"
+    >
+      <stop stopColor="var(--identity-icon-cool-fill)" />
+      <stop offset="1" stopColor="var(--identity-icon-warm-fill)" />
+    </linearGradient>
+  ),
+  heart: (id) => (
+    <linearGradient
+      key="heart"
+      id={`${id}-heart`}
+      x1="0%"
+      y1="100%"
+      x2="100%"
+      y2="0%"
+    >
+      <stop stopColor="var(--identity-icon-cool-fill)" />
+      <stop offset=".55" stopColor="var(--identity-icon-warm-fill)" />
+      <stop offset="1" stopColor="var(--identity-icon-accent)" />
+    </linearGradient>
+  ),
+  'lock-filled': (id) => (
+    <linearGradient
+      key="lock-filled"
+      id={`${id}-lock-filled`}
+      x1="0%"
+      y1="0%"
+      x2="0%"
+      y2="100%"
+    >
+      <stop stopColor="var(--identity-icon-warm-fill)" />
+      <stop offset="1" stopColor="var(--identity-icon-cool-fill)" />
+    </linearGradient>
+  ),
+  'lock-duotone': (id) => (
+    <linearGradient
+      key="lock-duotone"
+      id={`${id}-lock-duotone`}
+      x1="0%"
+      y1="0%"
+      x2="0%"
+      y2="100%"
+    >
+      <stop stopColor="var(--identity-icon-cool-fill)" />
+      <stop offset="1" stopColor="var(--identity-icon-warm-fill)" />
+    </linearGradient>
+  ),
+};
+
+const FILLED: Partial<Record<EimirIconName, (paint: Paint) => ReactNode>> = {
+  wir: (paint) => (
     <>
-      <circle cx="9" cy="12" r="6.5" fill={`url(#${id}-cool)`} stroke="none" />
-      <circle cx="15" cy="12" r="6.5" fill={`url(#${id}-warm)`} stroke="none" />
+      <circle cx="9" cy="12" r="6.5" fill={paint('cool')} stroke="none" />
+      <circle cx="15" cy="12" r="6.5" fill={paint('warm')} stroke="none" />
     </>
   ),
-  momente: (id) => (
+  momente: (paint) => (
     <>
-      <path d={HEART_PATH} fill={`url(#${id}-heart)`} stroke="none" />
+      <path d={HEART_PATH} fill={paint('heart')} stroke="none" />
       <path
         className="icon-pressed-detail"
         d="M7.4 17.1c1.5 1.3 3.1 2.5 4.6 3.4 2.1-1.3 4.5-3.2 6.1-5.2"
@@ -522,7 +710,7 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
       />
     </>
   ),
-  planen: (id) => (
+  planen: (paint) => (
     <>
       <rect
         x="3.5"
@@ -530,7 +718,7 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
         width="17"
         height="15"
         rx="2.7"
-        fill={`url(#${id}-cool)`}
+        fill={paint('cool')}
         stroke="none"
       />
       <path
@@ -539,7 +727,7 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
       />
     </>
   ),
-  kalender: (id) => (
+  kalender: (paint) => (
     <>
       <rect
         x="3.5"
@@ -547,7 +735,7 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
         width="17"
         height="15"
         rx="2.7"
-        fill={`url(#${id}-cool)`}
+        fill={paint('cool')}
         stroke="none"
       />
       <path
@@ -556,13 +744,11 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
       />
     </>
   ),
-  reisen: (id) => (
-    <path d={PLANE_PATH} fill={`url(#${id}-cool)`} stroke="none" />
+  reisen: (paint) => <path d={PLANE_PATH} fill={paint('cool')} stroke="none" />,
+  highlights: (paint) => (
+    <path d={STAR_PATH} fill={paint('warm')} stroke="none" />
   ),
-  highlights: (id) => (
-    <path d={STAR_PATH} fill={`url(#${id}-warm)`} stroke="none" />
-  ),
-  privatsphaere: (id) => (
+  privatsphaere: (paint) => (
     <>
       <rect
         x="4.4"
@@ -570,7 +756,7 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
         width="15.2"
         height="11"
         rx="2.7"
-        fill={`url(#${id}-cool)`}
+        fill={paint('cool')}
         stroke="none"
       />
       <path
@@ -579,7 +765,7 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
       />
     </>
   ),
-  nurfuer: (id) => (
+  nurfuer: (paint) => (
     <>
       <rect
         x="4.5"
@@ -587,7 +773,7 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
         width="15"
         height="11"
         rx="3"
-        fill={`url(#${id}-lock-filled)`}
+        fill={paint('lock-filled')}
         stroke="none"
       />
       <path
@@ -608,24 +794,24 @@ const FILLED: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
   ),
 };
 
-const DUOTONE: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
-  wir: (id) => (
+const DUOTONE: Partial<Record<EimirIconName, (paint: Paint) => ReactNode>> = {
+  wir: (paint) => (
     <>
-      <circle cx="9" cy="12" r="6.5" fill={`url(#${id}-cool)`} stroke="none" />
+      <circle cx="9" cy="12" r="6.5" fill={paint('cool')} stroke="none" />
       <circle
         cx="15"
         cy="12"
         r="6.5"
-        fill={`url(#${id}-warm)`}
+        fill={paint('warm')}
         stroke="none"
         opacity=".78"
       />
     </>
   ),
-  momente: (id) => (
-    <path d={HEART_PATH} fill={`url(#${id}-cool-warm)`} stroke="none" />
+  momente: (paint) => (
+    <path d={HEART_PATH} fill={paint('cool-warm')} stroke="none" />
   ),
-  kalender: (id) => (
+  kalender: (paint) => (
     <>
       <rect
         x="3.5"
@@ -633,7 +819,7 @@ const DUOTONE: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
         width="17"
         height="15"
         rx="2.7"
-        fill={`url(#${id}-cool)`}
+        fill={paint('cool')}
         stroke="none"
       />
       <path
@@ -642,9 +828,9 @@ const DUOTONE: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
       />
     </>
   ),
-  reisen: (id) => (
+  reisen: (paint) => (
     <>
-      <path d={PLANE_PATH} fill={`url(#${id}-cool)`} stroke="none" />
+      <path d={PLANE_PATH} fill={paint('cool')} stroke="none" />
       <path
         d="m5 9 9.5 2.1 4.7-6.4"
         fill="none"
@@ -653,10 +839,10 @@ const DUOTONE: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
       />
     </>
   ),
-  highlights: (id) => (
-    <path d={STAR_PATH} fill={`url(#${id}-cool-warm)`} stroke="none" />
+  highlights: (paint) => (
+    <path d={STAR_PATH} fill={paint('cool-warm')} stroke="none" />
   ),
-  privatsphaere: (id) => (
+  privatsphaere: (paint) => (
     <>
       <rect
         x="4.4"
@@ -664,7 +850,7 @@ const DUOTONE: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
         width="15.2"
         height="11"
         rx="2.7"
-        fill={`url(#${id}-cool-warm)`}
+        fill={paint('cool-warm')}
         stroke="none"
       />
       <path
@@ -674,7 +860,7 @@ const DUOTONE: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
       <path d="M12 14.5v2" stroke="var(--color-surface-raised)" />
     </>
   ),
-  nurfuer: (id) => (
+  nurfuer: (paint) => (
     <>
       <rect
         x="4.5"
@@ -682,7 +868,7 @@ const DUOTONE: Partial<Record<EimirIconName, (id: string) => ReactNode>> = {
         width="15"
         height="11"
         rx="3"
-        fill={`url(#${id}-lock-duotone)`}
+        fill={paint('lock-duotone')}
         stroke="none"
       />
       <path
@@ -702,12 +888,19 @@ type Props = {
 
 export function EimirIcon({ name, variant = 'outline', className }: Props) {
   const id = useId().replace(/:/g, '');
+  // Only the gradients the drawing uses are defined: every duotone icon used
+  // to carry all six (20 nodes), which made long lists heavy (#2548 P6).
+  const used = new Set<Gradient>();
+  const paint: Paint = (gradient) => {
+    used.add(gradient);
+    return `url(#${id}-${gradient})`;
+  };
   const content =
     variant === 'outline'
       ? OUTLINE[name]
       : variant === 'filled'
-        ? (FILLED[name]?.(id) ?? OUTLINE[name])
-        : (DUOTONE[name]?.(id) ?? OUTLINE[name]);
+        ? (FILLED[name]?.(paint) ?? OUTLINE[name])
+        : (DUOTONE[name]?.(paint) ?? OUTLINE[name]);
   return (
     <svg
       viewBox="0 0 24 24"
@@ -715,67 +908,9 @@ export function EimirIcon({ name, variant = 'outline', className }: Props) {
       focusable="false"
       className={`eimir-icon eimir-icon-${name} eimir-icon-${variant}${className ? ` ${className}` : ''}`}
     >
-      {variant !== 'outline' && (
-        <defs>
-          <linearGradient id={`${id}-cool`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop stopColor="var(--identity-icon-cool-fill)" />
-            <stop
-              offset="1"
-              stopColor="var(--identity-icon-cool-fill)"
-              stopOpacity=".65"
-            />
-          </linearGradient>
-          <linearGradient id={`${id}-warm`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop stopColor="var(--identity-icon-warm-fill)" />
-            <stop
-              offset="1"
-              stopColor="var(--identity-icon-warm-fill)"
-              stopOpacity=".65"
-            />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-cool-warm`}
-            x1="0%"
-            y1="0%"
-            x2="100%"
-            y2="100%"
-          >
-            <stop stopColor="var(--identity-icon-cool-fill)" />
-            <stop offset="1" stopColor="var(--identity-icon-warm-fill)" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-heart`}
-            x1="0%"
-            y1="100%"
-            x2="100%"
-            y2="0%"
-          >
-            <stop stopColor="var(--identity-icon-cool-fill)" />
-            <stop offset=".55" stopColor="var(--identity-icon-warm-fill)" />
-            <stop offset="1" stopColor="var(--identity-icon-accent)" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-lock-filled`}
-            x1="0%"
-            y1="0%"
-            x2="0%"
-            y2="100%"
-          >
-            <stop stopColor="var(--identity-icon-warm-fill)" />
-            <stop offset="1" stopColor="var(--identity-icon-cool-fill)" />
-          </linearGradient>
-          <linearGradient
-            id={`${id}-lock-duotone`}
-            x1="0%"
-            y1="0%"
-            x2="0%"
-            y2="100%"
-          >
-            <stop stopColor="var(--identity-icon-cool-fill)" />
-            <stop offset="1" stopColor="var(--identity-icon-warm-fill)" />
-          </linearGradient>
-        </defs>
-      )}
+      {used.size > 0 ? (
+        <defs>{[...used].map((gradient) => GRADIENTS[gradient](id))}</defs>
+      ) : null}
       {content}
     </svg>
   );

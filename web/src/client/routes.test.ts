@@ -1,8 +1,6 @@
 import {
-  ACTIVITY_ROUTE,
   APP_ROUTES,
   activeNavigationArea,
-  stickyNavigationArea,
   appRoutePath,
   CHAPTER_CREATE_ROUTE,
   CHAPTER_DETAIL_ROUTE_PATTERN,
@@ -50,6 +48,7 @@ import {
   STORY_RECAPS_ROUTE,
   settingsCategoryIdFromHash,
   settingsCategoryPath,
+  stickyNavigationArea,
   subpageParentPath,
   WISH_CREATE_ROUTE,
   WISH_DETAIL_ROUTE_PATTERN,
@@ -113,12 +112,12 @@ describe('primary navigation', () => {
     expect(appRoutePath('games')).toBe('/games');
   });
 
-  it('keeps Search and Activity out of primary navigation', () => {
+  it('keeps Search and News out of primary navigation', () => {
     const paths: readonly string[] = APP_ROUTES.map((route) => route.path);
     expect(paths).not.toContain(SEARCH_ROUTE);
-    expect(paths).not.toContain(ACTIVITY_ROUTE);
+    expect(paths).not.toContain(MORE_NOTIFICATIONS_ROUTE);
     expect(SEARCH_ROUTE).toBe('/search');
-    expect(ACTIVITY_ROUTE).toBe('/today/activity');
+    expect(MORE_NOTIFICATIONS_ROUTE).toBe('/more/notifications');
   });
 
   it('places non-primary areas under More', () => {
@@ -146,6 +145,7 @@ describe('settings category routes', () => {
       today: '/more/settings/today',
       memories: '/more/settings/memories',
       appearance: '/more/settings/appearance',
+      app: '/more/settings/app',
       media: '/more/settings/media',
       calendar: '/more/settings/calendar',
       data: '/more/settings/data',
@@ -250,8 +250,18 @@ describe('content deep links', () => {
       '/more/notes/note-1',
     );
     expect(subpageParentPath('/more/notes')).toBe('/more');
-    expect(subpageParentPath(ACTIVITY_ROUTE)).toBe('/more');
-    expect(subpageParentPath(`${ACTIVITY_ROUTE}/`)).toBe('/more');
+    // The private root redirects to Notes, so its sections must leave for More.
+    for (const section of [
+      'notes',
+      'gift-ideas',
+      'collections',
+      'partner-notes',
+    ])
+      expect(subpageParentPath(`/more/private/${section}`)).toBe('/more');
+    expect(subpageParentPath('/more/private/notes/n1')).toBe(
+      '/more/private/notes',
+    );
+    expect(subpageParentPath(MORE_NOTIFICATIONS_ROUTE)).toBe('/more');
     expect(subpageParentPath('/today/only-you/x')).toBe('/today');
   });
 
@@ -268,7 +278,7 @@ describe('content deep links', () => {
 
   it('resolves active navigation area with corrected domain semantics', () => {
     expect(activeNavigationArea('/today')).toBe('today');
-    expect(activeNavigationArea('/today/activity')).toBe('more');
+    expect(activeNavigationArea(MORE_NOTIFICATIONS_ROUTE)).toBe('more');
     expect(activeNavigationArea('/story')).toBe('story');
     expect(activeNavigationArea('/story/chapters')).toBe('story');
     expect(activeNavigationArea('/plan/chapters/c1')).toBe('story');
@@ -294,7 +304,9 @@ describe('content deep links', () => {
 describe('legacy paths', () => {
   it('rewrites every destination that moved', () => {
     expect(rewriteLegacyPath('/dashboard')).toBe('/today');
-    expect(rewriteLegacyPath('/activity')).toBe('/today/activity');
+    // Activity and the notifications became one page, Neues.
+    expect(rewriteLegacyPath('/activity')).toBe('/more/notifications');
+    expect(rewriteLegacyPath('/today/activity')).toBe('/more/notifications');
     expect(rewriteLegacyPath('/planning')).toBe('/plan');
     expect(rewriteLegacyPath('/people')).toBe('/more/people');
     expect(rewriteLegacyPath('/notifications')).toBe('/more/notifications');

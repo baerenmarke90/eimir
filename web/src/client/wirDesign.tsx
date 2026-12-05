@@ -24,7 +24,9 @@ import {
   DEFAULT_APP_DESIGN,
 } from '../design/appDesigns.generated';
 import { syncDocumentThemeColor } from '../theme';
-import { APP_ICON_CAPABILITY, appIconQueryKey } from './appIcon';
+import { refreshAppearanceSiblings } from './appearanceSiblings';
+import { APP_ICON_CAPABILITY } from './appIcon';
+import { applyDesignCompanions } from './designCompanions';
 import {
   ClientProblemError,
   clientProblemKind,
@@ -137,6 +139,7 @@ function useWirDesignState({
     remembered.key === storageKey ? remembered.selection : undefined;
   const active = useRef(true);
   const writing = useRef(false);
+  const knownDesign = useRef<WirDesignId | undefined>(undefined);
   const pendingController = useRef<AbortController | null>(null);
   const [inspect, setInspect] = useState(false);
   useEffect(() => {
@@ -212,18 +215,26 @@ function useWirDesignState({
           pendingController.current = null;
       }
     },
-    onSuccess: (result, { ownsQuery }) => {
+    onSuccess: (result, { ownsQuery, patch }) => {
       if (active.current && ownsQuery()) {
         client.setQueryData(key, result);
         const { designId, paletteId } = result.preference;
         rememberWirDesign(storageKey, designId, paletteId);
-        void client.invalidateQueries({
-          queryKey: appIconQueryKey(instance, accountId, spaceId),
-          exact: true,
-        });
+        knownDesign.current = designId;
+        if (patch.designId !== undefined)
+          applyDesignCompanions(client, designId, instance, accountId, spaceId);
+        // All appearance choices share one version token (#2345).
+        refreshAppearanceSiblings(client, 'wir-design');
       }
     },
     onError: (error, { ownsQuery }) => {
+      // The design may have changed elsewhere, and with it what follows it.
+      if (
+        active.current &&
+        ownsQuery() &&
+        clientProblemKind(error) === 'conflict'
+      )
+        refreshAppearanceSiblings(client, 'wir-design');
       if (
         active.current &&
         ownsQuery() &&
@@ -258,6 +269,19 @@ function useWirDesignState({
     preference.isPlaceholderData,
     preference.data,
   ]);
+  // A design read that differs from the last known one was changed elsewhere:
+  // the choices that follow it are read again.
+  const readDesign =
+    preference.isSuccess && !preference.isPlaceholderData
+      ? preference.data?.preference.designId
+      : undefined;
+  useEffect(() => {
+    if (readDesign === undefined) return;
+    const known = knownDesign.current;
+    knownDesign.current = readDesign;
+    if (known !== undefined && known !== readDesign)
+      refreshAppearanceSiblings(client, 'wir-design');
+  }, [client, readDesign]);
   const selection = readDenied
     ? undefined
     : (preference.data?.preference ?? initialSelection);
@@ -304,6 +328,17 @@ function useWirDesignState({
 const Context = createContext<ReturnType<typeof useWirDesignState> | null>(
   null,
 );
+
+/**
+ * What the pages compose with. The full state above is a new object on every
+ * render of the provider, which renders with the app on each navigation; the
+ * pages of every kept tab read only this, which changes with the design.
+ */
+interface WirDesignPresentation {
+  current: WirDesignId;
+  presentationReady: boolean;
+}
+const PresentationContext = createContext<WirDesignPresentation | null>(null);
 export function WirDesignProvider(
   props: Parameters<typeof useWirDesignState>[0] & { children: ReactNode },
 ) {
@@ -332,15 +367,32 @@ export function WirDesignProvider(
       syncDocumentThemeColor();
     };
   }, [palette]);
-  return <Context.Provider value={state}>{props.children}</Context.Provider>;
+  const { current, presentationReady } = state;
+  const presentation = useMemo(
+    () => ({ current, presentationReady }),
+    [current, presentationReady],
+  );
+  return (
+    <Context.Provider value={state}>
+      <PresentationContext.Provider value={presentation}>
+        {props.children}
+      </PresentationContext.Provider>
+    </Context.Provider>
+  );
 }
+/** The full design state with its reads and saving, for the settings. */
 export function useWirDesign() {
   return useContext(Context);
 }
 
+/** The applied design for composing a page; `null` outside a signed-in Space. */
+export function useWirDesignPresentation() {
+  return useContext(PresentationContext);
+}
+
 /** A saved layout is visible as soon as its scoped preference is ready. */
 export function useAppLayout() {
-  const design = useWirDesign();
+  const design = useWirDesignPresentation();
   return design?.presentationReady
     ? wirDesignLayout(design.current)
     : undefined;

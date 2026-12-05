@@ -1,5 +1,5 @@
 .profile-identity-hero-card {
-  padding: var(--space-6) 0 var(--space-8);
+  padding: 0 0 var(--space-8);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -21,10 +21,6 @@
     text-align: left;
     gap: var(--space-6);
   }
-
-  .profile-identity-visibility-badge {
-    align-self: flex-start;
-  }
 }
 
 .profile-identity-avatar-col {
@@ -41,32 +37,6 @@
   min-width: 0;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-.profile-identity-name-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--space-2);
-}
-
-.profile-identity-display-name {
-  margin: 0;
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 4vw, 2.45rem);
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
-}
-
-.profile-identity-visibility-badge {
-  grid-column: 1 / -1;
-  justify-self: center;
-  align-self: center;
-  max-width: min(42ch, 100%);
-  white-space: normal;
-  line-height: 1.35;
 }
 
 .profile-identity-edit-entry {
@@ -97,12 +67,6 @@
   min-height: 44px;
 }
 
-.profile-identity-birthday {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 0.95rem;
-}
-
 .profile-identity-status {
   margin: 0;
   color: var(--color-text-secondary);
@@ -131,8 +95,6 @@
   justify-content: center;
 }
 
-@media (min-width: 36rem) {
-  .profile-identity-visibility-badge {
-    justify-self: start;
-  }
+.profile-identity-hero.is-couple > .profile-identity-details:empty {
+  display: none;
 }

@@ -17,6 +17,7 @@ from eimir.api.schema import ApiModel
 from eimir.attachments import photo_locations
 from eimir.auth import recent_auth
 from eimir.i18n import account_locale
+from eimir.identity.deletion_journal import SharedContentChoice
 from eimir.identity.deletion_models import AccountDeletionStatus
 from eimir.identity.deletion_self_service import accept_self_deletion
 from eimir.identity.models import Account
@@ -94,6 +95,13 @@ class DeviceContextUpdate(ApiModel):
 class DeviceContextView(ApiModel):
     timezone: str
     shared_day_pending: bool
+    changed: bool = Field(
+        description=(
+            "Whether this request rewrote stored state that day-dependent reads use: "
+            "the Account time zone or the Space's shared-day time zone. False means "
+            "reads made before the request are still current."
+        )
+    )
 
 
 @router.put(
@@ -110,14 +118,19 @@ def update_own_device_context(
 ) -> DeviceContextView:
     timezone = validate_timezone(body.timezone)
     membership = require_membership(session, account, body.space_id)
-    pending = sync_system_timezone(session, body.space_id, membership, timezone)
+    shared_day = sync_system_timezone(session, body.space_id, membership, timezone)
     locked = session.scalars(
         select(Account).where(Account.id == account.id).with_for_update()
     ).one()
-    if locked.timezone != timezone:
+    account_changed = locked.timezone != timezone
+    if account_changed:
         set_preferences(session, locked, timezone=timezone)
     response.headers["Cache-Control"] = "private, no-store"
-    return DeviceContextView(timezone=locked.timezone, shared_day_pending=pending)
+    return DeviceContextView(
+        timezone=locked.timezone,
+        shared_day_pending=shared_day.pending,
+        changed=account_changed or shared_day.changed,
+    )
 
 
 class PhotoLocationPreference(ApiModel):
@@ -172,6 +185,13 @@ class AccountDeletionRequest(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     confirmation: Literal["DELETE_ACCOUNT"]
+    shared_content: SharedContentChoice = Field(
+        default=SharedContentChoice.KEEP,
+        description=(
+            "What happens to the caller's shared content in every Space. Irreversible once "
+            "accepted; omitting it keeps everything."
+        ),
+    )
 
 
 class AccountDeletionAccepted(ApiModel):
@@ -206,14 +226,14 @@ def delete_own_account(
     Once the external tombstone and fail-closed state commit, cleanup continues
     through the existing worker even if the client disconnects.
     """
-    del payload  # Pydantic already enforced the exact confirmation literal.
+    # Pydantic already enforced the exact confirmation literal.
     recent_auth.require_grant(
         session,
         account,
         device_session,
         purpose=recent_auth.RecentAuthenticationPurpose.ACCOUNT_DELETION,
     )
-    result = accept_self_deletion(account.id)
+    result = accept_self_deletion(account.id, shared_content=payload.shared_content)
     return AccountDeletionAccepted(
         accepted_at=result.accepted_at,
         status=result.status,

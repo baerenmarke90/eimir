@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import AxeBuilder from '../support/axe';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
 import {
   ACCOUNT_ID,
   captureScreenshot,
@@ -10,11 +11,18 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirArea,
+  wirGrip,
+  wirPreview,
+} from '../support/wirArrangement';
 
 /**
  * The optional Wir garden module (Product Owner 2026-11-17: show the garden
  * on Wir for those who want it): off by default, turned on in
- * Settings › Wir, Premium (`games.couple`), a read-only scene with one status
+ * Appearance › Wir, Premium (`games.couple`), a read-only scene with one status
  * line that leads into the game. No garden read happens while it is off or
  * without the capability.
  */
@@ -89,6 +97,7 @@ async function gardenMocks(
     preferenceWrites: [],
   };
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
@@ -171,13 +180,11 @@ async function openWir(page: Page) {
 }
 
 async function turnGardenOn(page: Page) {
-  await page.goto('/more/settings/today');
-  const toggle = page.getByRole('checkbox', { name: copy.title });
+  await openWirArrangement(page);
   // Off by default, but listed in its place like the other optional Pro rows.
-  await expect(toggle).not.toBeChecked();
-  await expect(toggle).toBeEnabled();
-  await toggle.click();
-  await expect(toggle).toBeChecked();
+  await expect(wirGrip(page, 'shared_garden')).toBeVisible();
+  await expect(wirPreview(page, 'shared_garden')).toHaveCount(0);
+  await setWirArea(page, 'shared_garden', true);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -204,7 +211,7 @@ function gardenCard(page: Page, title = copy.title) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Settings › Wir turns the garden on and Wir leads into the game: ${theme}`, async ({
+  test(`Appearance › Wir turns the garden on and Wir leads into the game: ${theme}`, async ({
     page,
   }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -253,6 +260,13 @@ for (const theme of ['light', 'dark'] as const) {
       page.getByRole('heading', { level: 1, name: copy.title }),
     ).toBeVisible();
     await expect(page.getByTestId('garden-scene')).toBeVisible();
+
+    // The app header's Back returns to Wir, where the garden was opened.
+    await page
+      .getByRole('button', { name: de.common.back, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(gardenCard(page)).toBeVisible();
   });
 }
 
@@ -267,16 +281,11 @@ test('without Pro: the row is locked, Wir shows nothing and reads no garden', as
   await page.waitForTimeout(500);
   await expect(page.locator('.today-section-garden')).toHaveCount(0);
 
-  await page.goto('/more/settings/today');
-  const toggle = page.getByRole('checkbox', { name: copy.title });
-  await expect(toggle).not.toBeChecked();
-  await expect(toggle).toBeDisabled();
-  await expect(
-    page
-      .locator('.dashboard-module-option')
-      .filter({ has: toggle })
-      .locator('.pro-mark'),
-  ).toBeVisible();
+  await openWirArrangement(page);
+  const row = wirArea(page, 'shared_garden');
+  await expect(row).toHaveAttribute('data-locked', 'true');
+  await expect(row.locator('.pro-mark')).toBeVisible();
+  await expect(wirPreview(page, 'shared_garden')).toHaveCount(0);
   expect(server.gardenReads).toBe(0);
   expect(server.preferenceWrites).toEqual([]);
   await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import smtplib
 from datetime import timedelta
 from email import message_from_bytes, policy
 from html.parser import HTMLParser
@@ -16,9 +15,10 @@ import pytest
 from eimir.config import get_settings
 from eimir.i18n import catalogs, text
 from eimir.mail import MailMessage, SmtpMailSender
+from eimir.mail import smtp as smtp_module
 from eimir.mail.account_mail import deletion_confirmation_mail, notification_mail
 from eimir.mail.auth_mail import AuthMailKind, auth_mail
-from eimir.mail.service_mail import DARK, LIGHT
+from eimir.mail.service_mail import DARK, LIGHT, LOGO_CONTENT_ID
 
 LINK = "https://eimir.example/auth/signup?token=abc_DEF-123&x=%3Cscript%3E"
 TOKENS = Path(__file__).resolve().parents[3] / "design" / "tokens.json"
@@ -95,9 +95,57 @@ def test_html_loads_nothing_remote_and_does_not_track(
     message = auth_mail(kind, to="a@example.org", locale="de", url=LINK, lifetime=LIFETIMES[kind])
     assert message.html is not None
     parsed = _parse(message.html)
-    assert not {"img", "iframe", "script", "link", "video", "audio"} & set(parsed.tags)
-    assert not [name for name, _ in parsed.attributes if name in {"src", "srcset", "background"}]
+    assert not {"iframe", "script", "link", "video", "audio"} & set(parsed.tags)
+    # The only image is the logo carried inside the message itself.
+    assert parsed.tags.count("img") == 1
+    sources = [
+        value for name, value in parsed.attributes if name in {"src", "srcset", "background"}
+    ]
+    assert sources == [f"cid:{LOGO_CONTENT_ID}"]
+    assert [image.content_id for image in message.inline_images] == [LOGO_CONTENT_ID]
     assert "url(" not in message.html
+    assert "data:" not in message.html
+
+
+def test_logo_is_a_small_png_and_the_wordmark_stays_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    _configure(monkeypatch, cloud=True)
+    message = notification_mail(to="a@example.org", locale="de", app_url="https://eimir.example")
+    (logo,) = message.inline_images
+    assert logo.subtype == "png"
+    assert logo.data.startswith(b"\x89PNG\r\n\x1a\n")
+    # IHDR width and height: twice the 40 px display size.
+    assert int.from_bytes(logo.data[16:20]) == int.from_bytes(logo.data[20:24]) == 80
+    assert len(logo.data) < 16 * 1024
+    assert message.html is not None
+    # A client that blocks images still shows the name; the image adds no
+    # second announcement of it.
+    assert 'alt=""' in message.html
+    assert "eimir" in "".join(_parse(message.html).text)
+    assert message.body.startswith("eimir.\n")
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize(
+    "kind", [AuthMailKind.SIGN_IN, AuthMailKind.SIGN_UP, AuthMailKind.VERIFY_EMAIL]
+)
+def test_mail_without_a_password_flow_never_mentions_a_password(
+    monkeypatch: pytest.MonkeyPatch, kind: AuthMailKind, language: str
+) -> None:
+    """Cloud Accounts have no password, and these mails reach Cloud Accounts.
+
+    Only the recovery mail, reachable where local passwords exist (Self-Hosted),
+    may speak of one.
+    """
+    _configure(monkeypatch, cloud=True)
+    messages = [
+        auth_mail(kind, to="a@example.org", locale=language, url=LINK, lifetime=LIFETIMES[kind]),
+        notification_mail(to="a@example.org", locale=language, app_url="https://eimir.example"),
+        deletion_confirmation_mail(to="a@example.org", locale=language),
+    ]
+    for message in messages:
+        for content in (message.subject, message.body, message.html or ""):
+            assert "passwort" not in content.lower()
+            assert "password" not in content.lower()
 
 
 @pytest.mark.parametrize(
@@ -144,9 +192,13 @@ def test_cloud_footer_carries_provider_identity_and_all_legal_links(
         "Datenschutz: https://eimir.example/legal/privacy",
         "Nutzungsbedingungen: https://eimir.example/legal/terms",
         "hilfe@eimir.example",
-        "Sie enthält keine Werbung",
     ):
         assert expected in message.body
+    # The reason line already says what the message is; no second line repeats it.
+    assert "Werbung" not in message.body
+    assert "Diese Nachricht gehört" not in message.body
+    # The footer links the privacy notice; no sentence restates what it is for.
+    assert "Wir verwenden deine E-Mail-Adresse" not in message.body
     hrefs = [v for n, v in _parse(message.html).attributes if n == "href"]
     assert "https://eimir.example/impressum" in hrefs
     assert "https://eimir.example/legal/privacy" in hrefs
@@ -205,8 +257,23 @@ def test_message_never_reveals_whether_an_account_exists(monkeypatch: pytest.Mon
         url=LINK,
         lifetime=timedelta(minutes=15),
     )
-    assert "Hast du schon ein Konto?" in message.body
+    assert "Gibt es zu dieser Adresse schon ein Konto" in message.body
     assert "Willkommen zurück" not in message.body
+
+
+def test_verification_reason_does_not_repeat_the_intro(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The recipient may not own the account, so the reason names "an" account."""
+    _configure(monkeypatch, cloud=True)
+    message = auth_mail(
+        AuthMailKind.VERIFY_EMAIL,
+        to="a@example.org",
+        locale="de",
+        url=LINK,
+        lifetime=timedelta(hours=24),
+    )
+    assert "um diese Adresse für dein eimir.-Konto zu bestätigen" in message.body
+    assert "weil diese E-Mail-Adresse in einem eimir.-Konto eingetragen wurde" in message.body
+    assert "die Bestätigung dieser E-Mail-Adresse angefordert" not in message.body
 
 
 def test_markup_in_configured_text_is_escaped(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -316,7 +383,7 @@ class TestSmtpMultipart:
             def send_message(self, message: Any) -> None:
                 sent.append(message)
 
-        monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
+        monkeypatch.setattr(smtp_module, "Utf8AuthSmtp", FakeSmtp)
         adapter = SmtpMailSender(
             host="smtp.example", port=587, sender_address="eimir. <no-reply@eimir.example>"
         )
@@ -355,11 +422,55 @@ class TestSmtpMultipart:
             def send_message(self, message: Any) -> None:
                 sent.append(message)
 
-        monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
+        monkeypatch.setattr(smtp_module, "Utf8AuthSmtp", FakeSmtp)
         SmtpMailSender(host="h", port=25, sender_address="no-reply@x.example").send(
             MailMessage(to="a@b.de", subject="s", body="b")
         )
         assert sent[0].get_content_type() == "text/plain"
+
+    def test_logo_travels_as_a_related_part_of_the_html(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sent: list[Any] = []
+
+        class FakeSmtp:
+            def __init__(self, *args: Any, **kwargs: Any) -> None: ...
+            def __enter__(self) -> FakeSmtp:
+                return self
+
+            def __exit__(self, *args: Any) -> None: ...
+            def starttls(self) -> None: ...
+            def send_message(self, message: Any) -> None:
+                sent.append(message)
+
+        monkeypatch.setattr(smtp_module, "Utf8AuthSmtp", FakeSmtp)
+        _configure(monkeypatch, cloud=True)
+        message = auth_mail(
+            AuthMailKind.SIGN_IN,
+            to="a@example.org",
+            locale="de",
+            url=LINK,
+            lifetime=timedelta(minutes=15),
+        )
+        SmtpMailSender(host="h", port=25, sender_address="no-reply@x.example").send(message)
+
+        parsed = message_from_bytes(sent[0].as_bytes(), policy=policy.default)
+        assert parsed.get_content_type() == "multipart/alternative"
+        plain, related = parsed.get_payload()  # type: ignore[misc]
+        assert plain.get_content_type() == "text/plain"
+        assert related.get_content_type() == "multipart/related"
+        html_part, image_part = related.get_payload()
+        assert html_part.get_content_type() == "text/html"
+        assert image_part.get_content_type() == "image/png"
+        assert image_part["Content-ID"] == f"<{LOGO_CONTENT_ID}>"
+        assert image_part.get_content_disposition() == "inline"
+        assert image_part.get_content() == message.inline_images[0].data
+        html = html_part.get_content()
+        assert f'src="cid:{LOGO_CONTENT_ID}"' in html
+        sources = [v for n, v in _parse(html).attributes if n in {"src", "srcset", "background"}]
+        assert all(value and value.startswith("cid:") for value in sources)
+        # The text-only alternative carries no image and stays complete.
+        assert LINK in plain.get_content()
 
 
 class TestLegalSettings:
@@ -415,8 +526,13 @@ class TestAccountMail:
         message = deletion_confirmation_mail(to="a@example.org", locale="de")
         assert message.html is not None
         assert message.subject == "Deine Kontolöschung wurde gestartet"
-        assert "Du musst nichts weiter tun." in message.body
-        assert "Die weitere Löschung läuft automatisch" in message.body
+        # The promise stays, once, right after the fact that explains it.
+        assert message.body.count("Du musst nichts weiter tun.") == 1
+        assert (
+            "Die weitere Löschung läuft automatisch nach den geltenden "
+            "Aufbewahrungsregeln. Du musst nichts weiter tun."
+        ) in message.body
+        assert "als Bestätigung" not in message.body
         assert "https://eimir.example/auth" not in message.body
         # Footer links are present, but there is no button or one-time link.
         hrefs = [v for n, v in _parse(message.html).attributes if n == "href"]

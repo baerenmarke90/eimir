@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
-import { MEMORY_CREATE_ROUTE, MILESTONE_CREATE_ROUTE } from '../client/routes';
+import { MEMORY_CREATE_ROUTE } from '../client/routes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import { i18n } from '../i18n';
 import { PlanStoryContinuation } from './PlanStoryContinuation';
@@ -33,7 +33,14 @@ const plan: PlanDetail = {
 
 function LocationProbe() {
   const location = useLocation();
-  return <output aria-label="location">{location.pathname}</output>;
+  return (
+    <>
+      <output aria-label="location">{location.pathname}</output>
+      <output aria-label="location state">
+        {JSON.stringify(location.state ?? null)}
+      </output>
+    </>
+  );
 }
 
 function renderContinuation(sharedAchievementEnabled = false) {
@@ -42,6 +49,8 @@ function renderContinuation(sharedAchievementEnabled = false) {
       <PlanStoryContinuation
         apis={{} as SharedPlanningApis}
         spaceId="space-1"
+        accountId="account-1"
+        apiBaseUrl="https://eimir.example"
         plan={plan}
         sharedAchievementEnabled={sharedAchievementEnabled}
       />
@@ -114,31 +123,33 @@ describe('PlanStoryContinuation', () => {
     ).toHaveLength(1);
   });
 
-  it('hands Memory capture to the canonical R1 route without rendering a second editor', () => {
+  it('hands Moment capture to the one moment editor without rendering a second editor', () => {
     renderContinuation();
 
-    expect(screen.queryByLabelText(i18n.t('m5s3.common.title'))).toBeNull();
+    expect(screen.queryByLabelText(i18n.t('common.title'))).toBeNull();
+    // One action: the kind (feeling, milestone or neither) is chosen in the editor.
+    expect(
+      screen.getAllByRole('button', {
+        name: i18n.t('m5s3.planStory.momentAction'),
+      }),
+    ).toHaveLength(1);
     fireEvent.click(
       screen.getByRole('button', {
-        name: i18n.t('m5s3.planStory.memoryAction'),
+        name: i18n.t('m5s3.planStory.momentAction'),
       }),
     );
     expect(screen.getByLabelText('location').textContent).toBe(
       MEMORY_CREATE_ROUTE,
     );
-  });
-
-  it('keeps the supported Milestone continuation secondary and canonical', () => {
-    renderContinuation();
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: i18n.t('m5s3.planStory.milestoneAction'),
-      }),
-    );
-    expect(screen.getByLabelText('location').textContent).toBe(
-      MILESTONE_CREATE_ROUTE,
-    );
+    const state = JSON.parse(
+      screen.getByLabelText('location state').textContent ?? 'null',
+    ) as Record<string, unknown>;
+    expect(state.sourcePlan).toEqual({
+      id: 'plan-1',
+      spaceId: 'space-1',
+      accountId: 'account-1',
+      instance: 'https://eimir.example',
+    });
   });
 
   it('allows the optional continuation to be skipped after completion', () => {
@@ -188,7 +199,7 @@ describe('PlanStoryContinuation', () => {
     // The existing continuation stays: capture a memory, or later.
     expect(
       screen.getByRole('button', {
-        name: i18n.t('m5s3.planStory.memoryAction'),
+        name: i18n.t('m5s3.planStory.momentAction'),
       }),
     ).toBeTruthy();
     expect(

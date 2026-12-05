@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { onTestFinished, vi } from 'vitest';
 import type { CollectionsApi } from '../api/generated/apis/CollectionsApi';
-import type { SharedNotesApi } from '../api/generated/apis/SharedNotesApi';
 import type { DailyCheckInsApi } from '../api/generated/apis/DailyCheckInsApi';
+import type { SharedNotesApi } from '../api/generated/apis/SharedNotesApi';
 import type { ActivityItem } from '../api/generated/models/ActivityItem';
 import { DurationDisplayMode } from '../api/generated/models/DurationDisplayMode';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
@@ -18,8 +18,8 @@ import type { M4ProductApis } from '../client/m4Product';
 import { spaceConfigurationQueryKey } from '../client/spaceConfiguration';
 import { i18n } from '../i18n';
 import de from '../i18n/locales/de';
-import navigationCopy from '../i18n/locales/navigation';
 import m5s5 from '../i18n/locales/m5s5';
+import navigationCopy from '../i18n/locales/navigation';
 import {
   formatRelationshipDuration,
   TodayMonthlyMosaic,
@@ -254,18 +254,18 @@ describe('TodayPage', () => {
       'today-section-moment',
       'today-section-upcoming',
       'today-section-retrospective',
-      'today-section-recent',
     ].map((section) => html.indexOf(section));
     expect(order).not.toContain(-1);
+    // The last activities live on the news page, not on Wir.
+    expect(html).not.toContain('today-section-recent');
     expect([...order].sort((a, b) => a - b)).toEqual(order);
 
     // Content-type grammars stay distinct: the retired generic content card
     // (media well + kind badge row + title + date) is gone, replaced by an
-    // image-led feature, a tinted contextual module and quiet trace tiles.
+    // image-led feature and a tinted contextual module.
     expect(html).not.toContain('today-card-badges');
     expect(html).toContain('today-agenda-row');
     expect(html).toContain('today-living-retrospective');
-    expect(html).toContain('activity-card');
   });
 
   it('does not expose the Support Gesture affordance while the Space module is disabled', () => {
@@ -330,9 +330,9 @@ describe('TodayPage', () => {
     expect(detailsIndex).toBeGreaterThan(partnerIndex);
     expect(upcomingIndex).toBeGreaterThan(detailsIndex);
     expect(html).toContain(
-      'aria-label="Dein Tag: Entspannt, Akku 80 Prozent. Ändern"',
+      'aria-label="Dein Tag: Entspannt, Energie 80 Prozent. Ändern"',
     );
-    expect(html).toContain('Marie: Geht so, Akku 40 Prozent, neue Notiz');
+    expect(html).toContain('Marie: Geht so, Energie 40 Prozent, neue Notiz');
     expect(html).toContain('wir-checkin-note-dot');
     // Energy is a symbol only; the number stays in accessible names.
     expect(html).not.toMatch(/>\s*\d+\s*%/);
@@ -364,10 +364,11 @@ describe('TodayPage', () => {
       },
     );
 
-    // The daily invitation starts from a fresh read on screen, never from the
-    // first render (WirDailyCheckIn.test.tsx covers it).
-    expect(html).not.toContain('wir-stage-prompt');
-    expect(html).toContain('wir-stage-gesture-own');
+    // The own half invites, the partner half holds the lock, in one band and
+    // with no mark on a portrait.
+    expect(html).toContain('wir-day-band');
+    expect(html).toContain('wir-checkin-own-prompt');
+    expect(html).not.toContain('wir-stage-gesture');
     expect(html).toContain('data-state="hidden"');
     expect(html).toContain('Dein Tag: noch nichts geteilt. Teilen');
     expect(html).toContain(
@@ -968,7 +969,7 @@ describe('TodayPage', () => {
     expect(html).toContain('Photo Memory');
   });
 
-  it('renders the first four authoritative activities, including comments, in event order', () => {
+  it('leaves the last activities to the news page', () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['m5-s5', 'dashboard', 'space-1'], {
       space: { id: 'space-1', partner: null },
@@ -1004,21 +1005,8 @@ describe('TodayPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    const trace = sectionHtml(html, 'today-section-recent');
-    expect(trace.match(/activity-result-wrapper/g)).toHaveLength(3);
-    for (let index = 0; index < 3; index++)
-      expect(trace).toContain(`Event target ${index}`);
-    expect(trace.indexOf('Event target 0')).toBeLessThan(
-      trace.indexOf('Event target 1'),
-    );
-    expect(trace.indexOf('Event target 1')).toBeLessThan(
-      trace.indexOf('Event target 2'),
-    );
-    expect(trace).toContain(m5s5.activityKind.COMMENT_CREATED);
-    expect(trace).not.toContain('Event target 3');
-    expect(trace).not.toContain('Event target 4');
-    expect(trace).not.toContain('Old domain-only content');
-    expect(trace).toContain('href="/today/activity"');
+    expect(html).not.toContain('today-section-recent');
+    expect(html).not.toContain('href="/today/activity"');
   });
 
   it('orchestrates primary contextual slot and relationship signal when partner activity exists', () => {
@@ -1213,7 +1201,7 @@ describe('TodayPage', () => {
     expect(html).toContain('Cooking Night');
     // The PO refinement keeps one upcoming heading instead of a repeated label.
     expect(html).not.toContain('today-section-kicker');
-    expect(html).not.toContain(m5s5.dashboard.upcomingKicker);
+    expect(html).not.toContain('Euer Ausblick');
     // Nothing qualifies for the contextual slot, so the section is omitted
     // entirely rather than rendered as an empty placeholder.
     expect(html).not.toContain('today-section-living');
@@ -1905,7 +1893,6 @@ function renderMonthlyOverflowSpace(): string {
 it('keeps the monthly photo strip bounded and chronological', () => {
   const html = renderMonthlyOverflowSpace();
   const monthly = sectionHtml(html, 'today-section-monthly');
-  const trace = sectionHtml(html, 'today-section-recent');
 
   // The bounded selection is unchanged; its presentation is now a static mosaic.
   expect(html).toContain('today-monthly-strip-3');
@@ -1919,7 +1906,6 @@ it('keeps the monthly photo strip bounded and chronological', () => {
 it('adds text and overflow moments to the month', () => {
   const html = renderMonthlyOverflowSpace();
   const monthly = sectionHtml(html, 'today-section-monthly');
-  const trace = sectionHtml(html, 'today-section-recent');
 
   // Photos outside the compact strip and text moments now enrich the month.
   expect(monthly).toContain('Overflow Photo D');
@@ -1930,15 +1916,14 @@ it('adds text and overflow moments to the month', () => {
 
 it('does not create an activity trace from featured dashboard content', () => {
   const html = renderMonthlyOverflowSpace();
-  const trace = sectionHtml(html, 'today-section-recent');
 
   // Featured above as the photo anchor.
   expect(html).toContain('today-moment-figure');
-  expect(trace).toBe('');
+  // Wir has no trace of the last activities any more; they live on News.
+  expect(html).not.toContain('today-section-recent');
 
   // Featured above as the single contextual module.
   expect(html).toContain('today-living-milestone');
-  expect(trace).not.toContain('Shared Milestone');
 });
 
 it('requires activity events even when recent content contains no photos', () => {
@@ -1965,12 +1950,10 @@ it('requires activity events even when recent content contains no photos', () =>
 
   // No strip at all, so it can exclude nothing from the trace.
   expect(html).not.toContain('today-section-monthly');
-  const trace = sectionHtml(html, 'today-section-recent');
   expect(sectionHtml(html, 'today-section-moment')).toContain(
     'Text Only Moment',
   );
-  expect(trace).not.toContain('Text Only Moment');
-  expect(trace).toBe('');
+  expect(html).not.toContain('today-section-recent');
 });
 
 it('renders `Diesen Monat` as up to three real shared photos, never a count derived from the capped feed', () => {
@@ -2495,6 +2478,7 @@ describe('formatRelationshipDuration', () => {
     const MODULE_SECTION_MARKER: Record<DashboardModuleKey, string> = {
       relationship_presence: 'today-hero',
       partner_distance: 'partner-distance-signal',
+      new_for_you: 'today-section-new-for-you',
       shared_experience: 'shared-experience-section',
       games_waiting: 'today-section-waiting-games',
       daily_quote: 'daily-quote-card',
@@ -2505,7 +2489,6 @@ describe('formatRelationshipDuration', () => {
       retrospective: 'today-section-retrospective',
       relationship_signal: 'today-section-living',
       monthly_highlights: 'today-section-monthly',
-      recent_shared: 'today-section-recent',
       shared_story_summary: 'shared-story-summary',
       shared_garden: 'today-section-garden',
     };
@@ -2525,7 +2508,10 @@ describe('formatRelationshipDuration', () => {
         key !== 'shared_garden' &&
         // Premium module with its own read that renders only while a game
         // waits; covered by `WirWaitingGamesModule.test.tsx`.
-        key !== 'games_waiting',
+        key !== 'games_waiting' &&
+        // Its own notice read that renders only while something is new or
+        // planned today; covered by `WirNewForYouModule.test.tsx`.
+        key !== 'new_for_you',
     );
 
     it('renders a personal complete order in DOM order, including the presence hero', () => {
@@ -2674,6 +2660,10 @@ describe('formatRelationshipDuration', () => {
         expect(html).not.toContain(sectionClass);
       }
       expect(html).toContain(de.states.loading.title);
+      // Calm shapes of the head, the day band and a list, not an empty page.
+      expect(html).toContain('wir-placeholder-head');
+      expect(html).toContain('wir-placeholder-band');
+      expect(html).toContain('wir-placeholder-list');
     });
   });
 });

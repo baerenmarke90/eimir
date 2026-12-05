@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import importantDates from '../../src/i18n/locales/importantDates';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import navigationCopy from '../../src/i18n/locales/navigation';
@@ -339,7 +340,7 @@ async function installApiMocks(
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/overview`
     ) {
       await fulfillJson({ hasMore: false, items: [], nextCursor: null });
       return;
@@ -1265,6 +1266,56 @@ async function pauseNavigationMotion(page: Page) {
 
 test.describe('primary tab touch navigation', () => {
   test.use({ hasTouch: true });
+
+  test('shows no press on the rows and buttons of More on touch contact', async ({
+    page,
+  }) => {
+    // Short enough that the list of More has to scroll.
+    await page.setViewportSize({ width: 390, height: 640 });
+    await installApiMocks(page);
+    await page.goto('/login');
+    await signIn(page);
+    await page.locator('.mobile-bottom-nav a[href="/more"]').click();
+    const look = (element: Element) => {
+      const { backgroundColor, color, scale, filter } =
+        getComputedStyle(element);
+      return { backgroundColor, color, scale, filter };
+    };
+    const touch = await page.context().newCDPSession(page);
+    for (const selector of ['a.more-destination', '.more-logout']) {
+      const control = page.locator(selector).last();
+      await control.evaluate((element) =>
+        element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      );
+      const bounds = await control.boundingBox();
+      if (!bounds) throw new Error(`Missing ${selector}.`);
+      const resting = await control.evaluate(look);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
+        ],
+      });
+      // The contact itself arrived; only its appearance stays calm.
+      await expect(control).toHaveAttribute('data-control-pressed', '');
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) {
+          try {
+            animation.finish();
+          } catch {
+            // Endless ambient motion cannot finish and does not matter here.
+          }
+        }
+      });
+      expect(await control.evaluate(look), selector).toEqual(resting);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchCancel',
+        touchPoints: [],
+      });
+      await expect(control).not.toHaveAttribute('data-control-pressed');
+    }
+    await expect(page).toHaveURL(/\/more$/);
+  });
 
   test('acknowledges a held tap and keeps the floating action anchored during entry', async ({
     page,
@@ -2504,7 +2555,7 @@ test.describe('gestures and haptics on the motion layer (#2076)', () => {
     }, CURRENT_PAGE);
   }
 
-  test('a tap on the fixed create action during a committed swipe opens the destination menu', async ({
+  test('a tap on the fixed create action during a committed swipe opens the destination task', async ({
     page,
   }) => {
     await openToday(page);
@@ -2522,9 +2573,10 @@ test.describe('gestures and haptics on the motion layer (#2076)', () => {
         action.y + action.height / 2,
       );
       await touch(session, 'touchEnd');
-      await expect(page).toHaveURL(/\/story$/);
+      // Momente's create action opens the one moment editor directly.
+      await expect(page).toHaveURL(/\/story\/memories\/new$/);
       await expect(
-        page.getByRole('dialog', { name: de.story.addMoment }),
+        page.getByRole('heading', { name: momentEditor.heading }),
       ).toBeVisible();
     } finally {
       await session.detach();

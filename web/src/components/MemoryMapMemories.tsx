@@ -1,19 +1,22 @@
-import {
-  type MouseEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+import { type MouseEvent, type ReactNode, useId, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import type { MemoryMapEntry } from '../api/generated/models/MemoryMapEntry';
-import { memoryDetailPath } from '../client/routes';
 import { useTranslation } from '../i18n';
+import { chapterMomentPath, KIND_ICON } from './ChapterMapStations';
 import { EimirIcon } from './EimirIcon';
+import { useSnapStrip } from './useSnapStrip';
 
-/** A finite collection of source memories, not a looping media/lightbox gallery. */
+/** A Memory's cover or a HeartMoment's photo; a Milestone has none on the map. */
+export function mapEntryHasPhoto(entry: MemoryMapEntry): boolean {
+  return Boolean(entry.previewAttachmentId || entry.photo);
+}
+
+/** The neutral symbol of an entry's kind; older answers carry Memories only. */
+export function mapEntryIcon(entry?: MemoryMapEntry) {
+  return KIND_ICON[entry?.kind ?? 'MEMORY'];
+}
+
+/** A finite collection of source moments, not a looping media/lightbox gallery. */
 export function MemoryMapMemories({
   placeName,
   items,
@@ -39,127 +42,17 @@ export function MemoryMapMemories({
 }) {
   const { t } = useTranslation();
   const headingId = useId();
-  const track = useRef<HTMLUListElement>(null);
-  const initialized = useRef(false);
-  const initialId = useRef(initialMemoryId);
-  const scrollFrame = useRef<number | null>(null);
-  const requestedIndex = useRef<number | null>(null);
   const activeIndex = Math.max(
     0,
-    items.findIndex((entry) => entry.memoryId === activeMemoryId),
+    items.findIndex((entry) => entry.momentId === activeMemoryId),
   );
-  const activeIndexRef = useRef(activeIndex);
-  activeIndexRef.current = activeIndex;
-  const selectRef = useRef(onSelect);
-  selectRef.current = onSelect;
-
-  const centerSlide = useCallback((index: number, behavior: ScrollBehavior) => {
-    const element = track.current;
-    const slide = element?.children[index];
-    if (!element || !(slide instanceof HTMLElement)) return;
-    const viewport = element.getBoundingClientRect();
-    const bounds = slide.getBoundingClientRect();
-    const delta =
-      (bounds.left + bounds.right - viewport.left - viewport.right) / 2;
-    if (Math.abs(delta) < 1) {
-      requestedIndex.current = null;
-      return;
-    }
-    // A definite destination allows rapid button presses to supersede an
-    // in-flight scroll instead of stopping at an intermediate snap point.
-    element.scrollTo({ left: element.scrollLeft + delta, behavior });
-  }, []);
-
-  useLayoutEffect(() => {
-    const element = track.current;
-    if (!element || initialized.current) return;
-    const wanted = initialId.current;
-    const index = wanted
-      ? items.findIndex((entry) => entry.memoryId === wanted)
-      : 0;
-    // A restored source may arrive on a later authorized projection page.
-    if (index < 0) return;
-    const initialize = () => {
-      if (!element.clientWidth || initialized.current) return;
-      initialized.current = true;
-      centerSlide(index, 'instant');
-    };
-    initialize();
-    if (initialized.current || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      initialize();
-      if (initialized.current) observer.disconnect();
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [items, centerSlide]);
-
-  useEffect(
-    () => () => {
-      if (scrollFrame.current !== null)
-        window.cancelAnimationFrame(scrollFrame.current);
-    },
-    [],
-  );
-
-  function readSelection() {
-    const element = track.current;
-    const first = element?.firstElementChild;
-    if (!element || !first) return;
-    const viewport = element.getBoundingClientRect();
-    if (!viewport.width) return;
-    let nearest = 0;
-    const second = first.nextElementSibling;
-    if (second) {
-      // All columns share one CSS grid size. The signed step also follows
-      // RTL and includes the actual gap at the current viewport size.
-      const bounds = first.getBoundingClientRect();
-      const step = second.getBoundingClientRect().left - bounds.left;
-      if (!step) return;
-      const distance =
-        (viewport.left + viewport.right - bounds.left - bounds.right) / 2;
-      nearest = Math.max(
-        0,
-        Math.min(items.length - 1, Math.ceil(distance / step - 0.5)),
-      );
-    }
-    if (requestedIndex.current !== null && requestedIndex.current !== nearest)
-      return;
-    requestedIndex.current = null;
-    const entry = items[nearest];
-    if (entry && nearest !== activeIndexRef.current)
-      selectRef.current(entry.memoryId);
-  }
-
-  function scrollChanged() {
-    if (scrollFrame.current !== null) return;
-    scrollFrame.current = window.requestAnimationFrame(() => {
-      scrollFrame.current = null;
-      readSelection();
-    });
-  }
-
-  function takeScrollOwnership() {
-    initialized.current = true;
-    requestedIndex.current = null;
-  }
-
-  function changeMemory(delta: number) {
-    initialized.current = true;
-    const next = Math.max(
-      0,
-      Math.min(
-        items.length - 1,
-        (requestedIndex.current ?? activeIndex) + delta,
-      ),
-    );
-    requestedIndex.current = next;
-    const reduced = window.matchMedia?.(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    centerSlide(next, reduced ? 'instant' : 'smooth');
-    onSelect(items[next].memoryId);
-  }
+  const ids = useMemo(() => items.map(({ momentId }) => momentId), [items]);
+  const { track, step, takeScrollOwnership, trackProps } = useSnapStrip({
+    ids,
+    activeIndex,
+    initialId: initialMemoryId,
+    onSelect: (index) => onSelect(items[index].momentId),
+  });
 
   return (
     <section aria-labelledby={headingId} className="memory-map-selection">
@@ -188,7 +81,7 @@ export function MemoryMapMemories({
             className="secondary memory-map-previous"
             aria-label={t('memoryMap.previousMemory')}
             disabled={activeIndex === 0}
-            onClick={() => changeMemory(-1)}
+            onClick={() => step(-1)}
           >
             <EimirIcon name="chevron-right" />
           </button>
@@ -203,7 +96,7 @@ export function MemoryMapMemories({
             className="secondary memory-map-next"
             aria-label={t('memoryMap.nextMemory')}
             disabled={activeIndex === items.length - 1}
-            onClick={() => changeMemory(1)}
+            onClick={() => step(1)}
           >
             <EimirIcon name="chevron-right" />
           </button>
@@ -213,35 +106,31 @@ export function MemoryMapMemories({
         ref={track}
         className={`memory-map-strip${reveal ? ' eimir-motion-disclosure' : ''}`}
         aria-label={t('memoryMap.memoriesAtPlace', { name: placeName })}
-        onScroll={scrollChanged}
-        onScrollEnd={readSelection}
-        onPointerDown={takeScrollOwnership}
-        onWheel={takeScrollOwnership}
-        onKeyDown={takeScrollOwnership}
+        {...trackProps}
       >
         {items.map((entry) => (
-          <li key={entry.memoryId}>
+          <li key={entry.momentId}>
             <Link
-              className={`memory-map-memory${entry.previewAttachmentId ? ' has-photo' : ''}`}
-              to={memoryDetailPath(entry.memoryId)}
-              data-task-item-key={`map-memory:${entry.memoryId}`}
+              className={`memory-map-memory${mapEntryHasPhoto(entry) ? ' has-photo' : ''}`}
+              to={chapterMomentPath(entry)}
+              data-task-item-key={`map-memory:${entry.momentId}`}
               aria-current={
-                entry.memoryId === items[activeIndex]?.memoryId
+                entry.momentId === items[activeIndex]?.momentId
                   ? 'true'
                   : undefined
               }
               onClick={(event) => onOpen(event, entry)}
               onFocus={() => {
                 takeScrollOwnership();
-                onSelect(entry.memoryId);
+                onSelect(entry.momentId);
               }}
             >
-              {entry.previewAttachmentId ? (
+              {mapEntryHasPhoto(entry) ? (
                 <span className="memory-map-thumbnail" aria-hidden="true">
                   {preview(entry)}
                 </span>
               ) : (
-                <EimirIcon name="erinnerungen" />
+                <EimirIcon name={mapEntryIcon(entry)} />
               )}
               <span className="memory-map-memory-copy">
                 <strong>{entry.title || t('memoryMap.untitled')}</strong>
@@ -269,14 +158,14 @@ export function MemoryMapPhotoStack({
   preview: (entry: MemoryMapEntry) => ReactNode;
 }) {
   const active =
-    entries.find((entry) => entry.memoryId === activeMemoryId) ??
-    entries.find((entry) => entry.previewAttachmentId) ??
+    entries.find((entry) => entry.momentId === activeMemoryId) ??
+    entries.find(mapEntryHasPhoto) ??
     entries[0];
   const remaining = entries.filter((entry) => entry !== active);
   const visible = [
     active,
-    ...remaining.filter((entry) => entry.previewAttachmentId),
-    ...remaining.filter((entry) => !entry.previewAttachmentId),
+    ...remaining.filter(mapEntryHasPhoto),
+    ...remaining.filter((entry) => !mapEntryHasPhoto(entry)),
   ]
     .filter(Boolean)
     .slice(0, 3);
@@ -284,14 +173,14 @@ export function MemoryMapPhotoStack({
     <span
       className="memory-map-photo-stack"
       data-expanded={expanded}
-      data-active-memory={active?.memoryId}
+      data-active-memory={active?.momentId}
       aria-hidden="true"
     >
       {visible.map((entry, index) => (
         <span
           className="memory-map-stack-photo"
           data-slot={index}
-          key={entry.memoryId}
+          key={entry.momentId}
         >
           {preview(entry)}
         </span>

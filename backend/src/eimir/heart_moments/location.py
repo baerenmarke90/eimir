@@ -6,6 +6,8 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+MAX_LOCATIONS = 20
+
 
 class HeartMomentLocation(BaseModel):
     """A protected snapshot, never a shared Place or an indexed relation."""

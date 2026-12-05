@@ -5,6 +5,7 @@ import {
   currentApproximatePosition,
   devicePreciseAccess,
   distanceKm,
+  leadWithThisDevice,
   locationPermission,
   MAX_PUBLISH_INTERVAL_MS,
   publishOwnPositionIfDue,
@@ -159,6 +160,8 @@ describe('publishOwnPositionIfDue', () => {
         expiresAt: null,
         generation: 4,
         lastPublishedAt: NOW,
+        positionSource: 'THIS_DEVICE' as const,
+        positionDeviceName: null,
       })),
     };
   }
@@ -332,6 +335,8 @@ describe('precise location choice', () => {
       expiresAt: null,
       generation: 4,
       lastPublishedAt: NOW,
+      positionSource: 'THIS_DEVICE' as const,
+      positionDeviceName: null,
     }));
     const request = {
       api: { publishPartnerLocationSnapshot: publish },
@@ -368,5 +373,109 @@ describe('precise location choice', () => {
     });
     expect(await publishOwnPositionIfDue(request)).not.toBeNull();
     expect(publish).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a device that does not lead', () => {
+  const settings = {
+    state: 'ACTIVE' as const,
+    generation: 4,
+    precision: 'APPROXIMATE' as const,
+  };
+
+  it.each(['OTHER_DEVICE', 'NONE'] as const)(
+    'neither asks nor publishes (%s)',
+    async (positionSource) => {
+      vi.mocked(isAndroidApp).mockReturnValue(true);
+      native.checkPermissions.mockClear();
+      native.current.mockClear();
+      const api = { publishPartnerLocationSnapshot: vi.fn() };
+      expect(
+        await publishOwnPositionIfDue({
+          api,
+          spaceId: 's',
+          accountId: 'a',
+          settings: { ...settings, positionSource },
+          now: NOW,
+        }),
+      ).toBeNull();
+      expect(native.checkPermissions).not.toHaveBeenCalled();
+      expect(native.current).not.toHaveBeenCalled();
+      expect(api.publishPartnerLocationSnapshot).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('leadWithThisDevice', () => {
+  const settings = { generation: 4, precision: 'APPROXIMATE' as const };
+  function browser(answer: 'position' | 'denied') {
+    vi.mocked(isAndroidApp).mockReturnValue(false);
+    vi.stubGlobal('navigator', {
+      geolocation: {
+        getCurrentPosition: (
+          success: PositionCallback,
+          error: PositionErrorCallback,
+        ) =>
+          answer === 'position'
+            ? success({
+                coords: {
+                  latitude: 1.23456,
+                  longitude: 2.34567,
+                  accuracy: 900,
+                },
+                timestamp: NOW.getTime(),
+              } as GeolocationPosition)
+            : error({
+                code: 1,
+                PERMISSION_DENIED: 1,
+              } as GeolocationPositionError),
+      },
+    });
+  }
+  const api = () => ({
+    leadPartnerLocation: vi.fn(async () => ({ generation: 5 }) as never),
+  });
+
+  it('sends the rounded position with the generation that was shown', async () => {
+    browser('position');
+    const client = api();
+    await leadWithThisDevice({
+      api: client,
+      spaceId: 's',
+      accountId: 'a',
+      settings,
+      beforeWrite: async () => true,
+      now: NOW,
+    });
+    expect(client.leadPartnerLocation).toHaveBeenCalledWith({
+      spaceId: 's',
+      presencePublish: {
+        latitude: 1.23,
+        longitude: 2.35,
+        accuracyMeters: 900,
+        capturedAt: NOW,
+        consentGeneration: 4,
+      },
+    });
+  });
+
+  it('writes nothing after a refusal or a cancelled step', async () => {
+    const client = api();
+    const request = {
+      api: client,
+      spaceId: 's',
+      accountId: 'a',
+      settings,
+      now: NOW,
+    };
+    browser('denied');
+    await expect(
+      leadWithThisDevice({ ...request, beforeWrite: async () => true }),
+    ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+    browser('position');
+    expect(
+      await leadWithThisDevice({ ...request, beforeWrite: async () => false }),
+    ).toBeNull();
+    expect(client.leadPartnerLocation).not.toHaveBeenCalled();
   });
 });

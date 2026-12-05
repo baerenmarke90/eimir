@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { PersonalSettingsApi } from '../api/generated/apis/PersonalSettingsApi';
 import { Configuration } from '../client/apiConfiguration';
 import { isClientOnline } from '../client/connectivity';
+import { markSeenTipsSettled } from '../client/firstVisitTips';
 import {
   PersonalSettingsSync,
   personalSettingsTransport,
@@ -49,14 +50,20 @@ export function PersonalSettingsSyncRuntime({
       isOnline: isClientOnline,
     });
     let lastRead = Date.now();
-    void sync.start();
-    const online = () => void sync.flushAll();
+    // First-visit tips wait for a successful read (or a device that is
+    // offline), so a tip acknowledged on another device never flashes up.
+    const settle = () => {
+      if (sync.hasRead('account') || !isClientOnline())
+        markSeenTipsSettled(accountId);
+    };
+    void sync.start().finally(settle);
+    const online = () => void sync.flushAll().finally(settle);
     const resume = () => {
       if (document.visibilityState !== 'visible') return;
       const now = Date.now();
       if (now - lastRead < PERSONAL_SETTINGS_RESUME_MIN_INTERVAL_MS) return;
       lastRead = now;
-      void sync.reconcileAll();
+      void sync.reconcileAll().finally(settle);
     };
     window.addEventListener('online', online);
     document.addEventListener('visibilitychange', resume);

@@ -3,6 +3,11 @@
   "id": "shared_rhythm",
   "tier": "pro",
   "layout": "chapters",
+  "companions": {
+    "diaryBackground": "evening",
+    "memoryWorld": "stars",
+    "wirReelStyle": "chips"
+  },
   "color": {
     "light": {
       "page": "#F4EEF2",
@@ -21,6 +26,8 @@
       "focus": "#7D315D",
       "pressed": "#7D315D",
       "hover": "#F7E6ED",
+      "segmentSelected": "#FFFAFC",
+      "segmentSelectedEdge": "#DCBDCC",
       "borderSubtle": "#DBCCD9",
       "surfaceSubtle": "#F7E6ED",
       "surfaceOverlay": "#FFFAFC",
@@ -48,6 +55,8 @@
       "focus": "#F5B8D5",
       "pressed": "#F5B8D5",
       "hover": "#483148",
+      "segmentSelected": "#604462",
+      "segmentSelectedEdge": "#7E607F",
       "borderSubtle": "#604764",
       "surfaceSubtle": "#483148",
       "surfaceOverlay": "#302135",

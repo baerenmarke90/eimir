@@ -2,9 +2,9 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import contextTags from '../../src/i18n/locales/contextTags';
-import experiences from '../../src/i18n/locales/experiences';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import copy from '../../src/i18n/locales/storyProducts';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { showContextTags } from '../support/memoryDiary';
 import { fulfillEmptyMomentPlaces } from '../support/photoSources';
 import { fulfillDefaultProductContext } from '../support/productContext';
@@ -18,6 +18,7 @@ import {
   SPACE_ID,
 } from '../support/storyTimelineFixture';
 import { editViaMenu } from '../support/itemMenu';
+import germanUi from '../../src/i18n/locales/de';
 
 const EMOTIONS = [
   'LOVED',
@@ -59,9 +60,10 @@ async function expectFeelingSurface(
   emotion: Emotion,
   reading = false,
 ) {
+  // The moment editor writes into its words field, both new and saved.
   const textSelector = reading
     ? '.heart-moment-detail-text'
-    : 'textarea.composer-lead';
+    : 'textarea#body, textarea#moment-edit-body';
   const surface = page
     .locator('.heart-emotion-page')
     .filter({ has: page.locator(textSelector) });
@@ -102,6 +104,20 @@ async function expectFeelingSurface(
 }
 
 async function chooseFeeling(page: Page, emotion: Emotion) {
+  // The moment editor offers feelings as toggle chips; choosing the pressed
+  // one again would release it.
+  const chips = page.locator('.moment-feeling-choice');
+  if (await chips.isVisible()) {
+    await expect(chips.getByRole('button')).toHaveCount(EMOTIONS.length);
+    const chip = chips.getByRole('button', {
+      name: copy.heartEmotion[emotion],
+      exact: true,
+    });
+    if ((await chip.getAttribute('aria-pressed')) !== 'true')
+      await chip.click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    return expectFeelingSurface(page, emotion);
+  }
   const picker = page.locator('.heart-emotion-picker');
   await expect(picker).toBeVisible();
   await expect(picker.getByRole('radio')).toHaveCount(EMOTIONS.length);
@@ -364,16 +380,16 @@ for (const scenario of scenarios) {
         page.locator('.moment-metadata .visibility-private'),
       ).toBeVisible();
     }
-    await editViaMenu(page, copy.heartMomentProduct.edit);
+    await editViaMenu(page, germanUi.common.edit);
     const field = page.getByRole('textbox', {
-      name: copy.heartMomentProduct.textLabel,
+      name: momentEditor.bodyLabel,
       exact: true,
     });
     await expect(field).toHaveValue(TEXT);
     const updated = `${TEXT}\nWe can keep adding to this story.`;
     await field.fill(updated);
     await page
-      .getByRole('button', { name: copy.heartMomentProduct.save, exact: true })
+      .getByRole('button', { name: germanUi.common.save, exact: true })
       .click();
     await expect(page.locator('.heart-moment-detail-text')).toHaveText(updated);
     await expect(
@@ -391,8 +407,8 @@ for (const scenario of scenarios) {
       `heart-reading-saved-${scenario.width}-${scenario.theme}.png`,
     );
     await page
-      .getByRole('button', { name: taskBoundary.back, exact: true })
-      .or(page.getByRole('link', { name: taskBoundary.back, exact: true }))
+      .getByRole('button', { name: germanUi.common.back, exact: true })
+      .or(page.getByRole('link', { name: germanUi.common.back, exact: true }))
       .click();
     await expect(page).toHaveURL(/\/story(?:\?.*)?$/);
     await expect(page.locator('#momente-diary')).toBeVisible();
@@ -413,6 +429,9 @@ for (const theme of ['light', 'dark'] as const) {
       serviceWorkers: 'block',
     });
     const page = await context.newPage();
+    // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+    // Album's page behind an entry.
+    await pinDiaryLayout(page, 'compact');
     const unknown = await installMocks(page, { strict: true });
     await installComposerDefaults(page);
     const id = 'heart-feeling-color';
@@ -460,15 +479,17 @@ for (const theme of ['light', 'dark'] as const) {
       route.fulfill({ json: { hasMore: false, items: [], nextCursor: null } }),
     );
     await signIn(page);
+    // The old create link opens the moment editor with a feeling chosen.
     await page.goto('/story/heart-moments/new');
-    await expect(page.locator('.heart-emotion-picker')).toBeVisible();
+    await expect(page).toHaveURL('/story/memories/new?kind=feeling');
+    await expect(page.locator('.moment-feeling-choice')).toBeVisible();
     await expect(
-      page.getByRole('radio', { name: copy.heartEmotion.LOVED, exact: true }),
-    ).toBeChecked();
+      page.getByRole('button', { name: copy.heartEmotion.LOVED, exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await expectFeelingSurface(page, 'LOVED');
     await page
       .getByRole('textbox', {
-        name: copy.heartMomentProduct.textLabel,
+        name: momentEditor.bodyLabel,
         exact: true,
       })
       .fill(TEXT);
@@ -482,7 +503,7 @@ for (const theme of ['light', 'dark'] as const) {
       .getByLabel(contextTags.newLabel, { exact: true })
       .fill('Evening');
     await page
-      .getByRole('button', { name: experiences.finish, exact: true })
+      .getByRole('button', { name: germanUi.common.done, exact: true })
       .click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.screenshot({
@@ -490,12 +511,12 @@ for (const theme of ['light', 'dark'] as const) {
       fullPage: true,
     });
     await page
-      .getByRole('button', { name: copy.heartMomentProduct.save, exact: true })
+      .getByRole('button', { name: germanUi.common.save, exact: true })
       .click();
     await expect(page.locator('.heart-moment-detail-text')).toHaveText(TEXT);
     await expectFeelingSurface(page, 'GRATEFUL', true);
     expect(creates).toBe(1);
-    await editViaMenu(page, copy.heartMomentProduct.edit);
+    await editViaMenu(page, germanUi.common.edit);
     const editColors = new Set<string>();
     await expectFeelingSurface(page, 'GRATEFUL');
     for (const emotion of EMOTIONS)
@@ -504,7 +525,7 @@ for (const theme of ['light', 'dark'] as const) {
     await chooseFeeling(page, 'APPRECIATED');
     await expect(
       page.getByRole('textbox', {
-        name: copy.heartMomentProduct.textLabel,
+        name: momentEditor.bodyLabel,
         exact: true,
       }),
     ).toHaveValue(TEXT);
@@ -513,7 +534,7 @@ for (const theme of ['light', 'dark'] as const) {
       fullPage: true,
     });
     await page
-      .getByRole('button', { name: copy.heartMomentProduct.save, exact: true })
+      .getByRole('button', { name: germanUi.common.save, exact: true })
       .click();
     await expectFeelingSurface(page, 'APPRECIATED', true);
     expect(updates).toBe(1);

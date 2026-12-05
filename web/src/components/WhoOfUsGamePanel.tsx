@@ -6,6 +6,7 @@ import { useRemoteWhoOfUsGame } from '../client/useRemoteCoupleGames';
 import {
   createLocalWhoOfUsSession,
   selectWhoOfUsQuestions,
+  takeNextLocalWhoOfUsRound,
   type WhoOfUsParticipant,
   type WhoOfUsQuestionId,
   type WhoOfUsSession,
@@ -32,9 +33,12 @@ function initialOf(displayName: string): string {
 function ActiveWhoOfUsSessionView({
   participants,
   session,
+  onNextRound,
 }: {
   participants: readonly [WhoOfUsParticipant, WhoOfUsParticipant];
   session: WhoOfUsSession;
+  /** Starts the Space's next round with new questions. */
+  onNextRound: () => void;
 }) {
   const { t } = useTranslation();
   const snapshot = useSyncExternalStore(
@@ -55,7 +59,7 @@ function ActiveWhoOfUsSessionView({
     const differentCount = snapshot.roundsPlayed - snapshot.agreementCount;
     return (
       <section
-        className="who-of-us-card who-of-us-finish eimir-motion-success"
+        className="who-of-us-card who-of-us-finish eimir-motion-success eimir-motion-success-card"
         aria-labelledby="who-of-us-finish-title"
       >
         <p className="eyebrow">{t('games.whoOfUs.finishEyebrow')}</p>
@@ -68,8 +72,8 @@ function ActiveWhoOfUsSessionView({
         </p>
         <p>{t('games.whoOfUs.finishDifferent', { count: differentCount })}</p>
         <div className="who-of-us-actions">
-          <button type="button" onClick={() => session.restart()}>
-            {t('games.whoOfUs.restart')}
+          <button type="button" onClick={onNextRound}>
+            {t('games.whoOfUs.nextRound')}
           </button>
         </div>
       </section>
@@ -229,10 +233,14 @@ function ActiveWhoOfUsSessionView({
 
 function WhoOfUsSessionView({
   participants,
+  spaceId,
 }: {
   participants: readonly [WhoOfUsParticipant, WhoOfUsParticipant];
+  spaceId: string;
 }) {
-  const [questions] = useState(() => selectWhoOfUsQuestions());
+  const [questions, setQuestions] = useState(() =>
+    selectWhoOfUsQuestions(spaceId, takeNextLocalWhoOfUsRound(spaceId)),
+  );
   const [session, setSession] = useState<WhoOfUsSession | null>(null);
 
   useEffect(() => {
@@ -245,7 +253,15 @@ function WhoOfUsSessionView({
   if (!session) return null;
 
   return (
-    <ActiveWhoOfUsSessionView participants={participants} session={session} />
+    <ActiveWhoOfUsSessionView
+      participants={participants}
+      session={session}
+      onNextRound={() =>
+        setQuestions(
+          selectWhoOfUsQuestions(spaceId, takeNextLocalWhoOfUsRound(spaceId)),
+        )
+      }
+    />
   );
 }
 
@@ -273,7 +289,9 @@ function WhoOfUsModes({
     <CoupleGameModes
       partnerName={people.partner.displayName}
       remote={remote}
-      renderLocal={() => <WhoOfUsSessionView participants={participants} />}
+      renderLocal={() => (
+        <WhoOfUsSessionView participants={participants} spaceId={spaceId} />
+      )}
       renderRemote={(onNewGame) => (
         <RemoteWhoOfUsView
           game={remote}
@@ -371,7 +389,10 @@ export function WhoOfUsGamePanel({
           spaceId={spaceId}
         />
       ) : (
-        <WhoOfUsSessionView participants={participantsQuery.data} />
+        <WhoOfUsSessionView
+          participants={participantsQuery.data}
+          spaceId={spaceId}
+        />
       )}
     </div>
   );

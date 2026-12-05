@@ -54,7 +54,9 @@ from eimir.identity import service as identity_service
 from eimir.identity.models import Account
 from eimir.memories import service as memory_service
 from eimir.memories.models import Memory
+from eimir.milestones import media as milestone_media
 from eimir.milestones import service as milestone_service
+from eimir.milestones.models import Milestone
 from eimir.people import service as people_service
 from eimir.people.models import DateRepeat, ImportantDateType, PersonRelationship
 from eimir.places import service as place_service
@@ -683,13 +685,15 @@ def _seed_story(
         attachment_id=private_image.id,
     )
 
-    milestone_service.create_milestone(
+    garden = milestone_service.create_milestone(
         session,
         alex_context,
         title="Unser erster gemeinsamer Garten",
-        body="Die ersten Kräuter haben tatsächlich überlebt.",
+        body="Die ersten Tomaten haben tatsächlich überlebt.",
         happened_on=reference_date - timedelta(days=136),
     )
+    garden_photo = import_demo_asset(session, alex_context, assets.require("memory-garden"))
+    milestone_media.replace(session, alex_context, garden, [(garden_photo.id, None)])
     milestone_service.create_milestone(
         session,
         lea_context,
@@ -764,13 +768,26 @@ def _seed_planning(
         name="Waldsee",
         description="Ruhige Runde am Wasser für Spaziergänge und Picknick.",
         address=None,
-        latitude=None,
-        longitude=None,
+        latitude=49.5640,
+        longitude=7.0640,
     )
 
-    for name, description in (
-        ("Alte Mühle", "Unser Zwischenstopp nach der langen Runde durch den Wald."),
-        ("Stadtgarten", "Eine Bank im Grünen, wenn nach Feierabend noch Zeit für draußen bleibt."),
+    # Approximate public-area coordinates around Saarbrücken: the places are
+    # fictional and the map only needs plausible, non-exact positions. The old
+    # mill deliberately keeps no position, so a place without one stays covered.
+    for name, description, latitude, longitude in (
+        (
+            "Alte Mühle",
+            "Unser Zwischenstopp nach der langen Runde durch den Wald.",
+            None,
+            None,
+        ),
+        (
+            "Stadtgarten",
+            "Eine Bank im Grünen, wenn nach Feierabend noch Zeit für draußen bleibt.",
+            49.2195,
+            6.9735,
+        ),
     ):
         place_service.create_place(
             session,
@@ -778,8 +795,8 @@ def _seed_planning(
             name=name,
             description=description,
             address=None,
-            latitude=None,
-            longitude=None,
+            latitude=latitude,
+            longitude=longitude,
         )
     cinema = place_service.create_place(
         session,
@@ -789,8 +806,8 @@ def _seed_planning(
             "Hier haben wir früher die Spätvorstellung besucht. Inzwischen ist es geschlossen."
         ),
         address=None,
-        latitude=None,
-        longitude=None,
+        latitude=49.2372,
+        longitude=6.9935,
     )
     place_service.update_place(
         session,
@@ -1288,6 +1305,14 @@ def _detach_and_purge_media(
             heart_moment.id,
             expected_version=heart_moment.version,
         )
+
+    for milestone in session.scalars(select(Milestone).where(Milestone.space_id == space.id)):
+        context = contexts.get(milestone.owner_id)
+        if context is None:
+            raise RuntimeError("Demo Space contains a Milestone owned by a non-demo account.")
+        if milestone_media.gallery(session, milestone):
+            milestone_media.replace(session, context, milestone, [])
+    session.flush()
 
     # Account-global profile media is owned by the Account, not by the demo
     # Space, so deleting the Space no longer removes it (#692). The reset is

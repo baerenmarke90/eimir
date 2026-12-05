@@ -1,5 +1,8 @@
-import { type RefObject, useLayoutEffect, useRef } from 'react';
-import { setPrimaryTabPeek } from '../client/primaryTabPeek';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  type PrimaryTabPeekGeometry,
+  setPrimaryTabPeek,
+} from '../client/primaryTabPeek';
 import { PRIMARY_APP_ROUTES, primaryTabIndex } from '../client/routes';
 import { isDocumentLeaveBlocked } from '../client/useDocumentLeaveGuard';
 import {
@@ -16,12 +19,18 @@ import {
   prefersReducedMotion,
   subscribeReducedMotion,
 } from '../motion/reducedMotion';
-import { run } from '../motion/run';
 import {
   crossfade,
   type NavigateDirection,
   navigate as navigateMotion,
 } from '../motion/replace';
+import { run } from '../motion/run';
+import {
+  closeTask,
+  measureTaskPage,
+  openTask,
+  type TaskPage,
+} from '../motion/taskEntry';
 
 const EDGE_INSET = 24;
 const ENTRY_OPACITY = 0.92;
@@ -177,6 +186,17 @@ function settlePages(
 
 const OPEN_OVERLAY = 'dialog[open], [aria-modal="true"], [role="menu"]';
 
+/** The main column a revealed neighbour is laid into, in page coordinates. */
+function peekGeometry(surface: HTMLElement): PrimaryTabPeekGeometry {
+  const box = surface.getBoundingClientRect();
+  const paddingTop = Number.parseFloat(getComputedStyle(surface).paddingTop);
+  return {
+    left: box.left,
+    width: box.width,
+    origin: box.top + window.scrollY + (paddingTop || 0),
+  };
+}
+
 function editingActive(): boolean {
   return Boolean(
     isDocumentLeaveBlocked() ||
@@ -248,12 +268,11 @@ function animateContent(
   surface: HTMLElement,
   owner: RefObject<(() => void) | null>,
   opacity: number,
-  createEntry = false,
 ): void {
   owner.current?.();
   const animation = crossfade(surface, { from: opacity });
   if (!animation) return;
-  surface.dataset.navigationMotion = createEntry ? 'create' : 'content';
+  surface.dataset.navigationMotion = 'content';
   trackMotion(animation, owner, () => {
     delete surface.dataset.navigationMotion;
   });
@@ -295,6 +314,22 @@ function trackMotion(
  * never the main shell, so fixed actions stay fixed and scroll restoration
  * keeps its own coordinates.
  */
+/**
+ * Mirrors "pages move sideways" (a swipe or a slide) onto the shell, so the
+ * bar and the content column style themselves from one attribute on an
+ * ancestor. A `:has()` on the surface's attributes would make every swipe
+ * re-check the ancestors' `:has()` rules and restyle the whole document.
+ */
+function syncPagesMoving(surface: HTMLElement): void {
+  surface
+    .closest('.product-shell')
+    ?.toggleAttribute(
+      'data-pages-moving',
+      surface.hasAttribute('data-primary-tab-dragging') ||
+        surface.hasAttribute('data-navigation-slide'),
+    );
+}
+
 function animatePageSlide(
   surface: HTMLElement,
   owner: RefObject<(() => void) | null>,
@@ -305,19 +340,88 @@ function animatePageSlide(
   // The page is positioned while `data-navigation-slide` is set (shell.css),
   // so set it before the first frame of the offset.
   surface.dataset.navigationSlide = 'true';
+  syncPagesMoving(surface);
   const animation = navigateMotion(page, direction, {
     offset:
       direction === 'next' || direction === 'previous' ? 'slide' : 'inset',
   });
   if (!animation) {
     delete surface.dataset.navigationSlide;
+    syncPagesMoving(surface);
     return false;
   }
   // Clip the page's visual bounds for the complete animation, including after
   // touchend has released the drag state.
   trackMotion(animation, owner, () => {
     delete surface.dataset.navigationSlide;
+    syncPagesMoving(surface);
   });
+  return true;
+}
+
+/**
+ * A create task rises like a sheet (Replace `navigate` `task-open`, Motion
+ * Contract 4.2): its page moves with the shell's positioned offset, the main
+ * surface fades up. Returns where the page sits, for its exit.
+ */
+function animateTaskOpen(
+  surface: HTMLElement,
+  mainOwner: RefObject<(() => void) | null>,
+  pageOwner: RefObject<(() => void) | null>,
+): TaskPage | null {
+  mainOwner.current?.();
+  pageOwner.current?.();
+  const page = surface.querySelector<HTMLElement>(CURRENT_PAGE);
+  // Measured before the entrance offsets it.
+  const task = page ? measureTaskPage(page) : null;
+  surface.dataset.navigationSlide = 'true';
+  syncPagesMoving(surface);
+  const { rise, fade } = openTask(surface, page);
+  if (rise)
+    trackMotion(rise, pageOwner, () => {
+      delete surface.dataset.navigationSlide;
+      syncPagesMoving(surface);
+    });
+  else {
+    delete surface.dataset.navigationSlide;
+    syncPagesMoving(surface);
+  }
+  if (fade) {
+    surface.dataset.navigationMotion = 'create';
+    trackMotion(fade, mainOwner, () => {
+      delete surface.dataset.navigationMotion;
+    });
+  }
+  return task;
+}
+
+/**
+ * The editor of a create task that was just left sinks away above the
+ * destination (Replace `navigate` `task-close`). False when there is nothing
+ * to show, and the destination takes its usual entrance.
+ */
+function animateTaskClose(
+  surface: HTMLElement,
+  task: TaskPage,
+  scrollY: number,
+  mainOwner: RefObject<(() => void) | null>,
+  exitOwner: RefObject<(() => void) | null>,
+): boolean {
+  mainOwner.current?.();
+  exitOwner.current?.();
+  const closed = closeTask(surface, task, scrollY);
+  if (!closed) return false;
+  const [sink, arrive] = closed.animations;
+  if (sink)
+    trackMotion(sink, exitOwner, () => {
+      closed.layer.remove();
+    });
+  if (arrive) {
+    surface.dataset.navigationMotion = 'task-close';
+    trackMotion(arrive, mainOwner, () => {
+      delete surface.dataset.navigationMotion;
+    });
+  }
   return true;
 }
 
@@ -359,6 +463,10 @@ export function useNavigationMotion({
   const previousPath = useRef(pathname);
   const mainMotionCleanup = useRef<(() => void) | null>(null);
   const pageSlideCleanup = useRef<(() => void) | null>(null);
+  const taskExitCleanup = useRef<(() => void) | null>(null);
+  // The open create task's page and the document scroll it last had.
+  const openTaskPage = useRef<TaskPage | null>(null);
+  const taskScrollY = useRef(0);
   // The committed swipe already travelled the pages; no second entry motion.
   const settledSwipe = useRef(false);
 
@@ -404,22 +512,73 @@ export function useNavigationMotion({
       before >= 0 && after >= 0 && before !== after
         ? Math.sign(after - before)
         : 0;
+    // The create task that this change leaves, if any.
+    const leftTask = changedPage ? openTaskPage.current : null;
+    if (changedPage) openTaskPage.current = null;
+    if (!surface || !changedPage || settled) return;
+
+    // A create task's editor rises on open and sinks away when it is left
+    // (Motion Contract 4.2, `task-open` / `task-close`). Both keep a short
+    // fade with reduced motion. Leaving one task for another opens the new one.
     if (
-      !surface ||
-      !changedPage ||
-      settled ||
-      skipEntry ||
-      prefersReducedMotion()
+      leftTask &&
+      !createEntry &&
+      animateTaskClose(
+        surface,
+        leftTask,
+        taskScrollY.current,
+        mainMotionCleanup,
+        taskExitCleanup,
+      )
     )
-      return;
+      return () => {
+        mainMotionCleanup.current?.();
+        taskExitCleanup.current?.();
+      };
+    if (createEntry && !skipEntry) {
+      const arriveTask = () => {
+        openTaskPage.current = animateTaskOpen(
+          surface,
+          mainMotionCleanup,
+          pageSlideCleanup,
+        );
+        taskScrollY.current = window.scrollY;
+      };
+      let taskObserver: MutationObserver | undefined;
+      // A lazy editor shows its loading fallback first; it rises when its
+      // page arrives on the same route.
+      if (surface.querySelector(ROUTE_LOADING)) {
+        taskObserver = new MutationObserver(() => {
+          if (
+            currentRoute.current !== routeKey ||
+            surface.querySelector(ROUTE_LOADING)
+          )
+            return;
+          taskObserver?.disconnect();
+          arriveTask();
+        });
+        taskObserver.observe(surface, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['hidden'],
+        });
+      } else arriveTask();
+      return () => {
+        taskObserver?.disconnect();
+        mainMotionCleanup.current?.();
+        pageSlideCleanup.current?.();
+      };
+    }
+    if (skipEntry || prefersReducedMotion()) return;
 
     // Start the root handoff on the committed destination, even if it still
     // displays loading UI. The content reveal below waits for usable data.
     // The direction follows the spatial model of the Motion Contract (4.2):
     // primary tabs move laterally in tab order like a pager; a Back or task
     // return comes in from the inline start; opening a deeper page (a detail,
-    // a further step) comes in from the inline end. A create task keeps its
-    // own entry, and any other change (a tab chosen from a detail page, a
+    // a further step) comes in from the inline end. A create task has its
+    // own entry and exit (above), and any other change (a tab chosen from a detail page, a
     // switch between a tab and its peer view such as the map) is in place:
     // the content only fades.
     const direction: NavigateDirection =
@@ -429,7 +588,7 @@ export function useNavigationMotion({
           ? 'previous'
           : returningRef.current
             ? 'back'
-            : after < 0 && !createEntry
+            : after < 0
               ? 'forward'
               : 'in-place';
     // A lazy route shows only its loading fallback at first, without a page
@@ -442,7 +601,7 @@ export function useNavigationMotion({
       if (surface.hasAttribute('data-primary-tab-dragging')) return;
       if (!slid && direction !== 'in-place')
         slid = animatePageSlide(surface, pageSlideCleanup, direction);
-      animateContent(surface, mainMotionCleanup, ENTRY_OPACITY, createEntry);
+      animateContent(surface, mainMotionCleanup, ENTRY_OPACITY);
     };
     let observer: MutationObserver | undefined;
     // The destination and its loading status commit immediately. Its entry
@@ -473,11 +632,26 @@ export function useNavigationMotion({
     };
   }, [createEntry, pathname, routeKey, skipEntry, surfaceRef]);
 
+  // The exit of a create task shows its editor where it was on screen.
+  useEffect(() => {
+    const follow = () => {
+      if (openTaskPage.current) taskScrollY.current = window.scrollY;
+    };
+    window.addEventListener('scroll', follow, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', follow);
+      taskExitCleanup.current?.();
+    };
+  }, []);
+
   // Bind ownership before the committed destination can receive another touch.
   useLayoutEffect(() => {
     const surface = surfaceRef.current;
     const index = primaryTabIndex(pathname);
     if (!surface || index < 0 || !swipeEnabled) return;
+    // The browser keeps only vertical panning on this surface (shell.css),
+    // so a horizontal swipe never scrolls and its moves need no cancelling.
+    surface.setAttribute('data-primary-swipe', '');
     const neighbours = {
       previous: Boolean(PRIMARY_APP_ROUTES[index - 1]),
       next: Boolean(PRIMARY_APP_ROUTES[index + 1]),
@@ -489,8 +663,10 @@ export function useNavigationMotion({
     let reducedMotion = prefersReducedMotion();
     const applyDrag = (drag: Gesture) => {
       if (reducedMotion) return;
-      if (!surface.hasAttribute('data-primary-tab-dragging'))
+      if (!surface.hasAttribute('data-primary-tab-dragging')) {
         surface.dataset.primaryTabDragging = 'true';
+        syncPagesMoving(surface);
+      }
       surface.style.setProperty('--primary-tab-offset', `${drag.offset}px`);
       surface.style.setProperty(
         '--primary-tab-peek-offset',
@@ -501,6 +677,7 @@ export function useNavigationMotion({
       if (frame) window.cancelAnimationFrame(frame);
       frame = 0;
       delete surface.dataset.primaryTabDragging;
+      syncPagesMoving(surface);
       surface.style.removeProperty('--primary-tab-offset');
       surface.style.removeProperty('--primary-tab-peek-offset');
       setPrimaryTabPeek(null);
@@ -612,7 +789,8 @@ export function useNavigationMotion({
         event.touches.length !== 1 ||
         !touch ||
         touch.identifier !== gesture.id ||
-        editingActive() ||
+        // Editing is checked at the start and the release, not per sample:
+        // reading the selection forces style and layout on every move.
         Math.abs(window.scrollY - gesture.scrollY) > 1
       ) {
         abortGesture();
@@ -639,11 +817,6 @@ export function useNavigationMotion({
         gesture.horizontal = true;
         gesture.interrupted = null;
       }
-      if (!event.cancelable) {
-        abortGesture();
-        return;
-      }
-      event.preventDefault();
       suppressClick.current = true;
       gesture.velocity.add(event.timeStamp, touch.clientX);
       const distance = gesture.base + dx;
@@ -661,9 +834,10 @@ export function useNavigationMotion({
       const peek = reducedMotion ? null : (neighbour?.path ?? null);
       if (gesture.peek !== peek) {
         gesture.peek = peek;
-        // Make the neighbour measurable when React reveals it, before paint.
+        // Measure the column while layout is still clean, then reveal.
+        const geometry = peek ? peekGeometry(surface) : null;
         applyDrag(gesture);
-        setPrimaryTabPeek(peek);
+        setPrimaryTabPeek(peek, geometry);
       } else if (!reducedMotion && !frame)
         frame = window.requestAnimationFrame(() => {
           frame = 0;
@@ -797,7 +971,9 @@ export function useNavigationMotion({
       pendingCreateTap.current = null;
     };
     surface.addEventListener('touchstart', start, { passive: true });
-    surface.addEventListener('touchmove', move, { passive: false });
+    // Passive (#2559 P7): `touch-action: pan-y` already keeps a horizontal
+    // swipe from scrolling, so scrolling never waits for this listener.
+    surface.addEventListener('touchmove', move, { passive: true });
     surface.addEventListener('touchend', end, { passive: false });
     surface.addEventListener('touchcancel', abortGesture, { passive: true });
     surface.addEventListener('contextmenu', abortGesture);
@@ -812,6 +988,7 @@ export function useNavigationMotion({
     window.addEventListener('blur', interrupt);
     window.addEventListener('resize', interrupt);
     return () => {
+      surface.removeAttribute('data-primary-swipe');
       overlays.disconnect();
       stopWatchingMotion();
       teardown();

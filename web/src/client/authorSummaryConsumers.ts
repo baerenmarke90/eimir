@@ -54,7 +54,7 @@ export const authorSummaryQueryKeys = {
   places: placeRootKey,
   placesOverview: (spaceId: string, scope?: 'ACTIVE' | 'ARCHIVED' | 'ALL') =>
     scope
-      ? ([...placeRootKey(spaceId), 'overview', scope, 'NAME'] as const)
+      ? ([...placeRootKey(spaceId), 'overview', scope, 'CITY_PHOTO'] as const)
       : ([...placeRootKey(spaceId), 'overview'] as const),
   placeOptions: (spaceId: string) =>
     [...placeRootKey(spaceId), 'options'] as const,
@@ -66,6 +66,8 @@ export const authorSummaryQueryKeys = {
   sharedNotes: (spaceId: string) => ['m5-s3', 'shared-notes', spaceId] as const,
   sharedNoteOverview: (spaceId: string) =>
     ['m5-s3', 'shared-notes', spaceId, 'overview'] as const,
+  sharedNoteTrash: (spaceId: string) =>
+    ['m5-s3', 'shared-notes', spaceId, 'trash'] as const,
   sharedNoteWir: (spaceId: string) =>
     ['m5-s3', 'shared-notes', spaceId, 'wir'] as const,
   sharedNoteDetail: (spaceId: string, noteId?: string) =>

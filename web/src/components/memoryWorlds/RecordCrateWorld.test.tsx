@@ -9,8 +9,32 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import copy from '../../i18n/locales/memoryWorlds';
+import type { VisibilityState } from '../../motion/visibility';
 import { entry } from './__fixtures__/stories';
 import { RecordCrateWorld } from './RecordCrateWorld';
+
+// Captures the crate's visibility listener so a test can hide and show it.
+const visibility = vi.hoisted(() => ({
+  listener: null as ((state: VisibilityState) => void) | null,
+}));
+
+vi.mock('../../motion/visibility', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../motion/visibility')>()),
+  observeVisibility: (
+    _element: Element,
+    listener: (state: VisibilityState) => void,
+  ) => {
+    visibility.listener = listener;
+    listener(seen(true));
+    return () => {
+      visibility.listener = null;
+    };
+  },
+}));
+
+function seen(visible: boolean): VisibilityState {
+  return { page: true, keptView: true, onScreen: visible, visible };
+}
 
 /** Fills a German product template, so the assertions follow the locale copy. */
 const fill = (template: string, values: Record<string, string | number>) =>
@@ -186,6 +210,16 @@ describe('RecordCrateWorld', () => {
       }),
     );
     expect(onOpen.mock.calls[0].slice(1)).toEqual(['/story/memories/a', 'a']);
+  });
+
+  it('pauses its loops while the crate is not seen and resumes them after', () => {
+    const crate = renderCrate();
+    const root = crate.closest<HTMLElement>('.memory-crate-world');
+    expect(root?.dataset.ambient).toBe('on');
+    act(() => visibility.listener?.(seen(false)));
+    expect(root?.dataset.ambient).toBe('paused');
+    act(() => visibility.listener?.(seen(true)));
+    expect(root?.dataset.ambient).toBe('on');
   });
 
   it('keeps every memory reachable as a plain list for screen readers', () => {

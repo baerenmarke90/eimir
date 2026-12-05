@@ -14,11 +14,20 @@ import {
   GAMES_WHO_OF_US_ROUTE,
 } from '../client/routes';
 import { spaceEntitlementQueryKey } from '../client/spaceEntitlement';
+import { waitingGamesQueryKey } from '../client/waitingGames';
 import { i18n } from '../i18n';
-import {
-  WirWaitingGamesModule,
-  waitingGamesQueryKey,
-} from './WirWaitingGamesModule';
+import { WirWaitingGamesModule } from './WirWaitingGamesModule';
+
+// The reel style comes from the personal appearance (#2345); `null` is circles.
+const reelStyle = vi.hoisted(() => ({
+  value: null as null | {
+    style: 'circles' | 'tiles' | 'chips';
+    pending: boolean;
+  },
+}));
+vi.mock('../client/wirReelStyleContext', () => ({
+  useWirReelStyleId: () => reelStyle.value,
+}));
 
 const ME = 'me';
 const SPACE = 'space';
@@ -54,7 +63,6 @@ function renderModule({
           entitlementApi={entitlementApi}
           accountId={ME}
           spaceId={SPACE}
-          partnerName="Alex"
           visible={visible}
         />
       </MemoryRouter>
@@ -65,6 +73,7 @@ function renderModule({
 
 afterEach(() => {
   cleanup();
+  reelStyle.value = null;
 });
 
 describe('WirWaitingGamesModule', () => {
@@ -90,7 +99,7 @@ describe('WirWaitingGamesModule', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('shows one row per waiting game, each a single way into its game', async () => {
+  it('shows one tile per waiting game in a swipeable Wir track, each a single way into its game', async () => {
     renderModule({
       waiting: {
         items: [
@@ -113,11 +122,16 @@ describe('WirWaitingGamesModule', () => {
       name: new RegExp(i18n.t('games.entries.heartHunt.title')),
     });
     expect(heartHunt.textContent).toContain(
-      i18n.t('games.waiting.reasons.HEART_HUNT', { name: 'Alex' }),
+      i18n.t('games.waiting.reasons.HEART_HUNT'),
     );
     expect(section.textContent).toContain(
-      i18n.t('games.waiting.reasons.GARDEN_BOUQUET', { name: 'Alex' }),
+      i18n.t('games.waiting.reasons.GARDEN_BOUQUET'),
     );
+    // #2345 B: the shared Wir track (reset with the root swipe), and the tile
+    // lines never name the partner; the picture is decorative.
+    expect(section.querySelector('ul')?.className).toContain('wir-lists-row');
+    expect(section.textContent).not.toContain('{{name}}');
+    expect(section.querySelectorAll('svg[aria-hidden="true"]').length).toBe(3);
   });
 
   it('refreshes with every Wir refresh because it lives under the Dashboard key', async () => {
@@ -158,5 +172,59 @@ describe('WirWaitingGamesModule', () => {
       ).toEqual([]),
     );
     expect(container.innerHTML).toBe('');
+  });
+
+  it('shows game tiles with the title and the reason in the tiles style (#2345)', async () => {
+    reelStyle.value = { style: 'tiles', pending: false };
+    renderModule({
+      waiting: {
+        items: [{ game: 'HEART_HUNT', reason: 'SEEK', since: SINCE }],
+      },
+    });
+    const section = await screen.findByRole('region', {
+      name: i18n.t('games.waiting.title'),
+    });
+    expect(section.querySelector('ul')?.className).toContain('wir-reel-tiles');
+    const tile = section.querySelector('a');
+    expect(tile?.className).toContain('wir-gtile');
+    expect(tile?.textContent).toContain(
+      i18n.t('games.entries.heartHunt.title'),
+    );
+    expect(tile?.textContent).toContain(
+      i18n.t('games.waiting.reasons.HEART_HUNT'),
+    );
+  });
+
+  it('renders nothing while the reel style is not known yet', async () => {
+    reelStyle.value = { style: 'circles', pending: true };
+    const { container, getWaitingGames } = renderModule({
+      waiting: {
+        items: [{ game: 'HEART_HUNT', reason: 'SEEK', since: SINCE }],
+      },
+    });
+    await waitFor(() => expect(getWaitingGames).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('shows a chip with the short game label in the chips style (#2345)', async () => {
+    reelStyle.value = { style: 'chips', pending: false };
+    renderModule({
+      waiting: {
+        items: [{ game: 'PICTURE_PING_PONG', reason: 'DRAW', since: SINCE }],
+      },
+    });
+    const section = await screen.findByRole('region', {
+      name: i18n.t('games.waiting.title'),
+    });
+    expect(section.querySelector('ul')?.className).toContain('wir-reel-chips');
+    expect(section.querySelector('h2')?.className).not.toContain('sr-only');
+    const chip = section.querySelector('a.wir-gchip');
+    expect(chip?.querySelector('.wir-gchip-text')?.textContent).toBe(
+      i18n.t('games.waiting.labels.PICTURE_PING_PONG'),
+    );
+    expect(chip?.textContent).toContain(
+      i18n.t('games.waiting.reasons.PICTURE_PING_PONG'),
+    );
   });
 });

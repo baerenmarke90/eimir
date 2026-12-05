@@ -28,6 +28,24 @@
   text-align: center;
 }
 
+/* The glyph stays on the centre axis; the Beta pill sits to its right. */
+.daily-quote-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: var(--space-2);
+  justify-self: stretch;
+}
+
+.daily-quote-head > .daily-quote-mark {
+  grid-column: 2;
+}
+
+.daily-quote-head > .daily-quote-beta {
+  grid-column: 3;
+  justify-self: start;
+}
+
 /* The quotation mark opens the block: it separates the quote from the
    content above and says what this is, without a rule or extra space. */
 .daily-quote-mark {
@@ -47,28 +65,6 @@
   min-width: 0;
 }
 
-.daily-quote-settings {
-  display: grid;
-  flex-shrink: 0;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  margin: 0;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 1.05rem;
-  letter-spacing: 0.08em;
-}
-
-.daily-quote-settings:hover {
-  background: color-mix(in srgb, var(--color-surface) 55%, transparent);
-}
-
-.daily-quote-settings:focus-visible,
 .daily-quote-retry:focus-visible,
 .daily-quote-category:has(input:focus-visible) {
   outline: 3px solid var(--color-focus);
@@ -148,39 +144,16 @@
   font-weight: 650;
 }
 
-/* Personal category preferences ------------------------------------------ */
-
-.daily-quote-preferences-sheet {
-  max-width: 40rem;
-}
-
 .daily-quote-preferences {
   display: grid;
   min-width: 0;
   gap: var(--space-5);
 }
 
-.daily-quote-privacy,
 .daily-quote-preferences-status {
   margin: 0;
   color: var(--color-text-secondary);
   line-height: 1.45;
-}
-
-.daily-quote-privacy {
-  margin-top: calc(var(--space-2) * -1);
-}
-
-.daily-quote-preferences > .preference-switch-row {
-  border-block: 1px solid var(--color-border-subtle);
-}
-
-.daily-quote-choice-group:disabled {
-  opacity: var(--opacity-disabled);
-}
-
-.daily-quote-choice-group:disabled label {
-  cursor: default;
 }
 
 .daily-quote-choice-group {
@@ -267,28 +240,9 @@
   line-height: 1.45;
 }
 
-.daily-quote-preference-actions {
-  display: grid;
-  gap: var(--space-2);
-  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom, 0px));
-}
-
-.daily-quote-preference-actions button {
-  min-height: 48px;
-  width: 100%;
-}
-
 @media (min-width: 840px) {
   .daily-quote-card {
     width: 100%;
-  }
-
-  .daily-quote-preference-actions {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .daily-quote-preference-actions button:last-child {
-    min-width: 8rem;
   }
 }
 

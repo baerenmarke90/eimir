@@ -26,8 +26,10 @@
   top: var(--space-3);
   left: var(--space-3);
 }
-.media-gallery-expand:hover {
-  background: var(--media-overlay-surface-hover);
+@media (hover: hover) and (pointer: fine) {
+  .media-gallery-expand:hover {
+    background: var(--media-overlay-surface-hover);
+  }
 }
 .media-gallery-expand .eimir-icon {
   width: var(--space-5);
@@ -257,10 +259,16 @@
     background-color var(--duration-feedback) var(--easing-standard);
 }
 
-.media-gallery-carousel-nav:hover,
 .media-gallery-carousel-nav:focus-visible {
   background: var(--media-overlay-surface-hover);
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .media-gallery-carousel-nav:hover {
+    background: var(--media-overlay-surface-hover);
+    opacity: 1;
+  }
 }
 
 .media-gallery-carousel-prev {
@@ -278,17 +286,29 @@
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  /* Opaque, so the tab bar no longer shows through behind photos (#2063). */
+}
+
+/*
+ * Opaque, so the tab bar no longer shows through behind photos (#2063). A
+ * layer of its own, so swipe-down-to-close fades it with the drag progress
+ * without fading the photo (Motion Contract 4.6).
+ */
+.media-lightbox-scrim {
+  position: absolute;
+  inset: 0;
   background: var(--color-media-viewer-backdrop);
 }
 
 .media-lightbox {
+  position: relative;
   width: min(100%, 80rem);
   max-height: calc(100dvh - 2 * var(--space-4));
 }
 
 .media-lightbox-stage {
   position: relative;
+  /* Vertical touches reach swipe-down-to-close; horizontal ones page natively. */
+  touch-action: pan-x;
   width: 100%;
   height: min(84dvh, 54rem);
   min-height: min(70dvh, 42rem);
@@ -510,10 +530,16 @@
     background-color var(--duration-feedback) var(--easing-standard);
 }
 
-.media-lightbox-nav:hover,
 .media-lightbox-nav:focus-visible {
   background: var(--media-overlay-surface-hover);
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .media-lightbox-nav:hover {
+    background: var(--media-overlay-surface-hover);
+    opacity: 1;
+  }
 }
 
 .media-lightbox-prev {

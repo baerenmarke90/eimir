@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import copy from '../../src/i18n/locales/partnerLocation';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import AxeBuilder from '../support/axe';
 import { mockMapTiles } from '../support/mapTiles';
 import {
@@ -11,6 +10,12 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirGrip,
+  wirPreview,
+} from '../support/wirArrangement';
 
 /**
  * #1792 partner distance, Wir slice: the distance line inside the couple
@@ -22,6 +27,7 @@ import {
 
 type Band =
   | { kind: 'NEARBY' }
+  | { kind: 'CLOSE'; minMeters: number; maxMeters: number }
   | { kind: 'RANGE'; minKm: number; maxKm: number }
   | { kind: 'APPROXIMATE'; approximateKm: number };
 
@@ -342,7 +348,7 @@ test('far distance opens the map task; the map shows an area and returns to Wir'
   await expectAxeClean(page, '.partner-map-sheet');
   await captureScreenshot(page, info, 'partner-distance-map-390.png');
 
-  await page.getByRole('button', { name: taskBoundary.back }).click();
+  await page.getByRole('button', { name: de.common.back }).click();
   await expect(page).toHaveURL('/today');
   await expect(line).toBeVisible();
   expect(server.settingsWrites).toBe(0);
@@ -450,7 +456,7 @@ test('one-way sharing: the sharer sees a status chip, never a distance', async (
   await captureScreenshot(page, info, 'partner-distance-wir-sharing-390.png');
 });
 
-test('Settings › Wir shows, hides and moves the distance module', async ({
+test('Appearance › Wir shows, hides and moves the distance module', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -461,16 +467,11 @@ test('Settings › Wir shows, hides and moves the distance module', async ({
     hero(page).getByRole('link', { name: new RegExp(between('340 km')) }),
   ).toBeVisible();
 
-  await page.goto('/more/settings/today');
-  const toggle = page.getByRole('checkbox', { name: copy.wirModuleLabel });
-  await expect(toggle).toBeChecked();
-  await expect(
-    page.getByRole('button', { name: new RegExp(copy.wirModuleLabel) }),
-  ).toBeVisible();
+  await openWirArrangement(page);
+  await expect(wirPreview(page, 'partner_distance')).toBeVisible();
+  await expect(wirGrip(page, 'partner_distance')).toBeVisible();
   await captureScreenshot(page, info, 'partner-distance-wir-settings-390.png');
-  // Hiding moves the row into the collapsed "hidden" group like every other
-  // module, so the click is checked through the saved preference.
-  await toggle.click();
+  await setWirArea(page, 'partner_distance', false);
   await expect
     .poll(() => server.modulePreferences)
     .toContainEqual({ moduleKey: 'partner_distance', visible: false });
@@ -504,7 +505,6 @@ test('a moved distance module renders in its own place below the hero', async ({
     'retrospective',
     'relationship_signal',
     'monthly_highlights',
-    'recent_shared',
     'shared_story_summary',
   ].map((moduleKey) => ({ moduleKey, visible: true }));
   await openWir(page);
@@ -647,6 +647,43 @@ test('both sharing nearby: a heart instead of a line', async ({
   await expect(page.getByText(copy.mapConnectionNear)).toBeAttached();
   await captureScreenshot(page, info, 'partner-connection-near-390.png');
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`both sharing precisely: a close band in words without a number (${theme})`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await grantBrowserLocation(page);
+    await distanceMocks(page, {
+      ownLevel: 'DISTANCE_AND_MAP',
+      distance: {
+        band: { kind: 'CLOSE', minMeters: 300, maxMeters: 1000 },
+        asOf: minutesAgo(10),
+      },
+      mapPosition: { latitude: 50.945, longitude: 6.965 },
+    });
+    await openWir(page);
+    // Product Owner, 2026-12-05: a close band is put into words; neither the
+    // visible line nor its accessible name carries a number.
+    const line = hero(page).getByRole('link', {
+      name: `${copy.distanceFewSteps}. ${copy.distanceOpenMap}`,
+    });
+    await expect(line).toBeVisible();
+    await expect(line).not.toHaveText(/\d/);
+    await expect(line).not.toHaveAttribute('aria-label', /\d/);
+    await expect(hero(page).getByText(/\d+\s?(m|km|ft|mi)\b/)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await captureScreenshot(page, info, `close-distance-wir-390-${theme}.png`);
+
+    await line.click();
+    await expect(page).toHaveURL(MAP_ROUTE);
+    await expect(page.locator('.partner-map-between')).toHaveText(
+      copy.distanceFewSteps,
+    );
+    await expect(page.locator('.partner-map-between-km')).toHaveCount(0);
+  });
+}
 
 test('both sharing regionally: a solid arc with a shorter trip', async ({
   page,
@@ -980,8 +1017,155 @@ test('Verbunden hero: heart and light carry the distance, a tap shows the word',
   );
   await expectAxeClean(page, '.today-hero');
 
-  await value.click();
+  // The word and the heart are separate targets of at least 44 px, the word
+  // stands clear of the heart, and every point of the word belongs to it:
+  // a tap on the distance never opens the story (Product Owner, 2026-12-03).
+  await page.emulateMedia({ colorScheme: 'light' });
+  const heart = hero(page).getByRole('button', {
+    name: copy.distanceStonesThrow,
+  });
+  const wordBox = await value.boundingBox();
+  const heartBox = await heart.boundingBox();
+  const storyBox = await hero(page).locator('a.wir-bridge').boundingBox();
+  expect(wordBox && heartBox && storyBox).toBeTruthy();
+  if (!wordBox || !heartBox || !storyBox) return;
+  expect(wordBox.width).toBeGreaterThanOrEqual(44);
+  expect(wordBox.height).toBeGreaterThanOrEqual(44);
+  expect(heartBox.width).toBeGreaterThanOrEqual(44);
+  expect(heartBox.height).toBeGreaterThanOrEqual(44);
+  expect(storyBox.height).toBeGreaterThanOrEqual(44);
+  expect(wordBox.y + wordBox.height).toBeLessThanOrEqual(heartBox.y + 0.5);
+  const wordGap = await page.evaluate(() => {
+    const word = document.querySelector('.wir-distance-word');
+    const drawing = document.querySelector('.wir-bridge-line svg');
+    if (!word || !drawing) return Number.NaN;
+    const range = document.createRange();
+    range.selectNodeContents(word);
+    return (
+      drawing.getBoundingClientRect().top - range.getBoundingClientRect().bottom
+    );
+  });
+  expect(wordGap).toBeGreaterThanOrEqual(12);
+  const owners = await page.evaluate(
+    (box) => {
+      const inset = 2;
+      const points = [
+        [box.x + box.width / 2, box.y + box.height / 2],
+        [box.x + inset, box.y + inset],
+        [box.x + box.width - inset, box.y + inset],
+        [box.x + inset, box.y + box.height - inset],
+        [box.x + box.width - inset, box.y + box.height - inset],
+      ];
+      return points.map(([x, y]) => {
+        const target = document.elementFromPoint(x, y);
+        if (target?.closest('a.wir-distance-word')) return 'distance';
+        if (target?.closest('a.wir-bridge')) return 'story';
+        return target?.className ?? 'none';
+      });
+    },
+    {
+      x: wordBox.x,
+      y: wordBox.y,
+      width: wordBox.width,
+      height: wordBox.height,
+    },
+  );
+  expect(owners).toEqual(Array(5).fill('distance'));
+
+  // A tap at the distance's centre opens the distance map.
+  await page.mouse.click(
+    wordBox.x + wordBox.width / 2,
+    wordBox.y + wordBox.height / 2,
+  );
   await expect(page).toHaveURL(MAP_ROUTE);
+});
+
+test('Verbunden hero: the heart cross-fades earlier and live, and the word fades out under its own link', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await grantBrowserLocation(page);
+  await distanceMocks(page, {
+    distance: {
+      band: { kind: 'RANGE', minKm: 5, maxKm: 10 },
+      asOf: minutesAgo(10),
+    },
+  });
+  await connectedHeroWithMarks(page);
+  // The distance answers only after the Wir opening, so it arrives while the
+  // heart is shown.
+  let release = () => {};
+  const answered = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**${distancePath}`, async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  await openWir(page);
+  const stage = page.locator('.wir-stage');
+  await expect(stage).not.toHaveAttribute('data-motion-stage', /.*/, {
+    timeout: 6_000,
+  });
+  await expect(hero(page).locator('.wir-bridge-moon')).toHaveCount(0);
+
+  // A first value after the opening is simply there (#2147): nothing on the
+  // heart moves when it arrives.
+  release();
+  const moon = hero(page).locator('.wir-bridge-moon');
+  await expect(moon).toHaveCount(1);
+  const arrival = await hero(page)
+    .locator('.wir-bridge-line svg')
+    .evaluate(
+      (svg) =>
+        svg
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.playState === 'running').length,
+    );
+  expect(arrival).toBe(0);
+  await expect(moon).toHaveCSS('opacity', '1');
+  await captureScreenshot(page, info, 'partner-distance-heart-arrived-390.png');
+
+  // Once the value is shown, a step between earlier and live is a fade
+  // (Product Owner, 2026-12-03): opacity only, on the gesture-moment role.
+  const heart = hero(page).locator('.wir-bridge-heart');
+  await expect(heart).toHaveClass(/\bis-steady\b/);
+  const heartTransition = await heart.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      property: style.transitionProperty,
+      duration: Number.parseFloat(style.transitionDuration),
+    };
+  });
+  expect(heartTransition.property).toBe('opacity');
+  expect(heartTransition.duration).toBeGreaterThan(0);
+
+  // The told word fades out in place, and its link keeps every tap on it
+  // until it is gone: a late tap never reaches the story link.
+  await hero(page)
+    .getByRole('button', { name: copy.distanceStonesThrow })
+    .click();
+  await expect(hero(page).locator('.wir-distance-word')).toBeVisible();
+  const owner = await page.waitForFunction(
+    () => {
+      const word = document.querySelector(
+        '.wir-distance-word-slot.is-leaving .wir-distance-word',
+      );
+      if (!word) return null;
+      const box = word.getBoundingClientRect();
+      const target = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      if (target?.closest('a.wir-distance-word')) return 'distance';
+      if (target?.closest('a.wir-bridge')) return 'story';
+      return 'none';
+    },
+    undefined,
+    { polling: 'raf', timeout: 8_000 },
+  );
+  expect(await owner.jsonValue()).toBe('distance');
+  await expect(hero(page).locator('.wir-distance-word')).toHaveCount(0);
 });
 
 test('Verbunden hero: a changed distance is shown once when the app opens', async ({
@@ -1085,3 +1269,105 @@ for (const variant of evidence) {
     });
   });
 }
+
+const SETTINGS_ROUTE = '/more/settings/relationship/location';
+const locationHeading = (page: Page) =>
+  page.getByRole('heading', { name: new RegExp(copy.settingsTitle), level: 1 });
+const backButton = (page: Page) =>
+  page.getByRole('button', { name: de.common.back, exact: true });
+
+// Android's system Back is the browser's Back.
+for (const how of ['header', 'system'] as const) {
+  const goBack = (page: Page) =>
+    how === 'header' ? backButton(page).click() : page.goBack();
+
+  test(`Location & distance leads back to Wir, where it was left (${how} Back)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await grantBrowserLocation(page);
+    await distanceMocks(page, {
+      distance: null,
+      map: false,
+      ownState: 'ACTIVE',
+    });
+    await openWir(page);
+    const chip = hero(page).getByRole('link', {
+      name: forPartner(copy.distanceSharingLabel),
+    });
+    await expect(chip).toBeVisible();
+    const before = await page.evaluate(() => {
+      window.scrollTo(0, 80);
+      return [window.scrollY, window.history.length];
+    });
+    await chip.click();
+    await expect(page).toHaveURL(SETTINGS_ROUTE);
+    await expect(locationHeading(page)).toBeVisible();
+    await goBack(page);
+    await expect(page).toHaveURL('/today');
+    await expect(chip).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBe(before[0]);
+    // The page is ahead in the history, not a second copy of Wir behind it.
+    await page.goForward();
+    await expect(page).toHaveURL(SETTINGS_ROUTE);
+    await page.goBack();
+    await expect(page).toHaveURL('/today');
+  });
+
+  test(`Location & distance leads back to the settings (${how} Back)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await distanceMocks(page, { ownState: 'ACTIVE' });
+    await openWir(page);
+    await page.goto('/more/settings');
+    await page.locator(`a[href="${SETTINGS_ROUTE}"]`).click();
+    await expect(locationHeading(page)).toBeVisible();
+    await goBack(page);
+    await expect(page).toHaveURL('/more/settings');
+    // Nothing of it is left behind: Back goes on to the page before.
+    await page.goBack();
+    await expect(page).toHaveURL('/today');
+  });
+
+  test(`Location & distance leads back to the map, and the map to it (${how} Back)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await grantBrowserLocation(page);
+    await distanceMocks(page, { ownState: 'ACTIVE', ownLevel: 'DISTANCE' });
+    await openMapFromWir(page, between('340 km'));
+    await page.getByRole('link', { name: copy.mapAdjust }).click();
+    await expect(locationHeading(page)).toBeVisible();
+    await page.locator(`.partner-location-row[href="${MAP_ROUTE}"]`).click();
+    await expect(page).toHaveURL(MAP_ROUTE);
+    await goBack(page);
+    await expect(page).toHaveURL(SETTINGS_ROUTE);
+    await expect(locationHeading(page)).toBeVisible();
+    await goBack(page);
+    await expect(page).toHaveURL(MAP_ROUTE);
+    await expect(
+      page.getByRole('link', { name: copy.mapAdjust }),
+    ).toBeVisible();
+    await goBack(page);
+    await expect(page).toHaveURL('/today');
+  });
+}
+
+test('a direct link to Location & distance leads back to the settings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await distanceMocks(page, { ownState: 'ACTIVE' });
+  await openWir(page);
+  await page.goto(SETTINGS_ROUTE);
+  await expect(locationHeading(page)).toBeVisible();
+  await page.reload();
+  await expect(locationHeading(page)).toBeVisible();
+  await backButton(page).click();
+  await expect(page).toHaveURL('/more/settings');
+  await page.goBack();
+  await expect(page).toHaveURL('/today');
+});

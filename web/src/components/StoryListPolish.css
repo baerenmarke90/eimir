@@ -249,8 +249,10 @@
     transition: none;
   }
 
-  .story-card-link:hover .story-card {
-    transform: none;
+  @media (hover: hover) and (pointer: fine) {
+    .story-card-link:hover .story-card {
+      transform: none;
+    }
   }
 }
 

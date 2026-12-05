@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
 import {
@@ -7,7 +6,6 @@ import {
   deviceLanguages,
   distanceBandWords,
   distanceUnitFor,
-  formatCloseBand,
   formatDistanceBand,
   isDistanceFresh,
   type PartnerDistanceLine as PartnerDistanceLineState,
@@ -26,6 +24,7 @@ import {
   useSpaceCapability,
 } from '../client/spaceEntitlement';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { TaskOriginLink } from './TodayDestinationLink';
 import './PartnerDistanceLine.css';
 import '../motion/motion.css';
 import { useStageHold } from '../motion/stage';
@@ -60,6 +59,18 @@ export function useDistanceAsOfLabel() {
 }
 
 const WORDS = {
+  near: {
+    sentence: 'partnerLocation.distanceNear',
+    short: 'partnerLocation.distanceNearShort',
+  },
+  fewSteps: {
+    sentence: 'partnerLocation.distanceFewSteps',
+    short: 'partnerLocation.distanceFewStepsShort',
+  },
+  shortWalk: {
+    sentence: 'partnerLocation.distanceShortWalk',
+    short: 'partnerLocation.distanceShortWalkShort',
+  },
   aroundCorner: {
     sentence: 'partnerLocation.distanceAroundCorner',
     short: 'partnerLocation.distanceAroundCornerShort',
@@ -79,7 +90,7 @@ const WORDS = {
 } as const satisfies Record<DistanceWords, { sentence: string; short: string }>;
 
 /**
- * The band as a localized sentence: words for nearby and range bands
+ * The band as a localized sentence: words for nearby, close and range bands
  * (#1907 H4), otherwise `partnerLocation.distanceBetween` with the value.
  */
 export function useDistanceText() {
@@ -88,16 +99,6 @@ export function useDistanceText() {
     const words = distanceBandWords(band);
     if (words) return t(WORDS[words].sentence);
     const locale = resolvedLocale();
-    const close = formatCloseBand(
-      band,
-      locale,
-      distanceUnitFor(locale, deviceLanguages()),
-    );
-    if (close) {
-      return close.under
-        ? t('partnerLocation.distanceCloseUnder', { distance: close.value })
-        : t('partnerLocation.distanceBetween', { distance: close.value });
-    }
     const distance = formatDistanceBand(
       band,
       locale,
@@ -200,35 +201,24 @@ export function PartnerDistanceLine({
     if (line.kind === 'sharing') return null;
     if (line.kind === 'ownMissing') {
       return (
-        <Link
+        <TaskOriginLink
           className="wir-hero-distance is-action"
           to={PARTNER_LOCATION_SETTINGS_ROUTE}
-          aria-label={t('partnerLocation.distanceOwnMissingLabel')}
+          ariaLabel={t('partnerLocation.distanceOwnMissingLabel')}
         >
           {t('partnerLocation.distanceShareShort')}
-        </Link>
+        </TaskOriginLink>
       );
     }
     const locale = resolvedLocale();
     const words = distanceBandWords(line.band);
-    const close = formatCloseBand(
-      line.band,
-      locale,
-      distanceUnitFor(locale, deviceLanguages()),
-    );
     const value = words
       ? t(WORDS[words].short)
-      : close
-        ? close.under
-          ? t('partnerLocation.distanceCloseUnderShort', {
-              distance: close.value,
-            })
-          : close.value
-        : (formatDistanceBand(
-            line.band,
-            locale,
-            distanceUnitFor(locale, deviceLanguages()),
-          ) ?? t('partnerLocation.distanceNearShort'));
+      : (formatDistanceBand(
+          line.band,
+          locale,
+          distanceUnitFor(locale, deviceLanguages()),
+        ) ?? t('partnerLocation.distanceNearShort'));
     const compactFresh = isDistanceFresh(line.asOf, now);
     const compactDescription = compactFresh
       ? distanceText(line.band)
@@ -247,13 +237,13 @@ export function PartnerDistanceLine({
     // grey.
     const heroClass = `wir-hero-distance ${compactFresh ? 'is-fresh' : 'is-earlier'}`;
     return line.mapAvailable ? (
-      <Link
+      <TaskOriginLink
         className={heroClass}
         to={PARTNER_LOCATION_MAP_ROUTE}
-        aria-label={`${compactDescription}. ${t('partnerLocation.distanceOpenMap')}`}
+        ariaLabel={`${compactDescription}. ${t('partnerLocation.distanceOpenMap')}`}
       >
         {compactContent}
-      </Link>
+      </TaskOriginLink>
     ) : (
       <p className={heroClass}>
         {compactContent}
@@ -265,10 +255,10 @@ export function PartnerDistanceLine({
   if (line.kind === 'sharing') {
     return (
       <div className="partner-distance-signal">
-        <Link
+        <TaskOriginLink
           className="partner-distance-line is-sharing is-link"
           to={PARTNER_LOCATION_SETTINGS_ROUTE}
-          aria-label={t('partnerLocation.distanceSharingLabel', {
+          ariaLabel={t('partnerLocation.distanceSharingLabel', {
             partner: partnerName,
           })}
         >
@@ -277,7 +267,7 @@ export function PartnerDistanceLine({
             {t('partnerLocation.distanceSharing', { partner: partnerName })}
           </span>
           <PartnerDistanceGlyph kind="chevron" />
-        </Link>
+        </TaskOriginLink>
       </div>
     );
   }
@@ -285,10 +275,10 @@ export function PartnerDistanceLine({
   if (line.kind === 'ownMissing') {
     return (
       <div className="partner-distance-signal">
-        <Link
+        <TaskOriginLink
           className="partner-distance-line is-own-missing"
           to={PARTNER_LOCATION_SETTINGS_ROUTE}
-          aria-label={t('partnerLocation.distanceOwnMissingLabel')}
+          ariaLabel={t('partnerLocation.distanceOwnMissingLabel')}
         >
           <PartnerDistanceGlyph kind="pin" />
           <span className="partner-distance-value">
@@ -297,7 +287,7 @@ export function PartnerDistanceLine({
           <span className="partner-distance-meta" aria-hidden="true">
             · {t('partnerLocation.distanceOwnMissingAction')}
           </span>
-        </Link>
+        </TaskOriginLink>
       </div>
     );
   }
@@ -325,14 +315,14 @@ export function PartnerDistanceLine({
     // Keyed by the visible value so a change cross-fades instead of counting.
     <div className="partner-distance-signal" key={`${text}:${earlier ?? ''}`}>
       {line.mapAvailable ? (
-        <Link
+        <TaskOriginLink
           className={`${className} is-link`}
           to={PARTNER_LOCATION_MAP_ROUTE}
-          aria-label={`${description}. ${t('partnerLocation.distanceOpenMap')}`}
+          ariaLabel={`${description}. ${t('partnerLocation.distanceOpenMap')}`}
         >
           {content}
           <PartnerDistanceGlyph kind="chevron" />
-        </Link>
+        </TaskOriginLink>
       ) : (
         <p className={className}>
           {earlier ? (
@@ -451,18 +441,6 @@ export function useDistanceShortText() {
     const words = distanceBandWords(band);
     if (words) return t(WORDS[words].short);
     const locale = resolvedLocale();
-    const close = formatCloseBand(
-      band,
-      locale,
-      distanceUnitFor(locale, deviceLanguages()),
-    );
-    if (close) {
-      return close.under
-        ? t('partnerLocation.distanceCloseUnderShort', {
-            distance: close.value,
-          })
-        : close.value;
-    }
     const distance = formatDistanceBand(
       band,
       locale,

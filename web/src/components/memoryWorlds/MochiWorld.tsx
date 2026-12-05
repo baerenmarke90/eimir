@@ -21,8 +21,8 @@
  * roles: src/motion/memory-worlds.css.
  */
 import {
-  type AnimationEvent as ReactAnimationEvent,
   type CSSProperties,
+  type AnimationEvent as ReactAnimationEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useCallback,
@@ -35,6 +35,9 @@ import {
 import { Link } from 'react-router-dom';
 import { useFitText } from '../../client/fitText';
 import { useTranslation } from '../../i18n';
+import { GESTURE, rubberBand } from '../../motion/gesture/follow';
+import { type SpringValue, settleValue } from '../../motion/gesture/spring';
+import { VelocityTracker } from '../../motion/gesture/velocity';
 import { type HapticKind, haptic } from '../../motion/haptics';
 import { observeVisibility } from '../../motion/visibility';
 import { MemoryPhoto } from './MemoryPhoto';
@@ -47,6 +50,7 @@ import {
 import '../../motion/memory-worlds.css';
 import './MemoryWorld.css';
 import './MochiWorld.css';
+import { WorldHead } from './WorldHead';
 
 /** How long one action plays; the hop on a first action adds `FIRST_HOP_MS`. */
 const ACT_MS = 2900;
@@ -247,6 +251,39 @@ function useAmbientRestart() {
   return { onAnimationEnd, restart, keyOf };
 }
 
+/** One mochi's push: its element, offset and the settle after the finger. */
+interface MochiDrag {
+  el: HTMLSpanElement | null;
+  /** The offset towards (+ for own) the other, in px. */
+  value: number;
+  frame: number;
+  settling: SpringValue | null;
+  tracker: VelocityTracker;
+  /** The offset where the finger caught a settling mochi. */
+  base: number;
+}
+
+/** The finger offset whose rubber-banded push is `shown` (rubberBand inverted). */
+function unband(shown: number): number {
+  const resistance = GESTURE.edgeResistance;
+  if (shown > DRAG_TOWARD_PX)
+    return DRAG_TOWARD_PX + (shown - DRAG_TOWARD_PX) / resistance;
+  if (shown < -DRAG_AWAY_PX)
+    return -DRAG_AWAY_PX - (-DRAG_AWAY_PX - shown) / resistance;
+  return shown;
+}
+
+function newMochiDrag(): MochiDrag {
+  return {
+    el: null,
+    value: 0,
+    frame: 0,
+    settling: null,
+    tracker: new VelocityTracker(),
+    base: 0,
+  };
+}
+
 /** One of the two little mochis: a soft round body with a face and tiny arms. */
 function Mochi({
   person,
@@ -255,7 +292,7 @@ function Mochi({
   mouth,
   bodyKey,
   poke,
-  dragX,
+  mochiRef,
   snore,
 }: {
   person: MochiPerson;
@@ -264,17 +301,17 @@ function Mochi({
   mouth: MochiMouth;
   bodyKey: string;
   poke: number;
-  dragX: number;
+  /** The push writes its offset straight to this element (no React state). */
+  mochiRef: (el: HTMLSpanElement | null) => void;
   snore: string;
 }) {
   return (
     <span
+      ref={mochiRef}
       className="memory-mochi"
       data-person={person}
       data-happy={happy ? 'true' : undefined}
       data-asleep={asleep && !happy ? 'true' : undefined}
-      data-dragging={dragX !== 0 ? 'true' : undefined}
-      style={{ '--memory-mochi-drag': dragX } as CSSProperties}
       aria-hidden="true"
     >
       <span className="memory-mochi-shadow" />
@@ -395,10 +432,6 @@ export function MochiWorld({
     own: 0,
     partner: 0,
   });
-  const [drag, setDrag] = useState<Record<MochiPerson, number>>({
-    own: 0,
-    partner: 0,
-  });
   const [pressing, setPressing] = useState<MochiPerson | null>(null);
   const [asleep, setAsleep] = useState(false);
   const [hint, setHint] = useState<{
@@ -418,6 +451,68 @@ export function MochiWorld({
   const actingRef = useRef(false);
   const actRef = useRef<(kind: MochiAction) => void>(() => undefined);
   const nextId = useRef(0);
+  // The push is written straight to the mochi, never through React state:
+  // the mochi is the finger (Motion Contract 4.6).
+  const drags = useRef<Record<MochiPerson, MochiDrag>>({
+    own: newMochiDrag(),
+    partner: newMochiDrag(),
+  });
+  const mochiRefs = useRef<
+    Record<MochiPerson, (el: HTMLSpanElement | null) => void>
+  >({
+    own: (el) => {
+      drags.current.own.el = el;
+    },
+    partner: (el) => {
+      drags.current.partner.el = el;
+    },
+  });
+  useEffect(
+    () => () => {
+      for (const d of Object.values(drags.current)) {
+        d.settling?.stop();
+        d.settling = null;
+        if (d.frame) cancelAnimationFrame(d.frame);
+        d.frame = 0;
+      }
+    },
+    [],
+  );
+  const paintDrag = (person: MochiPerson) => {
+    const d = drags.current[person];
+    d.frame = 0;
+    d.el?.style.setProperty('--memory-mochi-drag', `${d.value}`);
+  };
+  /** One write per frame; the stylesheet's transition is off meanwhile. */
+  const writeDrag = (person: MochiPerson, value: number) => {
+    const d = drags.current[person];
+    d.value = value;
+    if (d.el) d.el.dataset.dragging = 'true';
+    if (!d.frame) d.frame = requestAnimationFrame(() => paintDrag(person));
+  };
+  /** The settle spring already runs once per frame: it paints at once. */
+  const settleDrag = (person: MochiPerson, value: number) => {
+    const d = drags.current[person];
+    if (d.frame) cancelAnimationFrame(d.frame);
+    d.value = value;
+    if (d.el) d.el.dataset.dragging = 'true';
+    paintDrag(person);
+  };
+  /** Shows the resting offset now and hands the mochi back to the stylesheet. */
+  const restDrag = (person: MochiPerson) => {
+    const d = drags.current[person];
+    if (d.frame) cancelAnimationFrame(d.frame);
+    d.value = 0;
+    paintDrag(person);
+    if (d.el) delete d.el.dataset.dragging;
+  };
+  /** Stops a settle; the stylesheet's transition carries the mochi home. */
+  const releaseDrag = (person: MochiPerson) => {
+    const d = drags.current[person];
+    d.settling?.stop();
+    d.settling = null;
+    restDrag(person);
+  };
   const rootRef = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
@@ -534,7 +629,8 @@ export function MochiWorld({
     wake();
     setHint(null);
     setPressing(null);
-    setDrag({ own: 0, partner: 0 });
+    releaseDrag('own');
+    releaseDrag('partner');
     const index = current ? (current.index + 1) % order.length : 0;
     const run = (current?.run ?? 0) + 1;
     setBalloons((previous) => [...previous, { index, run }]);
@@ -575,6 +671,19 @@ export function MochiWorld({
     if (actingRef.current) return;
     if (event.target instanceof Element && event.target.closest('a')) return;
     const person = personAt(event.target);
+    if (person) {
+      // Grabbing a mochi that springs back stops it where it is.
+      const d = drags.current[person];
+      const caught = d.settling !== null;
+      const shown = caught ? (d.settling?.stop() ?? 0) : 0;
+      d.settling = null;
+      // The finger continues from the offset that gives the shown pose.
+      const side = person === 'own' ? 1 : -1;
+      d.base = side * unband(side * shown);
+      if (caught) writeDrag(person, shown);
+      d.tracker.reset();
+      d.tracker.add(event.timeStamp, event.clientX);
+    }
     pointers.current.set(event.pointerId, {
       id: event.pointerId,
       person,
@@ -657,14 +766,14 @@ export function MochiWorld({
       pointer.dir = dir;
       pointer.lastX = pointer.x;
     }
-    // Pushing: the mochi follows the finger a little.
+    // Pushing: the mochi follows the finger, and gives way beyond its reach.
     const person = pointer.person;
-    const toward = person === 'own' ? dx : -dx;
-    const limited = Math.max(-DRAG_AWAY_PX, Math.min(DRAG_TOWARD_PX, toward));
-    setDrag((previous) => ({
-      ...previous,
-      [person]: person === 'own' ? limited : -limited,
-    }));
+    const d = drags.current[person];
+    d.tracker.addEvent(event.nativeEvent, 'x');
+    const side = person === 'own' ? 1 : -1;
+    const toward = side * (d.base + dx);
+    const banded = rubberBand(toward, -DRAG_AWAY_PX, DRAG_TOWARD_PX);
+    writeDrag(person, side * banded);
   };
 
   const onUp = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -674,21 +783,46 @@ export function MochiWorld({
     window.clearTimeout(longPress.current);
     setPressing(null);
     if (!pointer || actingRef.current) {
-      setDrag({ own: 0, partner: 0 });
+      releaseDrag('own');
+      releaseDrag('partner');
       return;
     }
     const dx = pointer.x - pointer.startX;
     if (pointer.person) {
       const person = pointer.person;
       const toward = person === 'own' ? dx : -dx;
-      setDrag({ own: 0, partner: 0 });
       if (
         pointer.moved &&
         toward > CUDDLE_PX &&
         pointer.reversals < CUDDLE_MAX_REVERSALS
       ) {
+        releaseDrag(person);
         act('cuddle');
-      } else if (!pointer.moved) {
+        return;
+      }
+      // Let go: it springs home with the speed the finger let go at.
+      const d = drags.current[person];
+      const velocity = d.tracker.velocity({
+        t: event.timeStamp,
+        p: event.clientX,
+      });
+      let settled = false;
+      const settling = settleValue(
+        d.value,
+        0,
+        velocity,
+        (value) => settleDrag(person, value),
+        {
+          reducedMotion: prefersReducedMotion(),
+          onDone: () => {
+            settled = true;
+            d.settling = null;
+            restDrag(person);
+          },
+        },
+      );
+      d.settling = settled ? null : settling;
+      if (!pointer.moved) {
         haptic('press');
         setPokes((previous) => ({
           ...previous,
@@ -733,7 +867,8 @@ export function MochiWorld({
     pinchStart.current = null;
     window.clearTimeout(longPress.current);
     setPressing(null);
-    setDrag({ own: 0, partner: 0 });
+    releaseDrag('own');
+    releaseDrag('partner');
   };
 
   const currentEntry = current ? order[current.index] : null;
@@ -746,9 +881,7 @@ export function MochiWorld({
 
   return (
     <div ref={rootRef} className="memory-mochi-world">
-      <div className="memory-world-head">
-        <h2>{t('memoryWorlds.mochi.heading')}</h2>
-      </div>
+      <WorldHead heading={t('memoryWorlds.mochi.heading')} />
       {/* biome-ignore lint/a11y/useSemanticElements: the meadow is a named group of the mochis and their balloons, not a form fieldset. */}
       <div
         ref={scene}
@@ -908,7 +1041,7 @@ export function MochiWorld({
               mouth={mouthFor(person)}
               bodyKey={bodyKey(person)}
               poke={pokes[person]}
-              dragX={drag[person]}
+              mochiRef={mochiRefs.current[person]}
               snore={t('memoryWorlds.mochi.sound.snore')}
             />
           ))}

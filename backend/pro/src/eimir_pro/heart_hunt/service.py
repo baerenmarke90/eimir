@@ -35,7 +35,11 @@ FOUND_RETENTION = timedelta(days=14)
 UNFOUND_EXPIRY = timedelta(days=30)
 """Bounded lifetime of a round nobody found; proposed value, confirmed with the PO."""
 MAX_STORED_TAPS = 150
-"""Tap marks kept so a reopened round restores its clearings; further taps still count."""
+"""Tap marks kept so a reopened round restores its clearings; further taps still count.
+
+The finding tap is always stored as well (at most one beyond this bound), so the
+hider's search trail ends at the heart even after a very long search.
+"""
 
 SCALE = 1000
 FOUND_RADIUS = 0.09
@@ -252,7 +256,7 @@ def tap(
         return TapOutcome(3, 100, True, heart_round)
     heart_round.tap_count += 1
     heart_round.best_level = max(heart_round.best_level, level)
-    if len(heart_round.taps) < MAX_STORED_TAPS:
+    if found or len(heart_round.taps) < MAX_STORED_TAPS:
         heart_round.taps = [*heart_round.taps, [x, y]]
     if found:
         at = clock.now()
@@ -340,6 +344,24 @@ def view_state(heart_round: HeartHuntRound, account_id: UUID) -> dict[str, Any]:
     }
 
 
+def search_trail_visible(heart_round: HeartHuntRound, account_id: UUID) -> bool:
+    """Whether the caller may see the stored search taps (#2485).
+
+    During the search only the seeker sees the taps, so a reopened search
+    restores its clearings; the hider learns how often, never where. After the
+    find both partners see the search trail (the hider the partner's search, the
+    seeker their own), but only while the round's photo still exists: the trail
+    never outlives the photo it is drawn on. Purged rounds are deleted together
+    with their taps. Nobody else is a participant of the round.
+    """
+    participant = account_id in (heart_round.hider_id, heart_round.seeker_id)
+    if not participant:
+        return False
+    if heart_round.state != HeartRoundState.FOUND.value:
+        return heart_round.seeker_id == account_id
+    return heart_round.attachment_id is not None
+
+
 __all__ = [
     "FOUND_RETENTION",
     "MAX_STORED_TAPS",
@@ -350,6 +372,7 @@ __all__ = [
     "mark_kept",
     "purge_due",
     "purge_space",
+    "search_trail_visible",
     "tap",
     "view_state",
     "warmth",

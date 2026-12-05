@@ -10,13 +10,15 @@ const demo = {
   joining: 'Demo wird geöffnet …',
   assurance:
     'Die Demo enthält ausschließlich fiktive Daten und ist technisch von der Hauptinstanz getrennt.',
-  launch: 'Demo ausprobieren',
+  launch: 'eimir. erst ausprobieren?',
   bannerAria: 'Hinweis zur Demo-Instanz',
   bannerTitle: 'Demo-Instanz',
   bannerReset:
     'Alle Änderungen sind temporär. Diese Demo wird automatisch alle {{interval}} zurückgesetzt.',
   bannerResetDisabled:
     'Alle Änderungen sind temporär. Der automatische Reset ist derzeit deaktiviert.',
+  tourOfferTitle: 'Erst mal umsehen?',
+  tourOffer: 'Die Tour zeigt dir eimir. in fünf kurzen Stationen.',
   interval: {
     minuteOne: 'Minute',
     minuteMany: 'Minuten',

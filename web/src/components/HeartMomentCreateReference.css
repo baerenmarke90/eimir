@@ -42,9 +42,11 @@
     box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
-.heart-moment-create-visibility-option:hover {
-  border-color: var(--color-text-muted);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .heart-moment-create-visibility-option:hover {
+    border-color: var(--color-text-muted);
+    transform: translateY(-1px);
+  }
 }
 
 .heart-moment-create-visibility-option:has(input:checked) {
@@ -78,8 +80,10 @@
   .heart-moment-create-visibility-option {
     transition: none;
   }
-  .heart-moment-create-visibility-option:hover {
-    transform: none;
+  @media (hover: hover) and (pointer: fine) {
+    .heart-moment-create-visibility-option:hover {
+      transform: none;
+    }
   }
 }
 @media (forced-colors: active) {

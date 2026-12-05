@@ -54,7 +54,15 @@ def test_story_contract_is_privacy_safe_and_deterministic() -> None:
         if operation["operationId"] == "getStoryTimeline"
     )
 
-    assert timeline["query"] == ["type", "year", "order", "cursor", "limit", "includeChapters"]
+    assert timeline["query"] == [
+        "type",
+        "year",
+        "order",
+        "cursor",
+        "limit",
+        "includeChapters",
+        "includeYearPhotos",
+    ]
     assert "q" not in timeline["query"]
     assert story["heartMomentVisibility"] == "SHARED_ONLY"
     assert story["fullTextQuery"] is False

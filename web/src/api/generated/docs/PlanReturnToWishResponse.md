@@ -7,6 +7,7 @@
 Name | Type
 ------------ | -------------
 `removedPlanId` | string
+`restingPlanVersion` | number
 `wish` | [WishDetail](WishDetail.md)
 
 ## Example
@@ -17,6 +18,7 @@ import type { PlanReturnToWishResponse } from ''
 // TODO: Update the object below with actual values
 const example = {
   "removedPlanId": null,
+  "restingPlanVersion": null,
   "wish": null,
 } satisfies PlanReturnToWishResponse
 

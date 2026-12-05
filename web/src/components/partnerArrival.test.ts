@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  arrivalMode,
-  holdPositions,
-  startPartnerArrival,
-} from './partnerArrival';
+import { arrivalMode, startPartnerArrival } from './partnerArrival';
 
 describe('arrival planning', () => {
   it('travels unless exactly one battery or note arrives', () => {
@@ -13,17 +9,6 @@ describe('arrival planning', () => {
     expect(arrivalMode(['energy', 'note'])).toBe('travel');
     expect(arrivalMode(['energy'])).toBe('settle');
     expect(arrivalMode(['note'])).toBe('settle');
-  });
-
-  it('puts the feeling on top and the others below, next to each other', () => {
-    const all = holdPositions(['vibe', 'energy', 'note']);
-    expect(all.vibe.y).toBeLessThan(all.energy.y);
-    expect(all.energy.x).toBeLessThan(0);
-    expect(all.note.x).toBeGreaterThan(0);
-    const two = holdPositions(['vibe', 'note']);
-    expect(two.note.x).toBe(0);
-    const bare = holdPositions(['energy', 'note']);
-    expect(bare.energy.y).toBe(bare.note.y);
   });
 });
 
@@ -44,6 +29,10 @@ describe('startPartnerArrival', () => {
     '--duration-send-flight': '560ms',
     '--duration-gesture-moment': '900ms',
     '--duration-feedback': '120ms',
+    '--duration-flight-landing': '560ms',
+    '--duration-flight-landing-double': '700ms',
+    '--duration-flight-tail': '140ms',
+    '--duration-value-settle': '420ms',
     '--easing-enter': 'cubic-bezier(0, 0, 0.2, 1)',
     '--easing-standard': 'cubic-bezier(0.2, 0, 0, 1)',
   };
@@ -61,7 +50,7 @@ describe('startPartnerArrival', () => {
     document.body.append(avatar);
     const slotOf = (kind: string) =>
       badge.querySelector(`[data-flight-slot="${kind}"]`);
-    return { avatar, badge, slotOf };
+    return { origin: avatar, badge, slotOf };
   }
 
   beforeEach(() => {
@@ -91,19 +80,24 @@ describe('startPartnerArrival', () => {
     delete proto.animate;
     delete proto.showPopover;
     delete proto.hidePopover;
+    // collectKeyframes() also records SVG elements.
+    delete (Element.prototype as unknown as Record<string, unknown>).animate;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });
 
   it('is not started without items, a badge or motion support', () => {
-    const { avatar, badge, slotOf } = badgeWith('vibe');
+    const { origin: avatar, badge, slotOf } = badgeWith('vibe');
     const item = { kind: 'vibe' as const, slot: () => slotOf('vibe') };
     expect(
-      startPartnerArrival({ avatar, badge, items: [] }, { onLand: vi.fn() }),
+      startPartnerArrival(
+        { origin: avatar, badge, items: [] },
+        { onLand: vi.fn() },
+      ),
     ).toBeNull();
     expect(
       startPartnerArrival(
-        { avatar, badge: null, items: [item] },
+        { origin: avatar, badge: null, items: [item] },
         { onLand: vi.fn() },
       ),
     ).toBeNull();
@@ -114,18 +108,18 @@ describe('startPartnerArrival', () => {
     });
     expect(
       startPartnerArrival(
-        { avatar, badge, items: [item] },
+        { origin: avatar, badge, items: [item] },
         { onLand: vi.fn() },
       ),
     ).toBeNull();
   });
 
-  it('lifts every value out of the avatar together and lands each in its slot', async () => {
-    const { avatar, badge, slotOf } = badgeWith('vibe', 'energy');
+  it('sends every value off together and lands each in its slot', async () => {
+    const { origin: avatar, badge, slotOf } = badgeWith('vibe', 'energy');
     const landed: string[] = [];
     const arrival = startPartnerArrival(
       {
-        avatar,
+        origin: avatar,
         badge,
         items: [
           { kind: 'vibe', slot: () => slotOf('vibe') },
@@ -144,7 +138,7 @@ describe('startPartnerArrival', () => {
   });
 
   it('shrinks the old feeling away and never copies its glyph', async () => {
-    const { avatar, badge, slotOf } = badgeWith('vibe');
+    const { origin: avatar, badge, slotOf } = badgeWith('vibe');
     const slot = slotOf('vibe') as HTMLElement;
     const farewell = document.createElement('span');
     farewell.setAttribute('data-flight-farewell', 'true');
@@ -156,7 +150,7 @@ describe('startPartnerArrival', () => {
     }));
     farewell.animate = farewellAnimate as never;
     const arrival = startPartnerArrival(
-      { avatar, badge, items: [{ kind: 'vibe', slot: () => slot }] },
+      { origin: avatar, badge, items: [{ kind: 'vibe', slot: () => slot }] },
       { onLand: vi.fn() },
     );
     const ghost = document.querySelector('.is-arrival');
@@ -169,11 +163,11 @@ describe('startPartnerArrival', () => {
   });
 
   it('only settles a single battery in place, without flying elements', async () => {
-    const { avatar, badge, slotOf } = badgeWith('energy');
+    const { origin: avatar, badge, slotOf } = badgeWith('energy');
     const landed: string[] = [];
     const arrival = startPartnerArrival(
       {
-        avatar,
+        origin: avatar,
         badge,
         items: [{ kind: 'energy', slot: () => slotOf('energy') }],
       },
@@ -185,11 +179,83 @@ describe('startPartnerArrival', () => {
     expect(document.querySelector('[popover]')).toBeNull();
   });
 
+  /** Records every keyframe list passed to `animate`, HTML and SVG alike. */
+  function collectKeyframes() {
+    const frames: Keyframe[][] = [];
+    const targets: Element[] = [];
+    const animate = vi.fn(function (this: Element, keyframes: Keyframe[]) {
+      frames.push(keyframes);
+      targets.push(this);
+      return { finished: Promise.resolve(), cancel: vi.fn() };
+    });
+    Object.assign(Element.prototype, { animate });
+    Object.assign(HTMLElement.prototype, { animate });
+    return { frames, targets };
+  }
+
+  it('settles a single battery without clip-path: its level charges from the left (M6)', async () => {
+    const { frames, targets } = collectKeyframes();
+    const { origin: avatar, badge, slotOf } = badgeWith('energy');
+    const slot = slotOf('energy') as HTMLElement;
+    slot.innerHTML =
+      '<svg><rect class="daily-energy-battery-fill"></rect></svg>';
+    const fill = slot.querySelector('.daily-energy-battery-fill');
+    const arrival = startPartnerArrival(
+      { origin: avatar, badge, items: [{ kind: 'energy', slot: () => slot }] },
+      { onLand: vi.fn() },
+    );
+    await arrival?.done;
+    expect(
+      frames
+        .flat()
+        .some((frame) => 'clipPath' in frame || 'clip-path' in frame),
+    ).toBe(false);
+    const fillFrames = frames[targets.indexOf(fill as Element)];
+    expect(fillFrames).toEqual([{ transform: 'scaleX(0)' }]);
+    const slotFrames = frames[targets.indexOf(slot)];
+    expect(slotFrames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  });
+
+  it('never starts a settling note or a farewell from scale(0)', async () => {
+    const { frames } = collectKeyframes();
+    const note = badgeWith('note');
+    await startPartnerArrival(
+      {
+        origin: note.origin,
+        badge: note.badge,
+        items: [{ kind: 'note', slot: () => note.slotOf('note') }],
+      },
+      { onLand: vi.fn() },
+    )?.done;
+    document.body.innerHTML = '';
+    const vibe = badgeWith('vibe');
+    const slot = vibe.slotOf('vibe') as HTMLElement;
+    const farewell = document.createElement('span');
+    farewell.setAttribute('data-flight-farewell', 'true');
+    farewell.innerHTML = '<svg></svg>';
+    slot.append(farewell);
+    await startPartnerArrival(
+      {
+        origin: vibe.origin,
+        badge: vibe.badge,
+        items: [{ kind: 'vibe', slot: () => slot }],
+      },
+      { onLand: vi.fn() },
+    )?.done;
+    const transforms = frames
+      .flat()
+      .map((frame) => String(frame.transform ?? ''));
+    expect(transforms.some((value) => value.includes('rotate('))).toBe(true);
+    expect(transforms.filter((value) => /scale\(0[)\s]/.test(value))).toEqual(
+      [],
+    );
+  });
+
   it('drops everything when cancelled', () => {
-    const { avatar, badge, slotOf } = badgeWith('vibe');
+    const { origin: avatar, badge, slotOf } = badgeWith('vibe');
     const arrival = startPartnerArrival(
       {
-        avatar,
+        origin: avatar,
         badge,
         items: [{ kind: 'vibe', slot: () => slotOf('vibe') }],
       },

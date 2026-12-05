@@ -27,6 +27,12 @@ class LoggingMailSender(MailSender):
 
         log.info(
             "mail (development transport)",
-            extra={"to": message.to, "subject": message.subject},
+            # Inline images are counted, never dumped: their bytes say nothing
+            # useful in a log.
+            extra={
+                "to": message.to,
+                "subject": message.subject,
+                "inline_images": len(message.inline_images),
+            },
         )
         log.info("mail body:\n%s", message.body)

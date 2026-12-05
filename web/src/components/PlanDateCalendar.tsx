@@ -2,11 +2,13 @@ import {
   type KeyboardEvent,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { navigate } from '../motion/replace';
 import './PlanDateCalendar.css';
 
 /** ISO calendar date (`YYYY-MM-DD`) without time zone. */
@@ -28,7 +30,14 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-/** Monday-first cells for one month; `null` pads the first and last week. */
+/** Every month gets six weeks, so paging never changes the grid's height. */
+const MONTH_CELLS = 42;
+
+/**
+ * Monday-first cells for one month; `null` pads up to six full weeks. A month
+ * with four or five weeks would otherwise resize the date sheet and move the
+ * month arrows away from the finger while paging (#2548 plan 025).
+ */
 export function monthCells(
   year: number,
   month: number,
@@ -44,7 +53,7 @@ export function monthCells(
     const date = new Date(year, month, day);
     cells.push({ key: toIso(date), date });
   }
-  for (let slot = 0; cells.length % 7 !== 0; slot += 1)
+  for (let slot = 0; cells.length < MONTH_CELLS; slot += 1)
     cells.push({ key: `trail-${slot}`, date: null });
   return cells;
 }
@@ -78,6 +87,17 @@ export function PlanDateCalendar({
   const [focusDay, setFocusDay] = useState<IsoDate>(value || toIso(today));
   const grid = useRef<HTMLFieldSetElement>(null);
   const pendingFocus = useRef<IsoDate | null>(null);
+  // Month paging is Replace `navigate` lateral (Motion Contract 4.12): the
+  // grid arrives from the side of the month it pages to. It never delays
+  // the month change or the keyboard focus (M10).
+  const shownMonth = useRef(visible.year * 12 + visible.month);
+  useLayoutEffect(() => {
+    const month = visible.year * 12 + visible.month;
+    const previous = shownMonth.current;
+    shownMonth.current = month;
+    if (month === previous) return;
+    navigate(grid.current, month > previous ? 'next' : 'previous');
+  }, [visible]);
   const cells = useMemo(
     () => monthCells(visible.year, visible.month),
     [visible],

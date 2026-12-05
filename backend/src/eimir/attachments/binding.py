@@ -142,6 +142,30 @@ class HeartMomentAttachment(IdMixin, Base):
     )
 
 
+class MilestoneAttachment(IdMixin, Base):
+    """An attachment at a specific position within a milestone, like a memory's."""
+
+    __tablename__ = "milestone_attachments"
+
+    milestone_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("milestones.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    attachment_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("attachments.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("attachment_id", name="uq_milestone_attachments_attachment"),
+        UniqueConstraint("milestone_id", "position", name="uq_milestone_attachments_position"),
+        Index("ix_milestone_attachments_milestone_id", "milestone_id"),
+    )
+
+
 class AccountProfileAttachment(IdMixin, Base):
     """The single current avatar attachment for one account.
 
@@ -219,7 +243,7 @@ def ensure_bindable(
     if attachment.owner_id != account_id:
         raise Attachment.privacy_absence.error()
     if attachment.media_type == MediaType.AUDIO and not allow_audio:
-        raise ValidationError("Audio requires a HeartMoment.", "AUDIO_PARENT_INVALID")
+        raise ValidationError("Audio requires a moment.", "AUDIO_PARENT_INVALID")
     if attachment.media_type == MediaType.DOCUMENT and not allow_documents:
         raise ValidationError("Documents require a Plan.", ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED)
     pending_video = (
@@ -261,7 +285,7 @@ def parent_of(session: Session, attachment_id: UUID) -> tuple[str, UUID] | None:
     """
     from eimir.heart_moments.models import HeartMoment
     from eimir.people.models import RelatedPerson
-    from eimir.plans.models import Plan
+    from eimir.plans.models import WITH_RESTING, Plan
 
     memory_id = session.execute(
         select(MemoryAttachment.memory_id).where(MemoryAttachment.attachment_id == attachment_id)
@@ -283,6 +307,14 @@ def parent_of(session: Session, attachment_id: UUID) -> tuple[str, UUID] | None:
     if heart_moment_id is not None:
         return "HEART_MOMENT", heart_moment_id
 
+    milestone_id = session.scalar(
+        select(MilestoneAttachment.milestone_id).where(
+            MilestoneAttachment.attachment_id == attachment_id
+        )
+    )
+    if milestone_id is not None:
+        return "MILESTONE", milestone_id
+
     related_person_id = session.execute(
         select(RelatedPerson.id).where(RelatedPerson.avatar_attachment_id == attachment_id)
     ).scalar_one_or_none()
@@ -290,7 +322,10 @@ def parent_of(session: Session, attachment_id: UUID) -> tuple[str, UUID] | None:
         return "RELATED_PERSON", related_person_id
 
     plan_id = session.execute(
-        select(Plan.id).where(Plan.cover_attachment_id == attachment_id)
+        # A resting Plan owns its photos; otherwise cleanup would collect them.
+        select(Plan.id)
+        .where(Plan.cover_attachment_id == attachment_id)
+        .execution_options(**WITH_RESTING)
     ).scalar_one_or_none()
     if plan_id is not None:
         return "PLAN", plan_id
@@ -469,6 +504,25 @@ def attachments_of_memories(
         galleries[binding.memory_id].append(
             BoundAttachment(attachment=attachment, position=binding.position)
         )
+    return galleries
+
+
+def attachments_of_milestones(
+    session: Session, milestone_ids: list[UUID]
+) -> dict[UUID, list[BoundAttachment]]:
+    """Load the galleries of several milestones in one query, in stable order."""
+    galleries: dict[UUID, list[BoundAttachment]] = {
+        milestone_id: [] for milestone_id in milestone_ids
+    }
+    if not galleries:
+        return galleries
+    for row, attachment in session.execute(
+        select(MilestoneAttachment, Attachment)
+        .join(Attachment, Attachment.id == MilestoneAttachment.attachment_id)
+        .where(MilestoneAttachment.milestone_id.in_(galleries))
+        .order_by(MilestoneAttachment.position, MilestoneAttachment.attachment_id)
+    ):
+        galleries[row.milestone_id].append(BoundAttachment(attachment, row.position))
     return galleries
 
 

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from pydantic import Field
 from sqlalchemy import Boolean, CheckConstraint, Index, SmallInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from eimir.authorization import PrivacyClass, PrivateResourceMixin, ResourceAbsence
+from eimir.core.note_format import NoteBlock, NoteColor, plain_lines
 from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
@@ -19,6 +21,18 @@ class PrivateNotePayload(ProtectedPayload):
 
     title: str
     body: str
+    # As for shared notes: left out while unset, so a plain note is stored as before.
+    blocks: tuple[NoteBlock, ...] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    color: NoteColor = Field(
+        default=NoteColor.WHITE, exclude_if=lambda value: value == NoteColor.WHITE
+    )
+
+    @property
+    def plain_text(self) -> str:
+        """The words without line markers, for excerpts."""
+        return "\n".join(plain_lines(self.body, self.blocks))
 
 
 class PrivateNote(IdMixin, TimestampMixin, VersionMixin, PrivateResourceMixin, Base):

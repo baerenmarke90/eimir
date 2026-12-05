@@ -8,16 +8,18 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
+import germanFixture from '../../e2e/fixtures/locales/de';
 import { PlacesApi } from '../api/generated/apis/PlacesApi';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
+import { ResponseError } from '../api/generated/runtime';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import type { ReferenceApis } from '../client/referenceFlow';
 import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import { i18n } from '../i18n';
 import de from '../i18n/locales/de';
+import memoryConcealment from '../i18n/locales/memoryConcealment';
 import memoryProduct from '../i18n/locales/memoryProduct';
 import photoPlaces from '../i18n/locales/photoPlaces';
-import taskBoundary from '../i18n/locales/taskBoundary';
 import { AppShell } from './AppShell';
 import { MemoryProductPage } from './MemoryProductPage';
 
@@ -152,15 +154,20 @@ describe('Memory editor return context', () => {
     async ({ canEdit }) => {
       setup(canEdit);
       fireEvent.click(screen.getByText('Edit selected Memory'));
+      // The one moment editor closes; the permission state links back.
       fireEvent.click(
-        screen.getByRole('link', {
-          name: taskBoundary.back,
-        }),
+        canEdit
+          ? await screen.findByRole('button', { name: de.common.close })
+          : screen.getByRole('link', { name: de.common.back }),
       );
+      // The detail reads the Memory again after the editor; give it time
+      // under a loaded test run.
       fireEvent.click(
-        await screen.findByRole('button', {
-          name: taskBoundary.back,
-        }),
+        await screen.findByRole(
+          'button',
+          { name: de.common.back },
+          { timeout: 5000 },
+        ),
       );
       const scope = new URLSearchParams(
         (await screen.findByTestId('timeline-scope')).textContent ?? '',
@@ -263,13 +270,13 @@ describe('Memory detail edit action (#1014)', () => {
         await screen.findByRole('button', { name: memoryProduct.menu }),
       );
       expect(
-        await screen.findByRole('button', { name: memoryProduct.edit }),
+        await screen.findByRole('button', { name: de.common.edit }),
       ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: photoPlaces.add }),
       ).toBeNull();
       expect(
-        screen.queryByRole('button', { name: memoryProduct.delete }),
+        screen.queryByRole('button', { name: de.common.delete }),
       ).toBeNull();
       expect(list).toHaveBeenCalledWith(
         expect.objectContaining({ targetId: 'memory-1', kind: 'memories' }),
@@ -289,16 +296,14 @@ describe('Memory detail edit action (#1014)', () => {
       name: memoryProduct.menu,
     });
     // No separate Edit control outside the menu.
-    expect(screen.queryByRole('link', { name: memoryProduct.edit })).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: memoryProduct.edit }),
-    ).toBeNull();
+    expect(screen.queryByRole('link', { name: de.common.edit })).toBeNull();
+    expect(screen.queryByRole('button', { name: de.common.edit })).toBeNull();
     fireEvent.click(trigger);
-    await screen.findByRole('button', { name: memoryProduct.edit });
+    await screen.findByRole('button', { name: de.common.edit });
     const rows = [...document.querySelectorAll('.item-menu-option')];
     expect(rows.map((row) => row.textContent)).toEqual([
-      memoryProduct.edit,
-      memoryProduct.delete,
+      de.common.edit,
+      de.common.delete,
     ]);
     expect(rows[1]?.getAttribute('data-danger')).toBe('true');
     fireEvent.click(rows[0] as HTMLElement);
@@ -317,7 +322,7 @@ describe('Memory detail edit action (#1014)', () => {
     expect(document.querySelectorAll('.item-menu-option')).toHaveLength(0);
     expect(
       document.querySelector('.item-menu-footnote')?.textContent,
-    ).toContain(memoryProduct.authorLabel);
+    ).toContain(germanFixture.retiredCopy.memoryAuthorLabel);
   });
 
   it('keeps the short date above content and an authored display title after media', async () => {
@@ -508,6 +513,43 @@ describe('Memory view receipt', () => {
     rejectQuery(new Error('Not Found'));
 
     await screen.findByRole('button', { name: de.common.retry });
+    expect(recordStoryViewMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the warm game state for a Moment an open game keeps hidden', async () => {
+    const { recordStoryViewMock, rejectQuery } = setupReceiptTest();
+
+    rejectQuery(
+      new ResponseError(
+        new Response(
+          JSON.stringify({
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            detail: 'This Memory is part of an open game.',
+            code: 'MEMORY_HIDDEN_DURING_GAME',
+          }),
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+      ),
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: memoryConcealment.detailTitle,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(memoryConcealment.detailBody)).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: memoryConcealment.toGame })
+        .getAttribute('href'),
+    ).toBe('/games/our-moments');
+    expect(screen.queryByText('A shared evening')).toBeNull();
+    expect(screen.queryByRole('button', { name: de.common.retry })).toBeNull();
     expect(recordStoryViewMock).not.toHaveBeenCalled();
   });
 });

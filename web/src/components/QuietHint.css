@@ -10,11 +10,17 @@
   opacity: 1;
 }
 
+/* The one row that folds: it clips the padded body, so the closed row is
+   really empty and nothing below jumps when the hint leaves the layout. */
+.quiet-hint-fold {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
 .quiet-hint-body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-3);
-  min-block-size: 0;
   overflow: hidden;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-large);
@@ -33,8 +39,7 @@
   color: var(--color-brand-text);
 }
 
-.quiet-hint[data-tone="new"] .quiet-hint-icon,
-.quiet-hint-tag {
+.quiet-hint[data-tone="new"] .quiet-hint-icon {
   color: var(--color-discovery);
 }
 
@@ -42,12 +47,6 @@
   display: grid;
   gap: var(--space-1);
   min-inline-size: 0;
-}
-
-.quiet-hint-tag {
-  font: var(--font-story-category);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .quiet-hint-copy p {
@@ -74,6 +73,8 @@
   background: none;
   color: var(--color-brand-text);
   font: var(--font-action-label);
+  /* A label that wraps at large text stays aligned with the sentence. */
+  text-align: start;
   text-decoration: none;
   cursor: pointer;
 }

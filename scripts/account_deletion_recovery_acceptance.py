@@ -186,8 +186,21 @@ def _verify_reconciled_state(scenario: Scenario, stale_owner_token: str) -> None
     )
     _expect_scalar(
         scenario,
-        f"SELECT count(*) FROM memberships WHERE account_id = '{OWNER_ID}'::uuid "
-        "AND status = 'LEFT'",
+        f"SELECT count(*) FROM memberships WHERE account_id = '{OWNER_ID}'::uuid",
+        "0",
+    )
+    # The ended Membership and the shared Memory belong to one anonymous former member,
+    # which carries nothing of the deleted Account (#2389).
+    _expect_scalar(
+        scenario,
+        "SELECT count(*) FROM memberships m "
+        "JOIN account_deletions d ON d.account_id = m.account_id "
+        "JOIN accounts a ON a.id = m.account_id "
+        f"JOIN memories r ON r.owner_id = m.account_id AND r.id = '{MEMORY_ID}'::uuid "
+        f"WHERE m.space_id = '{SPACE_ID}'::uuid AND m.status = 'LEFT' "
+        "AND d.accepted_at = '2000-01-01 00:00:00+00' AND a.disabled_at IS NOT NULL "
+        "AND m.ended_at = date_trunc('day', m.ended_at, 'UTC') "
+        "AND NOT EXISTS (SELECT 1 FROM account_emails e WHERE e.account_id = a.id)",
         "1",
     )
     _expect_scalar(

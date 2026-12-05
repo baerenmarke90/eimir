@@ -3,6 +3,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -14,7 +15,6 @@ import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { PictureColour } from '../api/generated/models/PictureColour';
 import type { PicturePingPongState } from '../api/generated/models/PicturePingPongState';
 import type { PicturePingPongView } from '../api/generated/models/PicturePingPongView';
-import type { PictureStarter } from '../api/generated/models/PictureStarter';
 import { Configuration } from '../client/apiConfiguration';
 import { liveGameQueryOptions } from '../client/liveGameSync';
 import {
@@ -27,6 +27,7 @@ import {
   PARTNER_LOCATION_CAPABILITY,
   usePartnerLocationSettingsEntry,
 } from '../client/partnerLocation';
+import { usePartnerLabel } from '../client/partnerNickname';
 import {
   appendPoint,
   type DrawnStroke,
@@ -64,23 +65,17 @@ import { UiState } from './UiState';
 import './PicturePingPongPage.css';
 import '../motion/game-scenes.css';
 
-const FLIGHT_BASE_MS = 900;
 const COLOURS = [
   'PERSON',
   'INK',
   'SUN',
 ] as const satisfies readonly PictureColour[];
-const STARTERS = [
-  'SQUIGGLE',
-  'BLANK',
-] as const satisfies readonly PictureStarter[];
 /** Same bound as other short authored titles in the composer. */
 const PICTURE_NAME_MAX_LENGTH = 120;
 
 const TITLE_KEYS = [
   'games.pingPong.titles.one',
   'games.pingPong.titles.two',
-  'games.pingPong.titles.three',
   'games.pingPong.titles.four',
   'games.pingPong.titles.five',
   'games.pingPong.titles.six',
@@ -88,7 +83,7 @@ const TITLE_KEYS = [
 
 export interface PicturePingPongServices {
   load: () => Promise<PicturePingPongState>;
-  start: (starter: PictureStarter) => Promise<PicturePingPongState>;
+  start: () => Promise<PicturePingPongState>;
   handOver: (
     turnsDone: number,
     strokes: DrawnStroke[],
@@ -128,10 +123,11 @@ function useDefaultServices({
     const apis: ReferenceApis = createReferenceApis(apiBaseUrl, accessToken);
     return {
       load: () => api.getPicturePingPong({ spaceId }),
-      start: (starter) =>
+      // Every picture starts on a blank page (PO 2026-12-02).
+      start: () =>
         api.startPicturePingPong({
           spaceId,
-          pictureStartInput: { starter },
+          pictureStartInput: { starter: 'BLANK' },
         }),
       handOver: (turnsDone, strokes) =>
         api.handOverPicturePingPongTurn({
@@ -299,60 +295,6 @@ function pictureSignature(picture: PicturePingPongView | null): string {
     : 'none';
 }
 
-/** The opener's choice: begin with the seed squiggle or a blank page. */
-function StarterChoice({
-  value,
-  onChange,
-}: {
-  value: PictureStarter;
-  onChange: (value: PictureStarter) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <fieldset className="pingpong-starters">
-      <legend>{t('games.pingPong.starterLegend')}</legend>
-      {STARTERS.map((option) => {
-        const squiggle = option === 'SQUIGGLE';
-        return (
-          <label
-            key={option}
-            className={`pingpong-starter${value === option ? ' is-selected' : ''}`}
-          >
-            <input
-              type="radio"
-              name="pingpong-starter"
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-            />
-            <span className="pingpong-starter-preview" aria-hidden="true">
-              <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                {squiggle ? <path d="M9 30 Q17 12 24 25 T39 20" /> : null}
-              </svg>
-            </span>
-            <span className="pingpong-starter-text">
-              <span className="pingpong-starter-title">
-                {t(
-                  squiggle
-                    ? 'games.pingPong.starterSquiggle'
-                    : 'games.pingPong.starterBlank',
-                )}
-              </span>
-              <span className="pingpong-starter-hint">
-                {t(
-                  squiggle
-                    ? 'games.pingPong.starterSquiggleHint'
-                    : 'games.pingPong.starterBlankHint',
-                )}
-              </span>
-            </span>
-          </label>
-        );
-      })}
-    </fieldset>
-  );
-}
-
 function TurnDots({
   picture,
   me,
@@ -403,6 +345,8 @@ function Stage({
   names,
   avatars,
   flight,
+  flightRun = 0,
+  onFlightEnd,
   profile,
   distanceLabel,
   sentLabel,
@@ -410,10 +354,23 @@ function Stage({
   names: { own: string; partner: string };
   avatars: { own: string | null; partner: string | null };
   flight: 'toPartner' | 'toMe' | null;
+  /** Changes per flight, so a new flight starts its own animation. */
+  flightRun?: number;
+  /** The flight landed, or nothing plays (reduced motion hides the flyer). */
+  onFlightEnd?: () => void;
   profile: FlightProfile;
   distanceLabel: string | null;
   sentLabel: string | null;
 }) {
+  const flyerRef = useRef<HTMLSpanElement | null>(null);
+  // The flight ends with the flyer's own animation. Where none runs (reduced
+  // motion hides the flyer), it is over at once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: checked once per flight
+  useLayoutEffect(() => {
+    const flyer = flyerRef.current;
+    if (!flyer || typeof flyer.getAnimations !== 'function') return;
+    if (flyer.getAnimations().length === 0) onFlightEnd?.();
+  }, [flight, flightRun]);
   const style = {
     '--pingpong-flight-scale': String(profile.durationScale),
     '--pingpong-arc': String(profile.arcHeight),
@@ -434,8 +391,16 @@ function Stage({
         <span className="pingpong-arc-line" />
         {flight ? (
           <span
+            key={flightRun}
+            ref={flyerRef}
             className={`pingpong-flyer ${flight === 'toMe' ? 'is-to-me' : 'is-to-partner'}`}
             data-testid="pingpong-flyer"
+            onAnimationEnd={(event) => {
+              // The chip's own arc ends on the same clock; the court
+              // crossing on the flyer itself is the landing.
+              if (event.target !== event.currentTarget) return;
+              onFlightEnd?.();
+            }}
           >
             <span className="pingpong-flyer-chip" />
           </span>
@@ -476,6 +441,7 @@ export function PicturePingPongPage({
   >;
 }) {
   const { t } = useTranslation();
+  const partnerLabel = usePartnerLabel();
   const queryClient = useQueryClient();
   const defaults = useDefaultServices({
     apiBaseUrl,
@@ -518,11 +484,14 @@ export function PicturePingPongPage({
   });
   const partners = spaceQuery.data;
   const partner = partners?.find((entry) => entry.id !== currentAccountId);
+  // Only a Space that was read says someone is alone.
+  const alone = partners !== undefined && !partner;
   const ownName =
     partners?.find((entry) => entry.id === currentAccountId)?.displayName ??
     t('games.pingPong.you');
   const partnerName =
-    partner?.displayName ?? t('games.pingPong.partnerFallback');
+    partner?.displayName ??
+    (partnerLabel || t('games.pingPong.partnerFallback'));
   const names = { own: ownName, partner: partnerName };
   const partnerId = partner?.id ?? null;
   const avatars = {
@@ -566,10 +535,9 @@ export function PicturePingPongPage({
   const [active, setActive] = useState<number[]>([]);
   const [colour, setColour] = useState<PictureColour>('PERSON');
   const [flight, setFlight] = useState<'toPartner' | 'toMe' | null>(null);
+  const [flightRun, setFlightRun] = useState(0);
   const [sent, setSent] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
-  const [starter, setStarter] = useState<PictureStarter>('SQUIGGLE');
-  const [choosingStarter, setChoosingStarter] = useState(false);
   const [problem, setProblem] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The picture's own name, asked when saving (#2048). `null` keeps the first
@@ -578,7 +546,6 @@ export function PicturePingPongPage({
   const [nameMissing, setNameMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const flightTimer = useRef<number | null>(null);
   const previous = useRef<{
     id: string;
     turnsDone: number;
@@ -613,22 +580,13 @@ export function PicturePingPongPage({
     if (picture && myTurn) writeDraft(draftKey, picture, draft);
   }, [draft]);
 
+  // The flyer stays until its own flight ends (`Stage`), however long the
+  // distance makes it; a new flight replaces it and starts again.
   const playFlight = useCallback((direction: 'toPartner' | 'toMe') => {
-    if (flightTimer.current !== null) window.clearTimeout(flightTimer.current);
     setFlight(direction);
-    flightTimer.current = window.setTimeout(() => {
-      setFlight(null);
-      flightTimer.current = null;
-    }, FLIGHT_BASE_MS * 2);
+    setFlightRun((run) => run + 1);
   }, []);
-
-  useEffect(
-    () => () => {
-      if (flightTimer.current !== null)
-        window.clearTimeout(flightTimer.current);
-    },
-    [],
-  );
+  const endFlight = useCallback(() => setFlight(null), []);
 
   // A turn that arrives while the page is open flies in from the partner;
   // an early finish or a new picture by the partner is named once.
@@ -654,7 +612,6 @@ export function PicturePingPongPage({
     if (before && !own) {
       if (before.id !== picture.id) {
         setSent(false);
-        setChoosingStarter(false);
         setNotice(
           t('games.pingPong.partnerStarted', { name: partnerNameRef.current }),
         );
@@ -809,11 +766,13 @@ export function PicturePingPongPage({
       eyebrow={t('games.entries.pingPong.role')}
       title={t('games.entries.pingPong.title')}
       description={t('games.pingPong.intro')}
-      className="pingpong-heading"
     />
   );
 
-  if (pictureQuery.isPending) {
+  // Without a picture the first thing shown depends on who is here.
+  const peopleUnknown =
+    !picture && spaceQuery.isPending && spaceQuery.fetchStatus === 'fetching';
+  if (pictureQuery.isPending || peopleUnknown) {
     return (
       <div className="page pingpong-page">
         {header}
@@ -839,6 +798,19 @@ export function PicturePingPongPage({
     );
   }
 
+  if (!picture && alone) {
+    return (
+      <div className="page pingpong-page">
+        {header}
+        <UiState
+          kind="empty"
+          title={t('games.pingPong.coupleRequiredTitle')}
+          body={t('games.pingPong.coupleRequiredBody')}
+        />
+      </div>
+    );
+  }
+
   if (!picture) {
     return (
       <div className="page pingpong-page">
@@ -859,12 +831,11 @@ export function PicturePingPongPage({
           <p className="eyebrow">{t('games.pingPong.emptyEyebrow')}</p>
           <h2 id="pingpong-empty-title">{t('games.pingPong.emptyTitle')}</h2>
           <p>{t('games.pingPong.emptyBody')}</p>
-          <StarterChoice value={starter} onChange={setStarter} />
           <button
             type="button"
             className="pingpong-primary"
             disabled={busy}
-            onClick={() => void run(() => api.start(starter))}
+            onClick={() => void run(() => api.start())}
           >
             {t('games.pingPong.newPicture')}
           </button>
@@ -914,6 +885,8 @@ export function PicturePingPongPage({
           names={names}
           avatars={avatars}
           flight={flight}
+          flightRun={flightRun}
+          onFlightEnd={endFlight}
           profile={profile}
           distanceLabel={distanceLabel}
           sentLabel={sent ? 'sent' : null}
@@ -1058,31 +1031,14 @@ export function PicturePingPongPage({
                 </button>
               </>
             )}
-            {choosingStarter ? (
-              <div className="pingpong-restart eimir-motion-disclosure">
-                <StarterChoice value={starter} onChange={setStarter} />
-                <button
-                  type="button"
-                  className="pingpong-secondary"
-                  disabled={busy}
-                  onClick={() => void run(() => api.start(starter))}
-                >
-                  {t('games.pingPong.startAction')}
-                </button>
-                <button
-                  type="button"
-                  className="pingpong-quiet"
-                  onClick={() => setChoosingStarter(false)}
-                >
-                  {t('games.pingPong.starterCancel')}
-                </button>
-              </div>
+            {alone ? (
+              <p>{t('games.pingPong.coupleRequiredBody')}</p>
             ) : (
               <button
                 type="button"
                 className="pingpong-secondary"
                 disabled={busy}
-                onClick={() => setChoosingStarter(true)}
+                onClick={() => void run(() => api.start())}
               >
                 {t('games.pingPong.newPicture')}
               </button>

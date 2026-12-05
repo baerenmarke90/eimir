@@ -40,6 +40,29 @@
     background var(--duration-feedback) var(--easing-standard);
 }
 
+/* The group clips at its rounded edge, so the ring stays inside. */
+button.settings-category-link:focus-visible {
+  outline-offset: -3px;
+}
+
+button.settings-category-link {
+  inline-size: 100%;
+  border-inline: 0;
+  border-block-start: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+
+.settings-switch-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4);
+}
+
 .settings-category-link:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
@@ -82,4 +105,11 @@
   .settings-category-link {
     transition: none;
   }
+}
+
+/* The eimir. Pro row with its quiet gift code entry below (#2328). */
+.pro-settings-block {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
 }

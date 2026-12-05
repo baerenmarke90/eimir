@@ -1,7 +1,7 @@
 # Privacy policy draft: review notes
 
 Status: drafting baseline for the legal review of
-[`de/privacy-policy.md`](de/privacy-policy.md) (version `2026-11-25.draft-14`).
+[`de/privacy-policy.md`](de/privacy-policy.md) (version `2026-12-01.draft-23`).
 This file is not legal advice and is not shown to users. It records where each
 statement comes from, which facts the operator must supply and which decisions
 are open, so that the reviewer can check the draft against the product instead
@@ -35,7 +35,7 @@ Where a feature is not yet available, the draft says so explicitly.
 | 4 | Partner presence: one overwritten `last_active_at` per member and Space; partner sees only „now“/„recently“ (2/10 min windows), no timestamp; no personal switch | `backend/src/eimir/relationship/presence.py`, `backend/src/eimir/api/v1/spaces.py` |
 | 4 | „Gefühl für heute“/Akku: rows kept for the current and the previous Space day only | `backend/src/eimir/daily_checkins/retention.py`, ADR 0007 § 9 |
 | 4 | Moment photos keep readable EXIF/ICC incl. GPS in the original; thumbnails, avatars, other uploads and videos are stripped | ADR 0014, `backend/src/eimir/attachments/videos.py` (`-map_metadata`) |
-| 4, 22 | Leaving a Space deletes the leaver's owner-only data there; a zero-active Space is purged after exactly 30 days | `docs/m6/SPACE-OFFBOARDING-LIFECYCLE.md` § 8, `backend/src/eimir/relationship/policy.py` |
+| 4, 22 | Leaving a Space deletes the leaver's owner-only data there; a zero-active Space is purged after exactly 30 days, or at once when its last active member deletes the Account (#2389) or both members delete it together (#2405) | `docs/m6/SPACE-OFFBOARDING-LIFECYCLE.md` § 8, `backend/src/eimir/relationship/policy.py` |
 | 4 | Voice notes: in-app recording (microphone only while recording; Android `RECORD_AUDIO`) or audio import incl. Android share intent; ≤ 180 s / 20 MiB; normalized to metadata-stripped AAC/M4A; no transcription; parent visibility, export and deletion apply | `docs/product/design/heart-voice-notes.md`, `backend/src/eimir/attachments/audios.py`, `limits.py`, `AndroidManifest.xml` |
 | 5 | Application-controlled encryption at rest (required on Cloud Production) for protected payloads and every media object, voice notes included; keys apart from DB and media; plaintext metadata listed; never E2EE | `docs/ENCRYPTION-AT-REST.md` §§ 4, 5, 11; `docs/CONTENT-PRIVACY-GUIDELINES.md` § 4 |
 | 5 | ServerAdmin sees account metadata only, no content | `docs/SERVER-ADMIN.md` |
@@ -45,8 +45,9 @@ Where a feature is not yet available, the draft says so explicitly.
 | 9 | Photo places default ON, account-wide opt-out | `docs/PRIVACY-MODEL.md` (#1459/#1478) |
 | 9 | Android delivers photo location only with `ACCESS_MEDIA_LOCATION` (asked once) or the system picker's own metadata consent; declined means photos without location | `android/app/src/main/java/de/eimir/app/PhotoFileChooser.java` |
 | 9 | Photon receives only query or coordinates plus language from the backend; default origin `https://photon.komoot.io` | `backend/src/eimir/providers/photon.py`, `place_search.py`, `docs/PHOTO-PLACE-RESOLUTION.md` |
-| 9 | Map tiles load in the browser from `tile.openstreetmap.org` with `referrerPolicy: origin`; only on opening a map; the CSP allows no other external image, font, frame or script origin | `web/src/components/PlaceMapCanvas.tsx`, `web/nginx.conf` (CSP) |
+| 9 | Map tiles load in the browser from `tile.openstreetmap.org` with `referrerPolicy: origin`; only on opening a map, or in the small map of a chapter once a map was opened in the same app session; the CSP allows no other external image, font, frame or script origin | `web/src/components/PlaceMapCanvas.tsx`, `web/nginx.conf` (CSP) |
 | 9 | Partner distance (#1792, Premium, opt-in per person): approximate location by default; precise location only after the person's own choice (2026-11-17), rounded to about 100 m on the device before it is sent; background location only after a second opt-in; no history | `web/src/client/approximateLocation.ts`, `android/app/src/main` (`ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` for the opt-in precise choice, `ACCESS_BACKGROUND_LOCATION`); policy text in § 9 (version `2026-11-17.draft-4`); Google Play Data safety answers in `docs/operations/play-data-safety-location.md`, to be entered by the listing owner before release |
+| 9 | One leading device per person (#1792, PO 2026-11-30): only it measures while sharing; the person's other devices show the distance computed from the person's own stored rounded snapshot (own consent active, unexpired, no coordinates returned); the lead is a reference to the device session, shown to the owner only and never exported | `backend/pro/src/eimir_pro/presence/lead.py`, `service.py`, `web/src/client/partnerLocation.ts` |
 | 9 | „In Google Maps öffnen“ passes coordinates only | `web/src/client/photoPlaces.ts` |
 | 10 | Immich: personal HTTPS origin and API key, encrypted, account-scoped; selected-item copy; 10-min selection | `docs/product/integrations/1444-photo-source-delivery.md`, `backend/src/eimir/photo_sources/service.py` |
 | 10, 15 | Google Photos is gated off (#1467); its OAuth browser binding is the only cookie (`__Host-`, 10 min) | `docs/product/integrations/1444-google-security-gate.md`, `backend/src/eimir/photo_sources/browser_binding.py` |
@@ -67,7 +68,8 @@ Where a feature is not yet available, the draft says so explicitly.
 | 16 | Application log entries carry the request ID (`X-Request-ID`), which a support report can reference; draft-10 names it in § 16.1 | `backend/src/eimir/observability/middleware.py`, `formatting.py` |
 | 17 | No analytics, advertising or crash-reporting SDK in Web or Android (Android: AndroidX, Capacitor, UnifiedPush connector, Firebase Messaging/Installations, Nimbus JOSE); no external fonts or update checks | `web/package.json`, `android/app/build.gradle`, `docs/PRIVACY-MODEL.md` (Analytics) |
 | 18, 20–22 | Android uses Google Play Billing when sales are enabled. The store handles payment; eimir. verifies the purchase, binds it to the paying account and Space, and updates the entitlement from Play. | `backend/src/eimir/billing/`, `docs/operations/google-play-billing.md` |
-| 22 | Account deletion: emails, credentials, sessions, profile, owner-only content removed; shared history kept under a neutral former-member marker | `docs/m6/ACCOUNT-DELETION-RETENTION.md` § 5 |
+| 22 | Account deletion: emails, credentials, sessions, profile, owner-only content removed; shared history kept under an anonymous former member with a random id; the day the Membership ended stays; the person chooses to keep, to delete own content or everything created, and the journal records it (#2389) | `docs/m6/ACCOUNT-DELETION-RETENTION.md` § 5 |
+| 22 | Shared notes rest in a trash for 30 days after deletion (PO 2026-12-01): either partner brings them back, no other surface reads them, who deleted one is not stored; the six-hourly retention job erases them with their notices; account and Space deletion reach the trash, a data copy holds it | `backend/src/eimir/shared_notes/service.py` (`prune_trash`), `models.py`, `backend/src/eimir/jobs/maintenance.py` |
 
 Product changes that contradict one of these statements need a new version of
 the notice before or with the change (`legal/README.md`).

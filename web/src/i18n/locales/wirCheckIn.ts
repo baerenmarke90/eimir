@@ -1,10 +1,10 @@
 /** Daily check-in on the couple avatars on Wir (#1790 slice A). */
 const wirCheckIn = {
-  ownPrompt: 'Wie geht’s?',
+  ownPrompt: 'Wie geht’s dir?',
   ownAriaPending: 'Dein Tag. Öffnen',
   ownAriaEmpty: 'Dein Tag: noch nichts geteilt. Teilen',
   ownAria: 'Dein Tag: {{summary}}. Ändern',
-  summaryEnergy: 'Akku {{value}} Prozent',
+  summaryEnergy: 'Energie {{value}} Prozent',
   summaryNote: 'mit Notiz',
   summaryNewNote: 'neue Notiz',
   summarySeparator: ', ',
@@ -17,11 +17,11 @@ const wirCheckIn = {
   vibeSelectedHint: 'Nochmal tippen entfernt dein Gefühl.',
   vibeSelectedHintWithNote:
     'Nochmal tippen entfernt dein Gefühl und deine Notiz.',
-  energyLabel: 'Dein Akku',
-  energySliderLabel: 'Dein Akku heute',
+  energyLabel: 'Deine Energie',
+  energySliderLabel: 'Deine Energie heute',
   energyNotSet: 'Noch nicht gesetzt',
   energyRemove: 'Entfernen',
-  energyRemoveAria: 'Akku entfernen',
+  energyRemoveAria: 'Energie entfernen',
   energyScaleLow: 'Ganz wenig',
   energyScaleHigh: 'Voll dabei',
   noteLabel: 'Notiz zu deinem Gefühl',
@@ -32,12 +32,9 @@ const wirCheckIn = {
   noteDelete: 'Notiz löschen',
   noteDeleted: 'Notiz gelöscht',
   undo: 'Rückgängig',
-  done: 'Fertig',
-  saving: 'Wird gespeichert …',
   offline:
     'Offline – du kannst deinen Tag ändern, sobald du wieder verbunden bist.',
   saveError: 'Das konnte nicht gespeichert werden.',
-  retry: 'Erneut versuchen',
   unavailable: 'Dein Tag ist gerade nicht verfügbar.',
   vibeDisabled:
     'Gefühle sind gerade ausgeschaltet. Du kannst dein geteiltes Gefühl noch entfernen.',
@@ -45,9 +42,8 @@ const wirCheckIn = {
   partnerToday: 'heute',
   partnerHidden: 'Sichtbar, sobald du deinen Tag geteilt hast.',
   partnerNone: '{{name}} hat heute noch nichts geteilt.',
-  partnerEnergyAria: 'Akku {{value}} Prozent',
+  partnerEnergyAria: 'Energie {{value}} Prozent',
   partnerSheetTitle: 'Für {{name}}',
-  partnerSheetClose: 'Schließen',
 } as const;
 
 export default wirCheckIn;

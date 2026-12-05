@@ -4,6 +4,7 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import tagCopy from '../../src/i18n/locales/contextTags';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import copy from '../../src/i18n/locales/m5s3';
 import placeCopy from '../../src/i18n/locales/photoPlaces';
 import photoCopy from '../../src/i18n/locales/photoSources';
@@ -265,7 +266,7 @@ for (const view of [
     await expect(tagInput).toHaveValue('');
     await closeContextTags(page);
     await page
-      .getByRole('button', { name: copy.common.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page.locator('.memory-tag-summary')).toContainText(
       fixtures.planningFollowup.tag,
@@ -325,7 +326,7 @@ for (const view of [
       { fullPage: true },
     );
     await page
-      .getByRole('button', { name: copy.common.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(/\/plan\/plans\/plans-new$/);
     await expect(page.locator('.planen-detail-when-where')).toContainText(
@@ -372,9 +373,10 @@ for (const view of [
     const header = page.locator('.story-year-month-header').first();
     await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(header).toHaveCSS('position', 'sticky');
-    await expect(page.locator('.diary-chapter-periods').first()).toContainText(
-      chapter.title,
-    );
+    // A running chapter is named where it starts, not above every month.
+    await expect(
+      page.locator('.story-timeline-months .diary-chapter-periods'),
+    ).toHaveCount(0);
     await captureScreenshot(
       page,
       info,
@@ -426,11 +428,11 @@ for (const view of [
       name: storyCopy.gallery.dialogAria,
     });
     const closePhoto = gallery.getByRole('button', {
-      name: storyCopy.gallery.close,
+      name: de.common.close,
     });
     await expect(closePhoto).toHaveText('');
     await expect(closePhoto.locator('svg')).toBeVisible();
-    await expect(closePhoto).toHaveAttribute('title', storyCopy.gallery.close);
+    await expect(closePhoto).toHaveAttribute('title', de.common.close);
     const closeBounds = await closePhoto.boundingBox();
     expect(closeBounds?.width).toBeGreaterThanOrEqual(44);
     expect(closeBounds?.height).toBeGreaterThanOrEqual(44);
@@ -453,9 +455,7 @@ for (const view of [
       info,
       `followup-gallery-${view.width}-${view.theme}.png`,
     );
-    await gallery
-      .getByRole('button', { name: storyCopy.gallery.close })
-      .click();
+    await gallery.getByRole('button', { name: de.common.close }).click();
     await expect(gallery).toHaveCount(0);
     expect(state.unknown).toEqual([]);
   });
@@ -499,7 +499,7 @@ test.describe('photo-local touch gestures', () => {
         native ? 0 : 1,
       );
       const close = dialog.getByRole('button', {
-        name: storyCopy.gallery.close,
+        name: de.common.close,
         exact: true,
       });
       await expect(close.locator('.eimir-icon')).toHaveCSS('width', '24px');
@@ -734,7 +734,7 @@ test('late account metadata preserves the selected Space and a recoverable Memor
   });
   await page.goto('/story/memories/new');
   await page
-    .getByLabel(de.memory.bodyLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(fixtures.planningFollowup.wishNew);
   await expect(page.locator('.memory-draft-status')).toHaveText(
     de.memory.diary.draft.saved,
@@ -769,7 +769,7 @@ test('late account metadata preserves the selected Space and a recoverable Memor
     .getByRole('button', { name: de.memory.diary.resume, exact: true })
     .click();
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(fixtures.planningFollowup.wishNew);
   expect(state.unknown).toEqual([]);
 });

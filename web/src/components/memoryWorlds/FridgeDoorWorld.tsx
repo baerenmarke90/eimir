@@ -31,8 +31,8 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   type RefObject,
   useEffect,
   useId,
@@ -56,6 +56,8 @@ import {
   openCard,
   snapOnto,
 } from '../../motion/fridgeDoor';
+import { rubberBand } from '../../motion/gesture/follow';
+import { type SpringValue, settleValue } from '../../motion/gesture/spring';
 import { haptic } from '../../motion/haptics';
 import { subscribeReducedMotion } from '../../motion/reducedMotion';
 import { isVisibleNow } from '../../motion/visibility';
@@ -71,6 +73,8 @@ import {
 import '../../motion/memory-worlds.css';
 import './MemoryWorld.css';
 import './FridgeDoorWorld.css';
+import { useWorldEntered } from './WorldEnter';
+import { WorldHead } from './WorldHead';
 
 type Entry = MemoryWorldEntry;
 
@@ -164,6 +168,8 @@ interface Gesture {
   lastT: number;
   vx: number;
   tilt: number;
+  /** Where a magnet still springing back from an edge was caught, px. */
+  carry: Point;
 }
 
 /* ---------- Small helpers ---------- */
@@ -741,9 +747,11 @@ export function FridgeDoorWorld({
   };
 
   // When the door appears, the notes are pinned up one after another; a
-  // door that is not seen shows its notes at once (M12).
+  // door that is not seen shows its notes at once (M12). The pinning waits
+  // until the world itself is seen (WorldEnter).
+  const entered = useWorldEntered();
   useEffect(() => {
-    if (phaseRef.current !== 'pinning') return;
+    if (!entered || phaseRef.current !== 'pinning') return;
     const door = doorRef.current;
     if (door && !isVisibleNow(door).visible) {
       phaseRef.current = 'idle';
@@ -762,7 +770,7 @@ export function FridgeDoorWorld({
         120,
     );
     return () => window.clearTimeout(handle);
-  }, []);
+  }, [entered]);
 
   const positionOf = (dragId: string): Point =>
     movedRef.current[dragId] ??
@@ -1010,6 +1018,64 @@ export function FridgeDoorWorld({
       frameRef.current = window.requestAnimationFrame(frame);
   };
 
+  // Magnets springing back onto the door after a drag past its edge.
+  const edgeSprings = useRef(
+    new Map<HTMLElement, { x: SpringValue; y: SpringValue }>(),
+  );
+  useEffect(() => {
+    const springs = edgeSprings.current;
+    return () => {
+      for (const spring of springs.values()) {
+        spring.x.stop();
+        spring.y.stop();
+      }
+      springs.clear();
+    };
+  }, []);
+  const springBackFromEdge = (el: HTMLElement, ox: number, oy: number) => {
+    const offset = { x: ox, y: oy };
+    const paint = () => {
+      el.style.translate =
+        offset.x === 0 && offset.y === 0
+          ? ''
+          : `${offset.x.toFixed(1)}px ${offset.y.toFixed(1)}px`;
+    };
+    paint();
+    if (ox === 0 && oy === 0) return;
+    const reducedMotion = reduceRef.current;
+    let pending = 2;
+    // Assigned below; a reduced-motion settle finishes before it exists.
+    let spring: { x: SpringValue; y: SpringValue } | null = null;
+    const done = () => {
+      pending -= 1;
+      if (pending === 0 && spring && edgeSprings.current.get(el) === spring)
+        edgeSprings.current.delete(el);
+    };
+    spring = {
+      x: settleValue(
+        ox,
+        0,
+        0,
+        (value) => {
+          offset.x = value;
+          paint();
+        },
+        { reducedMotion, onDone: done },
+      ),
+      y: settleValue(
+        oy,
+        0,
+        0,
+        (value) => {
+          offset.y = value;
+          paint();
+        },
+        { reducedMotion, onDone: done },
+      ),
+    };
+    if (pending > 0) edgeSprings.current.set(el, spring);
+  };
+
   const kickFrame = () => {
     if (frameRef.current === null)
       frameRef.current = window.requestAnimationFrame(frame);
@@ -1033,6 +1099,13 @@ export function FridgeDoorWorld({
     g.maxDx = FRIDGE_DRAG_BOUNDS.maxX * g.w - g.base.x;
     g.minDy = FRIDGE_DRAG_BOUNDS.minY * g.h - g.base.y;
     g.maxDy = FRIDGE_DRAG_BOUNDS.maxY * g.h - g.base.y;
+    // A magnet caught while it springs back from an edge continues from
+    // where it is (Motion Contract M11).
+    const springing = edgeSprings.current.get(g.el);
+    if (springing) {
+      edgeSprings.current.delete(g.el);
+      g.carry = { x: springing.x.stop(), y: springing.y.stop() };
+    }
     g.active = true;
     g.lastX = event.clientX;
     g.lastT = event.timeStamp;
@@ -1080,6 +1153,7 @@ export function FridgeDoorWorld({
       lastT: event.timeStamp,
       vx: 0,
       tilt: 0,
+      carry: { x: 0, y: 0 },
     };
   };
 
@@ -1093,8 +1167,10 @@ export function FridgeDoorWorld({
       activateDrag(g, event);
       if (!g.active) return;
     }
-    g.dx = clamp(dx, g.minDx, g.maxDx);
-    g.dy = clamp(dy, g.minDy, g.maxDy);
+    // Past the edge of the door the magnet gives way with resistance
+    // instead of stopping dead (Motion Contract 4.6).
+    g.dx = rubberBand(dx + g.carry.x, g.minDx, g.maxDx);
+    g.dy = rubberBand(dy + g.carry.y, g.minDy, g.maxDy);
     const elapsed = event.timeStamp - g.lastT;
     if (elapsed > 0)
       g.vx = 0.6 * g.vx + (0.4 * (event.clientX - g.lastX)) / elapsed;
@@ -1112,12 +1188,19 @@ export function FridgeDoorWorld({
     if (frameRef.current !== null)
       window.cancelAnimationFrame(frameRef.current);
     frameRef.current = null;
-    const next = { x: (g.base.x + g.dx) / g.w, y: (g.base.y + g.dy) / g.h };
-    // Move the resting place and drop the drag offset in the same frame.
-    g.el.removeAttribute('data-dragging');
-    g.el.style.translate = '';
-    g.el.style.left = pct(next.x);
-    g.el.style.top = pct(next.y);
+    const restDx = clamp(g.dx, g.minDx, g.maxDx);
+    const restDy = clamp(g.dy, g.minDy, g.maxDy);
+    const next = {
+      x: (g.base.x + restDx) / g.w,
+      y: (g.base.y + restDy) / g.h,
+    };
+    // Move the resting place and keep only the stretch past the edge, which
+    // springs back onto the door.
+    const el = g.el;
+    el.removeAttribute('data-dragging');
+    el.style.left = pct(next.x);
+    el.style.top = pct(next.y);
+    springBackFromEdge(el, g.dx - restDx, g.dy - restDy);
     if (g.tiltEl) g.tiltEl.style.rotate = '';
     setMoved((previous) => ({ ...previous, [g.dragId]: next }));
     snap(g.el);
@@ -1171,9 +1254,7 @@ export function FridgeDoorWorld({
 
   return (
     <div ref={rootRef} className="memory-fridge-world">
-      <div className="memory-world-head">
-        <h2>{t('memoryWorlds.fridge.heading')}</h2>
-      </div>
+      <WorldHead heading={t('memoryWorlds.fridge.heading')} />
 
       <div className="memory-fridge-door-wrap">
         {/* biome-ignore lint/a11y/useSemanticElements: the door is one collage of buttons, not a form fieldset. */}
@@ -1194,11 +1275,6 @@ export function FridgeDoorWorld({
           onContextMenu={(event) => event.preventDefault()}
           onDragStart={(event) => event.preventDefault()}
         >
-          <span className="memory-fridge-door-light" aria-hidden="true" />
-          <span className="memory-fridge-handle" aria-hidden="true">
-            <span className="memory-fridge-handle-bar" />
-          </span>
-
           {visible.map((entry, index) => {
             const spot = layout.spots[index];
             const dragId = `i:${entry.key}`;

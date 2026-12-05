@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '../support/axe';
+import { addComposerMedia } from '../support/mediaIntake';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import experiences from '../../src/i18n/locales/experiences';
 import storyProducts from '../../src/i18n/locales/storyProducts';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import deFixtures from '../fixtures/locales/de';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
@@ -328,7 +329,7 @@ async function openMemoryCreate(page: Page): Promise<void> {
   await expect(page.getByLabel(de.login.email)).toHaveCount(0);
   await page.goto('/story/memories/new');
   await expect(
-    page.getByRole('heading', { name: de.memory.heading }),
+    page.getByRole('heading', { name: momentEditor.heading }),
   ).toBeVisible();
 }
 
@@ -353,7 +354,7 @@ for (const [width, colorScheme] of [
       });
     }
     await page
-      .getByLabel(de.memory.bodyLabel, { exact: true })
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
       .fill(deFixtures.memoryExperiences.body);
     const date = await showComposerDate(page);
     await page.getByRole('button', { name: experiences.addPeriod }).click();
@@ -361,10 +362,7 @@ for (const [width, colorScheme] of [
     // The native date editor keeps calendar dates rather than timezone instants.
     await date.fill('2026-12-31');
     await closeComposerDate(page);
-    // #1790 D1: without an external source the diary intake owns the input.
-    const input = page.locator('#memory-create-images');
-    await expect(input).toBeAttached();
-    await expect(input).toBeEnabled();
+    // The moment editor's Foto tool adds the photos.
     const photoNames = [
       'first.jpg',
       'second.jpg',
@@ -388,7 +386,8 @@ for (const [width, colorScheme] of [
           ),
       ),
     );
-    await input.setInputFiles(
+    await addComposerMedia(
+      page,
       photoNames.map((name) => ({
         name,
         mimeType: 'image/jpeg',
@@ -473,7 +472,9 @@ for (const [width, colorScheme] of [
       await expect
         .poll(() => page.evaluate(() => window.scrollY))
         .toBeLessThan(scrollBefore);
-      await scrollEnded;
+      // A short page can reach its top before the swipe settles; then no
+      // scrollend follows, so the wait is bounded.
+      await Promise.race([scrollEnded, page.waitForTimeout(2_000)]);
       await session.detach();
       await page.setViewportSize({ width, height: 900 });
       await expect(
@@ -538,7 +539,7 @@ for (const [width, colorScheme] of [
         request.url().endsWith(`/spaces/${SPACE_ID}/memories`),
     );
     await page
-      .getByRole('button', { name: de.memory.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     const saved = (await binding).postDataJSON();
     expect(
@@ -556,7 +557,7 @@ for (const [width, colorScheme] of [
     expect(saved.happenedUntil).toBe('2027-01-03');
     await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY_ID}$`));
     await expect(
-      page.getByRole('button', { name: taskBoundary.back, exact: true }),
+      page.getByRole('button', { name: de.common.back, exact: true }),
     ).toHaveCount(1);
     await expect(page.getByText(/31.*2026.*3.*2027/).first()).toBeVisible();
     await page.screenshot({

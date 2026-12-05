@@ -4,16 +4,25 @@
  */
 :root {
   --font-media-caption:
-    600 0.8125rem / 1.4 "Instrument Sans", "Arial", sans-serif;
+    600 0.8125rem / 1.4 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-media-caption: 0em;
-  --font-story-summary: 600 1.3125rem / 1.4 "Literata", "Georgia", serif;
+  --font-story-summary:
+    600 1.3125rem / 1.4 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-story-summary: 0em;
-  --font-story-total: 600 1.875rem / 1.4 "Literata", "Georgia", serif;
+  --font-story-total:
+    600 1.875rem / 1.4 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-story-total: 0em;
   --font-story-category:
-    400 0.9375rem / 1.4 "Instrument Sans", "Arial", sans-serif;
+    400 0.9375rem / 1.4 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-story-category: 0em;
+  --space-subpage-description-gap: 0.375rem;
+  --space-subpage-control-gap: 1rem;
   --space-subpage-content-gap: 1.5rem;
+  --space-subpage-section-gap: 2rem;
   --space-media-mosaic-gap: 0.375rem;
   --space-story-summary-inset: 1.125rem;
   --space-story-category-gap: 0.625rem;
@@ -31,34 +40,54 @@
   --color-story-surface: #f3f5fc;
   --color-story-paper: #fffdf9;
   --color-story-paper-line: #e4dce6;
-  --font-page-heading: 700 2.25rem / 1.15 "Literata", "Georgia", serif;
+  --font-page-heading:
+    700 2.25rem / 1.15 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-page-heading: -0.015em;
-  --font-personal-heading: 600 1.75rem / 1.2 "Literata", "Georgia", serif;
+  --font-personal-heading:
+    600 1.75rem / 1.2 "Literata", "Literata Fallback", "Literata Fallback Noto",
+    "Georgia", serif;
   --tracking-personal-heading: -0.01em;
-  --font-subpage-title: 700 1.75rem / 1.2 "Literata", "Georgia", serif;
+  --font-subpage-title:
+    700 1.75rem / 1.2 "Literata", "Literata Fallback", "Literata Fallback Noto",
+    "Georgia", serif;
   --tracking-subpage-title: -0.01em;
-  --font-content-heading: 600 1.375rem / 1.25 "Literata", "Georgia", serif;
+  --line-subpage-title: calc(1.75rem * 1.2);
+  --font-content-heading:
+    600 1.375rem / 1.25 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-content-heading: 0em;
   --font-utility-heading:
-    600 1.75rem / 1.2 "Instrument Sans", "Arial", sans-serif;
+    600 1.75rem / 1.2 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-utility-heading: -0.01em;
   --font-memory-detail-heading:
-    500 1.5625rem / 1.25 "Instrument Sans", "Arial", sans-serif;
+    500 1.5625rem / 1.25 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-memory-detail-heading: -0.024em;
   --font-section-heading:
-    600 1.375rem / 1.25 "Instrument Sans", "Arial", sans-serif;
+    600 1.375rem / 1.25 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-section-heading: 0em;
-  --font-reading-body: 400 1rem / 1.5 "Instrument Sans", "Arial", sans-serif;
+  --font-reading-body:
+    400 1rem / 1.5 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-reading-body: 0em;
-  --font-composer-title: 600 1.6875rem / 1.2 "Literata", "Georgia", serif;
+  --font-composer-title:
+    600 1.6875rem / 1.2 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-composer-title: 0em;
-  --font-composer-lead: 600 1.5625rem / 1.2 "Literata", "Georgia", serif;
+  --font-composer-lead:
+    600 1.5625rem / 1.2 "Literata", "Literata Fallback",
+    "Literata Fallback Noto", "Georgia", serif;
   --tracking-composer-lead: 0em;
   --font-composer-prose:
-    400 1.0625rem / 1.55 "Instrument Sans", "Arial", sans-serif;
+    400 1.0625rem / 1.55 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-composer-prose: 0em;
   --font-composer-context:
-    400 0.9375rem / 1.4 "Instrument Sans", "Arial", sans-serif;
+    400 0.9375rem / 1.4 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-composer-context: 0em;
   --composer-detail-media-height: 18.75rem;
   --composer-media-height: 13.375rem;
@@ -66,15 +95,20 @@
   --composer-thumbnail-size: 3.5rem;
   --composer-intake-height: 10.75rem;
   --font-supporting-copy:
-    400 0.875rem / 1.45 "Instrument Sans", "Arial", sans-serif;
+    400 0.875rem / 1.45 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-supporting-copy: 0em;
   --font-navigation-label:
-    600 0.75rem / 1.35 "Instrument Sans", "Arial", sans-serif;
+    600 0.75rem / 1.35 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-navigation-label: 0.02em;
-  --font-action-label: 600 1rem / 1.5 "Instrument Sans", "Arial", sans-serif;
+  --font-action-label:
+    600 1rem / 1.5 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-action-label: 0em;
   --font-add-action-label:
-    600 0.875rem / 1.45 "Instrument Sans", "Arial", sans-serif;
+    600 0.875rem / 1.45 "Instrument Sans", "Instrument Sans Fallback",
+    "Instrument Sans Fallback Roboto", "Arial", sans-serif;
   --tracking-add-action-label: 0em;
   --media-overlay-surface: #140c1299;
   --media-overlay-surface-hover: #140c12b8;
@@ -86,6 +120,34 @@
   --photo-mark-rose: #e8789a;
   --photo-mark-blue: #3f73d1;
   --photo-mark-yellow: #f6c445;
+  --diary-paper: #f4f0e8;
+  --diary-paper-grain: #d3caba;
+  --diary-kraft: #d3b792;
+  --diary-kraft-grain: #b4956d;
+  --diary-linen: #ebe6e2;
+  --diary-linen-thread: #dcd5d1;
+  --diary-flowers: #f7f2ec;
+  --diary-leaf: #afbda4;
+  --diary-leaf-soft: #c8d0b9;
+  --diary-petal: #e5b5c1;
+  --diary-petal-soft: #edccd3;
+  --diary-pollen: #e5c68d;
+  --diary-pair: #ede8f8;
+  --diary-evening-high: #bfc4ee;
+  --diary-evening-middle: #e3c4dc;
+  --diary-evening-low: #fad2bd;
+  --diary-spring: #f6f2ee;
+  --diary-summer: #fbf5e4;
+  --diary-autumn: #f5ebdf;
+  --diary-winter: #edf2f8;
+  --diary-snow: #bacae0;
+  --diary-sun: #f0d389;
+  --diary-sun-heart: #c9a87e;
+  --diary-autumn-leaf: #dcb58c;
+  --diary-ink: #24407f;
+  --diary-ink-kraft: #172b57;
+  --diary-print: #fffdf8;
+  --diary-fold: #281e14;
   --navigation-surface-opacity: 72%;
   --navigation-backdrop-blur: 24px;
   --map-dark-tile-filter: invert(1) hue-rotate(180deg) brightness(0.85)
@@ -118,19 +180,28 @@
   --control-pressed-scale: 0.98;
   --control-pressed-scale-emphasis: 0.96;
   --control-pressed-brightness: 0.96;
+  --feedback-success-scale: 1.05;
+  --feedback-success-scale-card: 1.02;
   --duration-transition: 180ms;
   --duration-context: 280ms;
   --duration-map-camera: 1100ms;
   --duration-map-stack: 600ms;
   --duration-controls-return: 480ms;
   --duration-sequence-beat: 200ms;
+  --duration-module-enter: 600ms;
+  --motion-module-rise: 8px;
   --duration-send-flight: 560ms;
+  --duration-card-arrival: 1100ms;
+  --duration-card-arrival-sweep: 900ms;
   --duration-gesture-moment: 900ms;
   --duration-stagger-item: 60ms;
   --duration-stagger-module: 220ms;
   --motion-stagger-max-items: 4;
   --duration-gesture-sequence: 1800ms;
+  --duration-garden-flight: 1400ms;
   --duration-connection-draw: 700ms;
+  --duration-handwriting: 3600ms;
+  --duration-marker-sweep: 700ms;
   --duration-connection-beat: 450ms;
   --duration-connection-travel: 3200ms;
   --duration-connection-travel-far: 6000ms;
@@ -139,6 +210,23 @@
   --duration-story-develop: 3200ms;
   --duration-story-ken-burns: 9000ms;
   --duration-loading-cycle: 800ms;
+  --duration-loading-show-delay: 360ms;
+  --duration-reveal: 560ms;
+  --duration-reveal-unfold: 840ms;
+  --duration-wir-content-rise: 400ms;
+  --duration-value-arrive: 234ms;
+  --duration-card-arrival-wait: 1200ms;
+  --duration-garden-glow: 560ms;
+  --duration-garden-pop-in: 414ms;
+  --duration-remote-game-pulse: 3600ms;
+  --duration-memory-stack-develop: 2400ms;
+  --duration-loading-sweep: 1600ms;
+  --duration-loading-pulse: 1400ms;
+  --duration-flight-landing: 560ms;
+  --duration-flight-landing-double: 700ms;
+  --duration-flight-tail: 140ms;
+  --duration-value-settle: 420ms;
+  --duration-trail-draw-max: 3600ms;
   --motion-ambient-repeat: 4;
   --duration-ambient-rest: 12000ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -147,6 +235,7 @@
   --easing-playback: cubic-bezier(0, 0, 1, 1);
   --easing-travel: cubic-bezier(0.45, 0, 0.55, 1);
   --easing-settle: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --easing-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --elevation-overlay: 0px 8px 32px 0px var(--color-shadow-overlay);
   --color-link-text: #3055b8;
   --color-action-primary: #3055b8;
@@ -163,6 +252,34 @@
   --color-story-surface: #303751;
   --color-story-paper: #35303d;
   --color-story-paper-line: #4d4757;
+  --diary-paper: #23263a;
+  --diary-paper-grain: #3d4159;
+  --diary-kraft: #24242c;
+  --diary-kraft-grain: #3d3d48;
+  --diary-linen: #24273b;
+  --diary-linen-thread: #2f3349;
+  --diary-flowers: #20243a;
+  --diary-leaf: #465449;
+  --diary-leaf-soft: #55634f;
+  --diary-petal: #694a63;
+  --diary-petal-soft: #75566c;
+  --diary-pollen: #78664a;
+  --diary-pair: #211f38;
+  --diary-evening-high: #141a38;
+  --diary-evening-middle: #3b2c55;
+  --diary-evening-low: #613f52;
+  --diary-spring: #232a33;
+  --diary-summer: #2a2a30;
+  --diary-autumn: #2a2528;
+  --diary-winter: #1c2438;
+  --diary-snow: #3f5575;
+  --diary-sun: #796a42;
+  --diary-sun-heart: #5f4a3c;
+  --diary-autumn-leaf: #64483a;
+  --diary-ink: #b7c8ff;
+  --diary-ink-kraft: #b7c8ff;
+  --diary-print: #343a54;
+  --diary-fold: #0a0c16;
   --color-link-text: #b7c8ff;
   --color-action-primary: #354778;
   --color-on-action-primary: #ffffff;
@@ -179,6 +296,34 @@
     --color-story-surface: #303751;
     --color-story-paper: #35303d;
     --color-story-paper-line: #4d4757;
+    --diary-paper: #23263a;
+    --diary-paper-grain: #3d4159;
+    --diary-kraft: #24242c;
+    --diary-kraft-grain: #3d3d48;
+    --diary-linen: #24273b;
+    --diary-linen-thread: #2f3349;
+    --diary-flowers: #20243a;
+    --diary-leaf: #465449;
+    --diary-leaf-soft: #55634f;
+    --diary-petal: #694a63;
+    --diary-petal-soft: #75566c;
+    --diary-pollen: #78664a;
+    --diary-pair: #211f38;
+    --diary-evening-high: #141a38;
+    --diary-evening-middle: #3b2c55;
+    --diary-evening-low: #613f52;
+    --diary-spring: #232a33;
+    --diary-summer: #2a2a30;
+    --diary-autumn: #2a2528;
+    --diary-winter: #1c2438;
+    --diary-snow: #3f5575;
+    --diary-sun: #796a42;
+    --diary-sun-heart: #5f4a3c;
+    --diary-autumn-leaf: #64483a;
+    --diary-ink: #b7c8ff;
+    --diary-ink-kraft: #b7c8ff;
+    --diary-print: #343a54;
+    --diary-fold: #0a0c16;
     --color-link-text: #b7c8ff;
     --color-action-primary: #354778;
     --color-on-action-primary: #ffffff;
@@ -218,18 +363,41 @@
     --duration-map-stack: 0ms;
     --duration-controls-return: 0ms;
     --duration-sequence-beat: 0ms;
+    --duration-module-enter: 0ms;
     --duration-send-flight: 0ms;
+    --duration-card-arrival: 0ms;
+    --duration-card-arrival-sweep: 0ms;
     --duration-gesture-moment: 0ms;
     --duration-stagger-item: 0ms;
     --duration-stagger-module: 0ms;
     --duration-gesture-sequence: 0ms;
+    --duration-garden-flight: 0ms;
     --duration-connection-draw: 0ms;
+    --duration-handwriting: 0ms;
+    --duration-marker-sweep: 0ms;
     --duration-connection-beat: 0ms;
     --duration-connection-travel: 0ms;
     --duration-connection-travel-far: 0ms;
     --duration-story-develop: 0ms;
     --duration-story-ken-burns: 0ms;
     --duration-loading-cycle: 0ms;
+    --duration-loading-show-delay: 0ms;
+    --duration-reveal: 0ms;
+    --duration-reveal-unfold: 0ms;
+    --duration-wir-content-rise: 0ms;
+    --duration-value-arrive: 0ms;
+    --duration-card-arrival-wait: 0ms;
+    --duration-garden-glow: 0ms;
+    --duration-garden-pop-in: 0ms;
+    --duration-remote-game-pulse: 0ms;
+    --duration-memory-stack-develop: 0ms;
+    --duration-loading-sweep: 0ms;
+    --duration-loading-pulse: 0ms;
+    --duration-flight-landing: 0ms;
+    --duration-flight-landing-double: 0ms;
+    --duration-flight-tail: 0ms;
+    --duration-value-settle: 0ms;
+    --duration-trail-draw-max: 0ms;
   }
 }
 

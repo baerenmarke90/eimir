@@ -11,6 +11,7 @@ from eimir.core.errors import ConflictError, ErrorCode, ValidationError
 from eimir.identity.models import Account
 from eimir_pro.quotes.catalog import (
     CATEGORY_MAP,
+    RETIRED_CATEGORY_SUCCESSORS,
     SOURCE_MAP,
     get_categories,
     get_sources,
@@ -19,12 +20,17 @@ from eimir_pro.quotes.models import DailyQuotePreference
 
 
 def current_category_ids(selected_category_ids: list[str]) -> list[str]:
-    """Drop retired category IDs from a stored selection.
+    """Map retired category IDs in a stored selection to their successors.
 
+    A retired ID with a successor is replaced by it; other unknown IDs are dropped.
     A selection that contains no current category falls back to all categories, so
     people whose saved categories were retired still see the whole catalog.
     """
-    current = [category_id for category_id in selected_category_ids if category_id in CATEGORY_MAP]
+    current: list[str] = []
+    for category_id in selected_category_ids:
+        category_id = RETIRED_CATEGORY_SUCCESSORS.get(category_id, category_id)
+        if category_id in CATEGORY_MAP and category_id not in current:
+            current.append(category_id)
     return current or [category.id for category in get_categories()]
 
 
@@ -97,6 +103,10 @@ def update_preference(
             )
 
     if selected_category_ids is not None:
+        # A client that still offers a retired category saves its successor instead.
+        selected_category_ids = list(
+            dict.fromkeys(RETIRED_CATEGORY_SUCCESSORS.get(c, c) for c in selected_category_ids)
+        )
         unknown_categories = [c for c in selected_category_ids if c not in CATEGORY_MAP]
         if unknown_categories:
             raise ValidationError(

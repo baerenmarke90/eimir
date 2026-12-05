@@ -43,7 +43,15 @@ import {
 } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
 import { createReferenceApis } from '../client/referenceFlow';
-import { appRoutePath, wishDetailPath } from '../client/routes';
+import {
+  invalidatePlanLifecycle,
+  offerReturnUndo,
+  offerUnlinkUndo,
+  planContentsQuery,
+  planContentsSentence,
+} from '../client/restingPlan';
+import { appRoutePath, planDetailPath, wishDetailPath } from '../client/routes';
+import { postSnackbar } from '../client/snackbar';
 import {
   dateFromInput,
   dateOnlyInput,
@@ -85,6 +93,7 @@ import { NativeDateInput } from './NativeDateField';
 import {
   ComposerDescriptionField,
   ComposerTool,
+  ComposerMoreTools,
   ComposerToolRow,
 } from './PageComposer';
 import { PlaceChoicePicker } from './PlaceChoicePicker';
@@ -366,24 +375,56 @@ export function PlanProductPage({
           ifMatch: planningIfMatch(plan),
         }),
       ),
-    onSuccess: async () => {
-      // The server discards the plan and reopens its wish.
-      queryClient.removeQueries({ queryKey: key });
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'plans', spaceId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'wishes', spaceId],
-        }),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      const goToWishes = () =>
-        navigate(`${appRoutePath('plan')}#wishes`, { replace: true });
-      if (returnSheet.current)
-        returnSheet.current.closeForNavigation(goToWishes);
-      else goToWishes();
+    onSuccess: (result) => {
+      // The server lets the plan rest with its reopened wish. Leave first: this
+      // page still observes the plan, which nobody can read any more.
+      const goToWish = () => {
+        navigate(wishDetailPath(result.wish.id), {
+          replace: true,
+          state: originKey ? { taskOriginKey: originKey } : undefined,
+        });
+        queryClient.removeQueries({ queryKey: key });
+        if (result.restingPlanVersion)
+          offerReturnUndo({
+            apis,
+            queryClient,
+            spaceId,
+            wish: result.wish,
+            planVersion: result.restingPlanVersion,
+            onUndone: (restored) =>
+              navigate(planDetailPath(restored.id), { replace: true }),
+          });
+        void invalidatePlanLifecycle(queryClient, spaceId, result.wish.id);
+      };
+      if (returnSheet.current) returnSheet.current.closeForNavigation(goToWish);
+      else goToWish();
     },
+  });
+  const unlinkMutation = useMutation({
+    mutationKey: planWriteKey,
+    networkMode: 'always',
+    mutationFn: (plan: PlanDetail) => {
+      assertOnlineWrite();
+      return apiCall(() =>
+        apis.plans.unlinkWishFromPlan({
+          spaceId,
+          planId: plan.id,
+          ifMatch: planningIfMatch(plan),
+        }),
+      );
+    },
+    onSuccess: async (result) => {
+      await commitPlan(result.plan);
+      await invalidatePlanLifecycle(queryClient, spaceId, result.wish.id);
+      offerUnlinkUndo({
+        apis,
+        queryClient,
+        spaceId,
+        wish: result.wish,
+        plan: result.plan,
+      });
+    },
+    onError: () => void planQuery.refetch(),
   });
   const deleteMutation = useMutation({
     mutationKey: planWriteKey,
@@ -393,22 +434,47 @@ export function PlanProductPage({
           spaceId,
           planId: plan.id,
           ifMatch: planningIfMatch(plan),
+          ...(plan.sourceWishId && plan.status !== 'COMPLETED'
+            ? { reopenWish: true }
+            : {}),
         }),
       ),
-    onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: key });
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'plans', spaceId],
-        }),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      const goToPlans = () =>
-        navigate(`${appRoutePath('plan')}#plans`, { replace: true });
-      if (deleteSheet.current)
-        deleteSheet.current.closeForNavigation(goToPlans);
-      else goToPlans();
+    onSuccess: (_result, deleted) => {
+      const reopened =
+        deleted.status !== 'COMPLETED' ? deleted.sourceWishId : null;
+      const leave = () => {
+        navigate(
+          reopened ? wishDetailPath(reopened) : `${appRoutePath('plan')}#plans`,
+          { replace: true },
+        );
+        queryClient.removeQueries({ queryKey: key });
+        if (reopened) postSnackbar('restingPlan.deleted');
+        if (deleted.sourceWishId)
+          void invalidatePlanLifecycle(
+            queryClient,
+            spaceId,
+            deleted.sourceWishId,
+          );
+        else
+          void Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: ['m5-s3', 'plans', spaceId],
+            }),
+            invalidateDashboard(queryClient, spaceId),
+          ]);
+      };
+      if (deleteSheet.current) deleteSheet.current.closeForNavigation(leave);
+      else leave();
     },
+  });
+  // Only the confirmation needs the numbers; they are read when it opens.
+  const contentsQuery = useQuery({
+    ...planContentsQuery(apis, spaceId, planQuery.data),
+    enabled:
+      confirmDelete &&
+      Boolean(planQuery.data?.sourceWishId) &&
+      planQuery.data?.status !== 'COMPLETED',
+    staleTime: 0,
   });
 
   function isPlanWritePending() {
@@ -595,17 +661,17 @@ export function PlanProductPage({
           key="plan-edit-header"
           before={
             <TaskBackButton inline onClick={editorLifecycle.requestClose}>
-              {t('taskBoundary.close')}
+              {t('common.close')}
             </TaskBackButton>
           }
-          title={t('m5s3.common.edit')}
+          title={t('common.edit')}
           action={
             <button
               form="plan-edit-form"
               type="submit"
               aria-label={
                 updateMutation.isPending
-                  ? t('m5s3.common.saving')
+                  ? t('common.saving')
                   : t('m5s3.common.saveChanges')
               }
               disabled={
@@ -617,9 +683,7 @@ export function PlanProductPage({
               }
               data-saveable={Boolean(editTitleValue.trim())}
             >
-              {updateMutation.isPending
-                ? t('m5s3.common.saving')
-                : t('m5s3.common.save')}
+              {updateMutation.isPending ? t('common.saving') : t('common.save')}
             </button>
           }
         />
@@ -647,6 +711,12 @@ export function PlanProductPage({
           }
         />
       )}
+      {unlinkMutation.error ? (
+        <ProblemState
+          error={unlinkMutation.error}
+          onRetry={() => unlinkMutation.reset()}
+        />
+      ) : null}
       {!isEditing && saved ? (
         <p className="composer-saved-status" role="status">
           <EimirIcon name="check" />
@@ -844,7 +914,7 @@ export function PlanProductPage({
             id="plan-edit-section"
             className="planning-subsection free-composer"
           >
-            <h2 className="sr-only">{t('m5s3.common.edit')}</h2>
+            <h2 className="sr-only">{t('common.edit')}</h2>
             {editorLifecycle.showDiscardConfirm ? (
               <PlanningDiscardConfirmation
                 onKeepEditing={editorLifecycle.keepEditing}
@@ -935,7 +1005,7 @@ export function PlanProductPage({
               />
               <div className="page-composer-writing composer-authored-surface">
                 <label className="sr-only" htmlFor="plan-edit-title">
-                  {t('m5s3.common.title')}
+                  {t('common.title')}
                 </label>
                 <input
                   form="plan-edit-form"
@@ -1264,7 +1334,7 @@ export function PlanProductPage({
               aria-disabled={writesPending}
             >
               {completion.pendingDay
-                ? t('m5s3.common.saving')
+                ? t('common.saving')
                 : t('m5s3.plan.complete')}
             </button>
           }
@@ -1304,7 +1374,6 @@ export function PlanProductPage({
         <>
           <ComposerToolRow>
             <span className="composer-tool-slot" ref={setPhotoToolHost} />
-            <span className="composer-tool-slot" ref={setFileToolHost} />
             <ComposerTool
               ref={placeTrigger}
               icon="orte"
@@ -1314,8 +1383,15 @@ export function PlanProductPage({
               onClick={() => setPlaceOpen(true)}
             />
             <span className="composer-tool-slot" ref={setListToolHost} />
-            <span className="composer-tool-slot" ref={setNoteToolHost} />
             <span className="composer-tool-slot" ref={setTagToolHost} />
+            {/* Five places at most: the rarer file and note tools wait behind "Add more". */}
+            <ComposerMoreTools
+              disabled={writesPending}
+              active={savedFiles.length > 0 || files.items.length > 0}
+            >
+              <span className="composer-tool-slot" ref={setFileToolHost} />
+              <span className="composer-tool-slot" ref={setNoteToolHost} />
+            </ComposerMoreTools>
           </ComposerToolRow>
           <ShortTaskSheet
             open={placeOpen}
@@ -1381,39 +1457,40 @@ export function PlanProductPage({
             }
           />
         ) : null}
-        {canCaptureStory
-          ? (
-              [
-                ['memory', 'erinnerungen', 'm5s3.planStory.menuMemory'],
-                ['heartMoment', 'denken', 'm5s3.planStory.menuHeartMoment'],
-                ['milestone', 'meilensteine', 'm5s3.planStory.menuMilestone'],
-              ] as const
-            ).map(([kind, icon, label]) => (
-              <ItemMenuOption
-                key={kind}
-                icon={icon}
-                title={t(label)}
-                disabled={writesPending}
-                onClick={() =>
-                  leaveItemMenu(
-                    menuSheet,
-                    () => captureStory(kind),
-                    () => setMenuOpen(false),
-                  )
-                }
-              />
-            ))
-          : null}
+        {canCaptureStory ? (
+          <ItemMenuOption
+            icon="erinnerungen"
+            title={t('m5s3.planStory.menuMoment')}
+            disabled={writesPending}
+            onClick={() =>
+              leaveItemMenu(menuSheet, captureStory, () => setMenuOpen(false))
+            }
+          />
+        ) : null}
         {canReturnToWish ? (
           <ItemMenuOption
             icon="wuensche"
             title={t('m5s3.plan.returnToWish')}
+            hint={t('restingPlan.returnHint')}
             disabled={writesPending}
             onClick={() => {
               if (isPlanWritePending()) return;
               setMenuOpen(false);
               returnMutation.reset();
               setConfirmReturn(true);
+            }}
+          />
+        ) : null}
+        {canReturnToWish ? (
+          <ItemMenuOption
+            icon="unlink"
+            title={t('restingPlan.unlink')}
+            hint={t('restingPlan.unlinkHint')}
+            disabled={writesPending}
+            onClick={() => {
+              if (isPlanWritePending()) return;
+              setMenuOpen(false);
+              unlinkMutation.mutate(plan);
             }}
           />
         ) : null}
@@ -1429,11 +1506,13 @@ export function PlanProductPage({
             }}
           />
         ) : null}
-        {plan.capabilities.canDelete ? (
+        {plan.capabilities.canDelete || canReturnToWish ? (
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('m5s3.common.delete')}
+            title={t(
+              canReturnToWish ? 'restingPlan.delete.action' : 'common.delete',
+            )}
             disabled={writesPending}
             onClick={() => {
               if (isPlanWritePending()) return;
@@ -1446,9 +1525,14 @@ export function PlanProductPage({
       </ItemMenuSheet>
       <ItemDeleteSheet
         sheetRef={returnSheet}
+        destructive={false}
         open={confirmReturn && !isEditing}
         title={t('m5s3.plan.returnToWishConfirmTitle')}
-        body={t('m5s3.plan.returnToWishConfirmBody')}
+        body={t(
+          plan.status === 'PLANNED'
+            ? 'm5s3.plan.returnToWishConfirmBody'
+            : 'restingPlan.returnBodyUndated',
+        )}
         confirmLabel={t('m5s3.plan.returnToWish')}
         pendingLabel={t('m5s3.plan.returning')}
         pending={returnMutation.isPending}
@@ -1462,10 +1546,26 @@ export function PlanProductPage({
       <ItemDeleteSheet
         sheetRef={deleteSheet}
         open={confirmDelete && !isEditing}
-        title={t('m5s3.common.deleteHeading')}
-        body={t('m5s3.plan.deleteConsequence')}
-        confirmLabel={t('m5s3.common.confirmDelete')}
-        pendingLabel={t('m5s3.common.deleting')}
+        title={t(
+          canReturnToWish
+            ? 'restingPlan.delete.title'
+            : 'm5s3.common.deleteHeading',
+        )}
+        body={
+          canReturnToWish
+            ? t('restingPlan.delete.body', {
+                contents: contentsQuery.data
+                  ? planContentsSentence(contentsQuery.data, t)
+                  : t('restingPlan.contents.unknown'),
+              })
+            : t('m5s3.plan.deleteConsequence')
+        }
+        confirmLabel={t(
+          canReturnToWish
+            ? 'restingPlan.delete.action'
+            : 'm5s3.common.confirmDelete',
+        )}
+        pendingLabel={t('common.deleting')}
         pending={deleteMutation.isPending}
         error={deleteMutation.error}
         restoreFocusRef={menuTrigger}

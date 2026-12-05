@@ -67,7 +67,8 @@ collection, not a record table.
   only; one Space grant serves both partners. No new check on Wish or Plan
   endpoints. The catalog is never a public or bundled client asset.
 - Catalog: the editorial handoff `eimir-date-ideas.v1.json` (200 ideas, de/en,
-  `catalogVersion` 1.0.0) is stored verbatim as
+  `catalogVersion` 1.0.0; 1.1.0 rewrites 82 ideas under their IDs, each with a new image, after the #2586
+  copy review) is stored as
   `backend/pro/src/eimir_pro/date_ideas/data/catalog.json`. Its format is the editorial
   [JSON Schema](../../../backend/pro/docs/date-inspiration/catalog.schema.json); the Pydantic models
   mirror it and additionally require unique IDs. `backend/pro/pro_scripts/date_ideas_catalog.py validate|import`

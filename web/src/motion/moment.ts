@@ -79,11 +79,17 @@ export function startMoment(
     return null;
   const ticket = (request.budget ?? screenBudget()).requestEmphasis(duration);
   if (!ticket) return null;
+  let pendingHaptic: ReturnType<typeof setTimeout> | undefined;
   if (request.haptic) {
-    if (ticket.delay > 0) setTimeout(() => haptic('moment'), ticket.delay);
+    if (ticket.delay > 0)
+      pendingHaptic = setTimeout(() => haptic('moment'), ticket.delay);
     else haptic('moment');
   }
-  return { delay: ticket.delay, duration, end: ticket.release };
+  const end = () => {
+    clearTimeout(pendingHaptic);
+    ticket.release();
+  };
+  return { delay: ticket.delay, duration, end };
 }
 
 /** Test support. */

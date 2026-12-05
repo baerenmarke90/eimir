@@ -13,6 +13,21 @@
  */
 
 import { mapValues } from '../runtime';
+import type { NoteBlockWrite } from './NoteBlockWrite';
+import {
+    NoteBlockWriteFromJSON,
+    NoteBlockWriteFromJSONTyped,
+    NoteBlockWriteToJSON,
+    NoteBlockWriteToJSONTyped,
+} from './NoteBlockWrite';
+import type { NoteColor } from './NoteColor';
+import {
+    NoteColorFromJSON,
+    NoteColorFromJSONTyped,
+    NoteColorToJSON,
+    NoteColorToJSONTyped,
+} from './NoteColor';
+
 /**
  * 
  * @export
@@ -21,10 +36,22 @@ import { mapValues } from '../runtime';
 export interface PrivateNoteUpdate {
     /**
      * 
+     * @type {Array<NoteBlockWrite>}
+     * @memberof PrivateNoteUpdate
+     */
+    blocks?: Array<NoteBlockWrite>;
+    /**
+     * 
      * @type {string}
      * @memberof PrivateNoteUpdate
      */
     body?: string;
+    /**
+     * 
+     * @type {NoteColor}
+     * @memberof PrivateNoteUpdate
+     */
+    color?: NoteColor;
     /**
      * 
      * @type {boolean}
@@ -38,6 +65,8 @@ export interface PrivateNoteUpdate {
      */
     title?: string;
 }
+
+
 
 /**
  * Check if a given object implements the PrivateNoteUpdate interface.
@@ -56,7 +85,9 @@ export function PrivateNoteUpdateFromJSONTyped(json: any, ignoreDiscriminator: b
     }
     return {
         
+        'blocks': json['blocks'] == null ? undefined : ((json['blocks'] as Array<any>).map(NoteBlockWriteFromJSON)),
         'body': json['body'] == null ? undefined : json['body'],
+        'color': json['color'] == null ? undefined : NoteColorFromJSON(json['color']),
         'pinned': json['pinned'] == null ? undefined : json['pinned'],
         'title': json['title'] == null ? undefined : json['title'],
     };
@@ -73,7 +104,9 @@ export function PrivateNoteUpdateToJSONTyped(value?: PrivateNoteUpdate | null, i
 
     return {
         
+        'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockWriteToJSON)),
         'body': value['body'],
+        'color': NoteColorToJSON(value['color']),
         'pinned': value['pinned'],
         'title': value['title'],
     };

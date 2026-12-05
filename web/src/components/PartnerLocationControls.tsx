@@ -1,4 +1,11 @@
-import { useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import type { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
 import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import {
@@ -9,7 +16,11 @@ import {
 } from '../client/approximateLocation';
 import { isClientOnline } from '../client/connectivity';
 import {
+  currentSharingDuration,
   DEFAULT_SHARING_DURATION,
+  isSharingChanged,
+  measuresHere,
+  raisesVisibility,
   SHARING_DURATIONS,
   type SharedLevel,
   type SharingDuration,
@@ -17,6 +28,7 @@ import {
 } from '../client/partnerLocation';
 import { postSnackbar } from '../client/snackbar';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { EimirIcon } from './EimirIcon';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import './PartnerLocation.css';
 
@@ -203,10 +215,17 @@ export function PrecisionChoice({
   );
 }
 
+/** Whether a write still applies to what the person saw. */
+export type WriteCheck = 'ready' | 'changed' | 'failed' | 'cancelled';
+
 export type ShareOutcome =
   | 'shared'
   /** Shared, but Android only granted the approximate location. */
   | 'approximateOnly'
+  /** Another device changed the sharing since; nothing was written. */
+  | 'changed'
+  /** Given up before anything was written. */
+  | 'cancelled'
   | 'unmeasured'
   | 'permission'
   | 'failed';
@@ -225,6 +244,11 @@ export async function shareWithPermission({
   level,
   duration,
   precision = 'APPROXIMATE',
+  measures = true,
+  shown,
+  beforeAsk,
+  beforeWrite,
+  onStored,
 }: {
   api: Pick<PartnerLocationApi, 'publishPartnerLocationSnapshot'>;
   writes: Writes;
@@ -233,15 +257,33 @@ export async function shareWithPermission({
   level: SharedLevel;
   duration: SharingDuration;
   precision?: LocationPrecision;
+  /** `false`: another device leads, so nothing is asked or measured here. */
+  measures?: boolean;
+  /** The decision the person was looking at; a newer one is not overwritten. */
+  shown?: Pick<PartnerLocationSettingsView, 'generation'>;
+  /** Runs before the permission; any answer but `ready` asks nothing. */
+  beforeAsk?: () => Promise<WriteCheck>;
+  /** Runs after the permission; any answer but `ready` writes nothing. */
+  beforeWrite?: () => Promise<WriteCheck>;
+  /** The consent is stored; measuring may still take a while. */
+  onStored?: () => void;
 }): Promise<ShareOutcome> {
-  const permission = await requestLocationPermission(precision);
-  if (permission !== 'granted') return 'permission';
+  if (measures) {
+    const asked = (await beforeAsk?.()) ?? 'ready';
+    if (asked !== 'ready') return asked;
+    const permission = await requestLocationPermission(precision);
+    if (permission !== 'granted') return 'permission';
+  }
+  const check = (await beforeWrite?.()) ?? 'ready';
+  if (check !== 'ready') return check;
   let view: PartnerLocationSettingsView;
   try {
-    view = await writes.share(level, duration, precision);
-  } catch {
-    return 'failed';
+    view = await writes.share(level, duration, precision, shown);
+  } catch (error) {
+    return isSharingChanged(error) ? 'changed' : 'failed';
   }
+  onStored?.();
+  if (!measures) return 'shared';
   const approximateOnly =
     precision === 'PRECISE' &&
     (await devicePreciseAccess()) === 'approximate-only';
@@ -275,43 +317,194 @@ export function sharedSnackbar(
   );
 }
 
+export type ShareTask =
+  | { kind: 'level' }
+  | { kind: 'precision' }
+  | { kind: 'duration' }
+  | { kind: 'confirmPrecision' }
+  | { kind: 'confirm'; level: SharedLevel };
+
+function sharedLevelOf({
+  level,
+}: Pick<PartnerLocationSettingsView, 'level'>): SharedLevel {
+  return level === 'OFF' ? 'DISTANCE' : level;
+}
+
+function ChoiceList<T extends string>({
+  options,
+  value,
+  onChoose,
+  initialRef,
+}: {
+  options: readonly { value: T; label: string; hint: string }[];
+  value: T;
+  onChoose: (value: T) => void;
+  initialRef: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <ul className="partner-location-choices">
+      {options.map((option) => {
+        const current = option.value === value;
+        return (
+          <li key={option.value}>
+            <button
+              ref={current ? initialRef : undefined}
+              type="button"
+              className="partner-location-choice"
+              aria-pressed={current}
+              onClick={() => onChoose(option.value)}
+            >
+              <span className="partner-location-row-copy">
+                <strong>{option.label}</strong>
+                <span>{option.hint}</span>
+              </span>
+              {current ? <EimirIcon name="check" /> : null}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
- * Confirmation for a wider share (naming what becomes newly visible) or a
- * duration change of the active share.
+ * The owner's sharing tasks in one sheet: choosing what is seen, how precisely
+ * and for how long, and the confirmation that names what a wider or finer
+ * share makes visible. A confirmation is one step of the same sheet, so Back
+ * closes the whole task. Everything refers to `shown`, the settings the person
+ * was looking at when the task was opened.
  */
 export function PartnerLocationShareSheet({
-  open,
-  mode,
-  level,
-  precision = 'APPROXIMATE',
+  task,
+  shown,
   partner,
-  initialDuration = DEFAULT_SHARING_DURATION,
   api,
   writes,
   accountId,
   spaceId,
+  checkCurrent,
+  onTask,
+  onNarrow,
+  onPrecision,
   onClose,
   onOutcome,
 }: {
-  open: boolean;
-  mode: 'confirm' | 'duration';
-  level: SharedLevel;
-  /** The owner's stored choice; the sheet never changes it. */
-  precision?: LocationPrecision;
+  task: ShareTask;
+  shown: PartnerLocationSettingsView;
   partner: string;
-  initialDuration?: SharingDuration;
   api: Pick<PartnerLocationApi, 'publishPartnerLocationSnapshot'>;
   writes: Writes;
   accountId: string;
   spaceId: string;
+  /** Asks the server whether `shown` is still the owner's choice. */
+  checkCurrent: () => Promise<WriteCheck>;
+  onTask: (task: ShareTask) => void;
+  /** Takes effect at once; the sheet is already closed. */
+  onNarrow: (level: SharedLevel) => void;
+  onPrecision: (
+    precision: LocationPrecision,
+    beforeWrite: () => Promise<WriteCheck>,
+  ) => Promise<ShareOutcome>;
   onClose: () => void;
+  /** Called once the sheet is closed. */
   onOutcome: (outcome: ShareOutcome) => void;
 }) {
   const { t } = useTranslation();
-  const [duration, setDuration] = useState(initialDuration);
-  const [busy, setBusy] = useState(false);
+  const [duration, setDuration] = useState(
+    task.kind === 'duration'
+      ? currentSharingDuration(shown)
+      : DEFAULT_SHARING_DURATION,
+  );
+  const [step, setStep] = useState<'idle' | 'asking' | 'writing'>('idle');
   const [message, setMessage] = useState<string | null>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
+  const busy = step !== 'idle';
+  const sharing = shown.state === 'ACTIVE';
+  const stored = shown.state !== 'OFF';
+  const currentLevel = sharedLevelOf(shown);
+  const { precision } = shown;
+  const precise = precision === 'PRECISE';
+
+  // A confirmation replaces the choice that had the focus.
+  const kind = task.kind;
+  useEffect(() => {
+    if (kind === 'confirm' || kind === 'confirmPrecision')
+      primaryRef.current?.focus();
+  }, [kind]);
+
+  function close() {
+    if (step === 'writing') return;
+    cancelled.current = true;
+    onClose();
+  }
+
+  async function beforeWrite(): Promise<WriteCheck> {
+    if (cancelled.current) return 'cancelled';
+    const check = await checkCurrent();
+    // Closing the sheet meanwhile means: do not share.
+    if (cancelled.current) return 'cancelled';
+    if (check === 'ready') setStep('writing');
+    return check;
+  }
+
+  function finish(outcome: ShareOutcome) {
+    if (outcome === 'cancelled' || cancelled.current) return;
+    if (outcome === 'permission') {
+      setMessage(
+        t(
+          sharing
+            ? 'partnerLocation.permissionUnchanged'
+            : 'partnerLocation.permissionNeeded',
+        ),
+      );
+    } else if (outcome === 'failed') {
+      setMessage(t('partnerLocation.writeFailed'));
+    } else {
+      onClose();
+      onOutcome(outcome);
+    }
+  }
+
+  async function saveDuration(): Promise<ShareOutcome> {
+    const check = await beforeWrite();
+    if (check !== 'ready') return check;
+    try {
+      await writes.share(currentLevel, duration, undefined, shown);
+    } catch (error) {
+      return isSharingChanged(error) ? 'changed' : 'failed';
+    }
+    postSnackbar('partnerLocation.durationSaved');
+    return 'shared';
+  }
+
+  async function share(level: SharedLevel) {
+    let consented = false;
+    const outcome = await shareWithPermission({
+      api,
+      writes,
+      accountId,
+      spaceId,
+      level,
+      duration,
+      precision,
+      measures: measuresHere(shown),
+      shown,
+      beforeAsk: async () => (cancelled.current ? 'cancelled' : checkCurrent()),
+      beforeWrite,
+      // Stop must be reachable while the position is still measured.
+      onStored: () => {
+        consented = true;
+        onClose();
+      },
+    });
+    if (!consented) {
+      finish(outcome);
+      return;
+    }
+    sharedSnackbar(level, outcome);
+    onOutcome(outcome);
+  }
 
   async function confirm() {
     if (busy) return;
@@ -319,104 +512,179 @@ export function PartnerLocationShareSheet({
       setMessage(t('partnerLocation.onboardingOffline'));
       return;
     }
-    setBusy(true);
+    setStep('asking');
     setMessage(null);
     try {
-      if (mode === 'duration') {
-        try {
-          await writes.share(level, duration);
-          postSnackbar('partnerLocation.durationSaved');
-          onOutcome('shared');
-          onClose();
-        } catch {
-          setMessage(t('partnerLocation.writeFailed'));
-        }
-        return;
-      }
-      const outcome = await shareWithPermission({
-        api,
-        writes,
-        accountId,
-        spaceId,
-        level,
-        duration,
-        precision,
-      });
-      if (outcome === 'permission') {
-        setMessage(t('partnerLocation.permissionNeeded'));
-      } else if (outcome === 'failed') {
-        setMessage(t('partnerLocation.writeFailed'));
-      } else {
-        sharedSnackbar(level, outcome);
-        onOutcome(outcome);
-        onClose();
-      }
+      if (task.kind === 'duration') finish(await saveDuration());
+      else if (task.kind === 'confirm') await share(task.level);
+      else finish(await onPrecision('PRECISE', beforeWrite));
     } finally {
-      setBusy(false);
+      setStep('idle');
     }
   }
 
-  const title =
-    mode === 'duration'
-      ? t('partnerLocation.durationTitle')
-      : level === 'DISTANCE_AND_MAP'
-        ? t('partnerLocation.confirmMapTitle')
-        : t('partnerLocation.confirmDistanceTitle');
+  let title: string;
+  let action: string | null = null;
+  let body: ReactNode;
+  if (task.kind === 'level') {
+    title = t('partnerLocation.levelTitle', { partner });
+    body = (
+      <ChoiceList<SharedLevel>
+        value={currentLevel}
+        initialRef={primaryRef}
+        options={[
+          {
+            value: 'DISTANCE',
+            label: t('partnerLocation.levelDistance'),
+            hint: t('partnerLocation.levelDistanceHint'),
+          },
+          {
+            value: 'DISTANCE_AND_MAP',
+            label: t('partnerLocation.levelMap'),
+            hint: t(
+              precise
+                ? 'partnerLocation.levelMapHintPrecise'
+                : 'partnerLocation.levelMapHint',
+            ),
+          },
+        ]}
+        onChoose={(next) => {
+          if (raisesVisibility(currentLevel, next)) {
+            onTask({ kind: 'confirm', level: next });
+            return;
+          }
+          onClose();
+          if (next !== currentLevel) onNarrow(next);
+        }}
+      />
+    );
+  } else if (task.kind === 'precision') {
+    title = t('partnerLocation.precisionTitle');
+    body = (
+      <>
+        <ChoiceList<LocationPrecision>
+          value={precision}
+          initialRef={primaryRef}
+          options={[
+            {
+              value: 'APPROXIMATE',
+              label: t('partnerLocation.precisionApproximate'),
+              hint: t('partnerLocation.precisionApproximateHint'),
+            },
+            {
+              value: 'PRECISE',
+              label: t('partnerLocation.precisionPrecise'),
+              hint: t('partnerLocation.precisionPreciseHint'),
+            },
+          ]}
+          onChoose={(next) => {
+            if (next === 'PRECISE' && !precise && stored) {
+              onTask({ kind: 'confirmPrecision' });
+              return;
+            }
+            onClose();
+            if (next !== precision)
+              void onPrecision(next, checkCurrent).then(onOutcome);
+          }}
+        />
+        <p className="partner-location-hint">
+          {t('partnerLocation.precisionIntro')}
+        </p>
+        {stored && !sharing ? (
+          <p className="partner-location-hint">
+            {t('partnerLocation.precisionEndsStored')}
+          </p>
+        ) : null}
+      </>
+    );
+  } else if (task.kind === 'duration') {
+    title = t('partnerLocation.durationTitle');
+    action = t('partnerLocation.durationSave');
+    body = (
+      <DurationChoice value={duration} onChange={setDuration} disabled={busy} />
+    );
+  } else if (task.kind === 'confirmPrecision') {
+    title = t('partnerLocation.confirmPrecisionTitle');
+    action = t('partnerLocation.confirmPrecision');
+    body = (
+      <>
+        <p className="partner-location-sheet-lead">
+          {t(
+            currentLevel === 'DISTANCE_AND_MAP'
+              ? 'partnerLocation.confirmPrecisionBodyMap'
+              : 'partnerLocation.confirmPrecisionBody',
+            { partner },
+          )}
+        </p>
+        {sharing ? null : (
+          <p className="partner-location-hint">
+            {t('partnerLocation.precisionEndsStored')}
+          </p>
+        )}
+      </>
+    );
+  } else {
+    const map = task.level === 'DISTANCE_AND_MAP';
+    const detail = precise ? 'Precise' : '';
+    title = t(
+      map
+        ? 'partnerLocation.confirmMapTitle'
+        : 'partnerLocation.confirmDistanceTitle',
+    );
+    action = t(
+      map ? 'partnerLocation.confirmShareMap' : 'partnerLocation.confirmShare',
+    );
+    body = (
+      <>
+        <p className="partner-location-sheet-lead">
+          {t(
+            `partnerLocation.${map ? 'confirmMapBody' : 'confirmDistanceBody'}${detail}`,
+            { partner },
+          )}
+        </p>
+        <DurationChoice
+          value={duration}
+          onChange={setDuration}
+          disabled={busy}
+        />
+      </>
+    );
+  }
 
   return (
     <ShortTaskSheet
-      open={open}
+      open
       title={title}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-      isCloseBlocked={busy}
+      onClose={close}
+      isCloseBlocked={step === 'writing'}
       initialFocusRef={primaryRef}
       className="partner-location-sheet"
       footer={
-        <div className="partner-location-sheet-actions">
-          <button
-            ref={primaryRef}
-            type="button"
-            className="button-link button-link-primary partner-location-primary"
-            disabled={busy}
-            aria-busy={busy || undefined}
-            onClick={() => void confirm()}
-          >
-            {mode === 'duration'
-              ? t('partnerLocation.durationSave')
-              : level === 'DISTANCE_AND_MAP'
-                ? t('partnerLocation.confirmShareMap')
-                : t('partnerLocation.confirmShare')}
-          </button>
-          <button
-            type="button"
-            className="tertiary partner-location-quiet"
-            disabled={busy}
-            onClick={onClose}
-          >
-            {t('common.cancel')}
-          </button>
-        </div>
+        action ? (
+          <div className="partner-location-sheet-actions">
+            <button
+              ref={primaryRef}
+              type="button"
+              className="button-link button-link-primary partner-location-primary"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={() => void confirm()}
+            >
+              {action}
+            </button>
+            <button
+              type="button"
+              className="tertiary partner-location-quiet"
+              disabled={step === 'writing'}
+              onClick={close}
+            >
+              {t('common.cancel')}
+            </button>
+          </div>
+        ) : undefined
       }
     >
-      {mode === 'confirm' ? (
-        <p className="partner-location-sheet-lead">
-          {level === 'DISTANCE_AND_MAP'
-            ? t(
-                precision === 'PRECISE'
-                  ? 'partnerLocation.confirmMapBodyPrecise'
-                  : 'partnerLocation.confirmMapBody',
-              )
-            : t(
-                precision === 'PRECISE'
-                  ? 'partnerLocation.confirmDistanceBodyPrecise'
-                  : 'partnerLocation.confirmDistanceBody',
-                { partner },
-              )}
-        </p>
-      ) : null}
-      <DurationChoice value={duration} onChange={setDuration} disabled={busy} />
+      {body}
       {message ? (
         <p className="partner-location-sheet-message" role="alert">
           {message}

@@ -24,6 +24,7 @@ from eimir.appearance.models import AppIconPreference
 from eimir.authorization import AuthorizationContext, ContentVisibility
 from eimir.collections import service as collection_service
 from eimir.collections.models import Collection, CollectionKind, CollectionSuggestion
+from eimir.core.note_format import NoteAuthor, NoteBlock, NoteBlockKind, NoteColor, NoteRun
 from eimir.heart_moments import service as heart_moment_service
 from eimir.heart_moments.models import HeartEmotion, HeartMoment
 from eimir.identity.models import AccountEmail
@@ -31,6 +32,8 @@ from eimir.memories import service as memory_service
 from eimir.memories.models import Memory
 from eimir.milestones import service as milestone_service
 from eimir.milestones.models import Milestone
+from eimir.people import moments as person_moments
+from eimir.people.models import RelatedPerson
 from eimir.places import service as place_service
 from eimir.places.models import Place
 from eimir.plans import service as plan_service
@@ -39,11 +42,19 @@ from eimir.private_notes import service as private_note_service
 from eimir.profiles import service as profile_service
 from eimir.profiles.models import PartnerProfile
 from eimir.relations import service as relation_service
-from eimir.relations.models import HeartMomentPlan, MilestonePlan, PlanCollection, PlanNote
+from eimir.relations.models import (
+    HeartMomentPlan,
+    MilestonePlan,
+    PersonHeartMoment,
+    PersonMemory,
+    PersonMilestone,
+    PlanCollection,
+    PlanNote,
+)
 from eimir.relationship import service as relationship_service
 from eimir.reminders.runtime_models import RulePreference
 from eimir.shared_notes import service as shared_note_service
-from eimir.shared_notes.models import SharedNote
+from eimir.shared_notes.models import WITH_TRASHED, SharedNote
 from eimir.wishes import service as wish_service
 from eimir.wishes.models import Wish
 from pro_tests.support.portability import (
@@ -305,8 +316,32 @@ def test_shared_round_trip_maps_email_less_pair_and_reuses_target_profiles(
     relation_service.link(
         session, source_authorization, plan.id, collection.id, relation_service.PLAN_COLLECTIONS
     )
+    note_blocks = (
+        NoteBlock(kind=NoteBlockKind.HEADING, runs=(NoteRun(text="Door"),)),
+        NoteBlock(
+            kind=NoteBlockKind.CHECK,
+            id="box-1",
+            checked=True,
+            runs=(NoteRun(text="Code 4172", bold=True, highlight=NoteAuthor.OWNER),),
+        ),
+    )
     shared_note = shared_note_service.create_note(
-        session, source_authorization, title="Portable note", body="Door code 4172"
+        session,
+        source_authorization,
+        title="Portable note",
+        body=None,
+        blocks=note_blocks,
+        color=NoteColor.SAGE,
+        tags=["Holiday"],
+    )
+    trashed_note = shared_note_service.create_note(
+        session, source_authorization, title="Trashed note", body="On its way out"
+    )
+    relation_service.link(
+        session, source_authorization, plan.id, trashed_note.id, relation_service.PLAN_NOTES
+    )
+    shared_note_service.delete_note(
+        session, source_authorization, trashed_note.id, expected_version=1
     )
     relation_service.link(
         session, source_authorization, plan.id, shared_note.id, relation_service.PLAN_NOTES
@@ -353,12 +388,29 @@ def test_shared_round_trip_maps_email_less_pair_and_reuses_target_profiles(
     imported_note = session.scalars(
         select(SharedNote).where(SharedNote.space_id == target_space_row.id)
     ).one()
-    imported_note_link = session.scalars(
+    imported_note_links = session.scalars(
         select(PlanNote).where(PlanNote.space_id == target_space_row.id)
-    ).one()
+    ).all()
+    [imported_note_link] = [
+        link for link in imported_note_links if link.note_id == imported_note.id
+    ]
+    assert len(imported_note_links) == 2
     assert imported_note.id != shared_note.id
     assert imported_note.payload.title == "Portable note"
-    assert imported_note.payload.body == "Door code 4172"
+    # Format, colour and tags travel. The trash is still stored, so a copy holds it too:
+    # it arrives as trash, with its date and its Plan link, and never as a living note.
+    [imported_trash] = session.scalars(
+        select(SharedNote)
+        .where(SharedNote.space_id == target_space_row.id, SharedNote.deleted_at.is_not(None))
+        .execution_options(**WITH_TRASHED)
+    ).all()
+    assert imported_trash.payload.title == "Trashed note"
+    assert imported_trash.deleted_at == trashed_note.deleted_at
+    assert imported_note.payload.body == "Door\n☑ Code 4172"
+    assert imported_note.payload.blocks == note_blocks
+    assert imported_note.payload.color is NoteColor.SAGE
+    assert imported_note.payload.tags == ["Holiday"]
+    assert imported_note.deleted_at is None
     assert imported_note.edited_by == imported_note.owner_id
     assert imported_note_link.plan_id == imported_plan.id
     assert imported_note_link.note_id == imported_note.id
@@ -545,6 +597,25 @@ def test_import_remaps_repeated_wish_links_and_series(session: Session, tmp_path
     assert imported[3].id != third.id
 
 
+def test_template_kinds_travel_with_their_list_in_a_shared_round_trip(
+    session: Session, tmp_path: Path
+) -> None:
+    pair = couple(session)
+    target = target_space(session, pair)
+    for kind in (CollectionKind.TODO, CollectionKind.PACKING):
+        collection_service.create_collection(session, pair["context"], title=kind.value, kind=kind)
+
+    import_bytes(session, target, export_bytes(session, pair["context"], tmp_path))
+
+    imported = session.scalars(
+        select(Collection).where(Collection.space_id == target.space_id)
+    ).all()
+    assert {(entry.payload.title, entry.kind) for entry in imported} == {
+        ("TODO", "TODO"),
+        ("PACKING", "PACKING"),
+    }
+
+
 def test_shopping_suggestions_travel_with_their_list_in_a_shared_round_trip(
     session: Session, tmp_path: Path
 ) -> None:
@@ -624,3 +695,74 @@ def test_import_keeps_the_countdown_preference_and_upgrades_the_legacy_flag(
     }
     hidden = "AUTOMATIC" if legacy else "NEVER"
     assert imported == {"Pinned": "ALWAYS", "Hidden": hidden, "Auto": "AUTOMATIC"}
+
+
+PERSON_LINKS = (PersonMemory, PersonMilestone, PersonHeartMoment)
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_who_was_there_survives_and_an_older_bundle_imports_unchanged(
+    session: Session, tmp_path: Path, legacy: bool
+) -> None:
+    """#1918: the links of every kind move to the imported people and moments."""
+    from pro_tests.support.portability import forge
+
+    pair = couple(session)
+    target = target_space(session, pair)
+    context = pair["context"]
+    memory = memory_service.create_memory(
+        session,
+        context,
+        title="Lake",
+        body="",
+        happened_on=date(2026, 8, 1),
+        people=person_moments.selection([], ["Ruth"]),
+    )
+    heart = heart_moment_service.create_heart_moment(
+        session,
+        context,
+        text="Warm",
+        emotion=HeartEmotion.HAPPY,
+        visibility=ContentVisibility.SHARED,
+        happened_on=date(2026, 8, 1),
+    )
+    milestone = milestone_service.create_milestone(
+        session, context, title="Wedding", body=None, happened_on=date(2026, 8, 1)
+    )
+    ruth = session.scalars(
+        select(RelatedPerson).where(RelatedPerson.space_id == context.space_id)
+    ).one()
+    links = {"person_id": ruth.id, "space_id": context.space_id, "created_by": context.account_id}
+    session.add_all(
+        [
+            PersonMilestone(milestone_id=milestone.id, **links),
+            PersonHeartMoment(heart_moment_id=heart.id, **links),
+        ]
+    )
+    session.flush()
+    assert memory.id
+    data = export_bytes(session, context, tmp_path)
+
+    def rewrite(entries: dict[str, bytes]) -> None:
+        document = json.loads(entries["people.json"])
+        document["tables"] = [
+            group
+            for group in document["tables"]
+            if group["name"] in {"related_persons", "important_dates"}
+        ]
+        entries["people.json"] = json.dumps(document).encode()
+
+    import_bytes(session, target, forge(data, rewrite) if legacy else data)
+
+    imported = session.scalars(
+        select(RelatedPerson).where(RelatedPerson.space_id == target.space_id)
+    ).one()
+    assert imported.payload.display_name == "Ruth"
+    assert imported.id != ruth.id
+    for model in PERSON_LINKS:
+        found = list(session.scalars(select(model).where(model.space_id == target.space_id)))
+        assert [link.person_id for link in found] == ([] if legacy else [imported.id])
+    page = person_moments.list_moments(session, target, imported.id, cursor=None, limit=10)
+    assert {item.kind for item in page.items} == (
+        set() if legacy else {"MEMORY", "MILESTONE", "HEART_MOMENT"}
+    )

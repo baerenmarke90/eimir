@@ -237,6 +237,15 @@ export const DUST_STARS = (() => {
   });
 })();
 
+/**
+ * The far stars in four twinkle layers (every fourth star in each), so the
+ * twinkle animates four composited layers instead of 104 painted circles.
+ */
+export const DUST_LAYERS = [0, 1, 2, 3].map((id) => ({
+  id,
+  stars: DUST_STARS.filter((dust) => dust.id % 4 === id),
+}));
+
 /** Snowflakes for the winter months. */
 export const SNOW = (() => {
   const rnd = sequence(4711);

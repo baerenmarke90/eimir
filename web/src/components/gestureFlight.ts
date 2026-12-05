@@ -89,9 +89,9 @@ export function startGestureFlight(input: {
   own: Element | null;
 }): GestureFlight | null {
   const { kind, source, target, own } = input;
-  const opened = openFlightLayer();
+  const opened = openFlightLayer(target, () => cancel());
   if (!opened) return null;
-  const { layer, roles, dispose } = opened;
+  const { layer, roles, track, dispose } = opened;
   const sourceRect = source.getBoundingClientRect();
   if (sourceRect.width === 0 && sourceRect.height === 0) {
     dispose();
@@ -134,18 +134,29 @@ export function startGestureFlight(input: {
     dispose();
   };
 
+  const cancel = () => {
+    if (cancelled) return;
+    cancelled = true;
+    for (const element of [ghost, ...extras])
+      for (const animation of element.getAnimations?.() ?? [])
+        animation.cancel();
+    cleanup();
+  };
+
   const targetRect = () => target.getBoundingClientRect();
   const hop = (scale: number, duration: number) =>
-    run(
-      target,
-      [
-        { transform: 'scale(1)' },
-        { transform: `scale(${scale})`, offset: 0.35 },
-        { transform: 'scale(1)' },
-      ],
-      { duration, easing: roles.standard, channel: LANDING_CHANNEL },
+    track(
+      run(
+        target,
+        [
+          { transform: 'scale(1)' },
+          { transform: `scale(${scale})`, offset: 0.35 },
+          { transform: 'scale(1)' },
+        ],
+        { duration, easing: roles.standard, channel: LANDING_CHANNEL },
+      ),
     );
-  const moment = roles.moment || roles.context * 3;
+  const moment = roles.moment;
 
   async function returnHome(): Promise<void> {
     await finished(
@@ -160,7 +171,7 @@ export function startGestureFlight(input: {
   /** Thinking of you: the heart beats twice over the avatar, with ripples. */
   async function landThinking(heart: Point, to: Point): Promise<void> {
     const rect = targetRect();
-    hop(1.06, roles.context * 2.5);
+    hop(1.06, roles.landingDouble);
     later(
       () => !cancelled && pulseRing(layer, rect, roles, 2.4),
       moment * 0.13,
@@ -177,7 +188,7 @@ export function startGestureFlight(input: {
     ];
     await finished(
       animateFlight(ghost, keyframes, {
-        duration: moment + roles.context / 2,
+        duration: moment + roles.tail,
         fill: 'forwards',
       }),
     );
@@ -208,7 +219,7 @@ export function startGestureFlight(input: {
     if (second) {
       second.style.opacity = '0';
       animateFlight(second, [{ opacity: 0 }, { opacity: 1 }], {
-        duration: roles.stagger * 2,
+        duration: roles.feedback,
         fill: 'forwards',
       });
       flights.push(
@@ -228,7 +239,7 @@ export function startGestureFlight(input: {
     }
     await Promise.all(flights);
     if (cancelled) return;
-    hop(0.94, roles.context * 2);
+    hop(0.94, roles.landing);
     const hugs = [
       finished(
         animateFlight(
@@ -324,18 +335,20 @@ export function startGestureFlight(input: {
       }),
     );
     if (cancelled) return;
-    run(
-      target,
-      [
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.05)', offset: 0.5 },
-        { transform: 'scale(1)' },
-      ],
-      {
-        duration: moment + roles.context * 2,
-        easing: roles.standard,
-        channel: LANDING_CHANNEL,
-      },
+    track(
+      run(
+        target,
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.05)', offset: 0.5 },
+          { transform: 'scale(1)' },
+        ],
+        {
+          duration: moment + roles.landing,
+          easing: roles.standard,
+          channel: LANDING_CHANNEL,
+        },
+      ),
     );
     pulseRing(layer, targetRect(), roles, 1.5);
     await finished(
@@ -384,13 +397,6 @@ export function startGestureFlight(input: {
       else await landCheckIn(origin, to);
       if (!cancelled) cleanup();
     },
-    cancel() {
-      if (cancelled) return;
-      cancelled = true;
-      for (const element of [ghost, ...extras])
-        for (const animation of element.getAnimations?.() ?? [])
-          animation.cancel();
-      cleanup();
-    },
+    cancel,
   };
 }

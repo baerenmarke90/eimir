@@ -1,0 +1,96 @@
+/* Who was there: one field that searches and adds (#1918). */
+.moment-people {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.moment-people .planen-search-field {
+  background: var(--color-surface-subtle);
+}
+.moment-people-chosen,
+.moment-people-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.moment-people-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.moment-people-chosen > li {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.moment-people button.moment-people-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  min-block-size: var(--touch-target-web);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-shared-surface);
+  color: var(--color-text);
+  text-align: start;
+}
+.moment-people-chip > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.moment-people-chip > .eimir-icon {
+  flex: none;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+.moment-people-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.moment-people-option,
+.moment-people-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  inline-size: 100%;
+  min-block-size: 4.25rem;
+  padding-block: var(--space-2);
+  border-radius: var(--radius-medium);
+  color: var(--color-text);
+  text-align: start;
+}
+.moment-people-add {
+  justify-content: flex-start;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .moment-people-add:hover {
+    background: var(--color-surface-subtle);
+  }
+}
+.moment-people-add .people-copy > * {
+  text-align: start;
+}
+.moment-people-add > .people-face > .eimir-icon {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+.moment-people-option {
+  cursor: pointer;
+}
+.moment-people-option > input {
+  flex: none;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  margin-inline-start: auto;
+}
+.milestone-edit-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}

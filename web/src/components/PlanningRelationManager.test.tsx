@@ -9,6 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import {
   afterEach,
@@ -22,11 +23,19 @@ import {
 import { onlineManager } from '@tanstack/react-query';
 import type { StoryItem } from '../api/generated/models/StoryItem';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
+import { applySyncedDiaryLayout } from '../client/useDiaryLayout';
 import { i18n } from '../i18n';
 import {
   nextRelationTargetCursor,
   PlanningRelationManager,
 } from './PlanningRelationManager';
+
+const diary = vi.hoisted(() => ({
+  choice: null as { background: string; pending: boolean } | null,
+}));
+vi.mock('../client/diaryBackgroundContext', () => ({
+  useDiaryBackgroundId: () => diary.choice,
+}));
 
 const memoryAuthor = { id: 'account-1', displayName: 'Lea' };
 
@@ -34,8 +43,44 @@ function memoryStory(id: string, title: string): StoryItem {
   return {
     kind: 'MEMORY',
     effectiveDate: new Date('2026-09-01T00:00:00Z'),
-    memory: { id, title },
-  } as StoryItem;
+    memory: { id, title, author: memoryAuthor, attachments: [] },
+  } as unknown as StoryItem;
+}
+
+/** Stands in for the page whose item menu opens the picker. */
+function Harness({
+  apis,
+  canManage,
+}: {
+  apis: SharedPlanningApis;
+  canManage: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button type="button" ref={menu}>
+        {i18n.t('m5s3.chapter.menu')}
+      </button>
+      {ready ? (
+        <button type="button" onClick={() => setOpen(true)}>
+          {i18n.t('m5s3.relations.addLabel')}
+        </button>
+      ) : null}
+      <PlanningRelationManager
+        apis={apis}
+        spaceId="space-1"
+        ownerKind="chapter"
+        ownerId="chapter-1"
+        canManage={canManage}
+        pickerOpen={open}
+        onPickerOpenChange={setOpen}
+        restoreFocusRef={menu}
+        onReadyChange={setReady}
+      />
+    </>
+  );
 }
 
 function renderManager(apis: SharedPlanningApis, canManage = true) {
@@ -48,20 +93,20 @@ function renderManager(apis: SharedPlanningApis, canManage = true) {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/plan/chapters/chapter-1']}>
-        <PlanningRelationManager
-          apis={apis}
-          spaceId="space-1"
-          ownerKind="chapter"
-          ownerId="chapter-1"
-          canManage={canManage}
-        />
+        <Harness apis={apis} canManage={canManage} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
   return queryClient;
 }
 
-function relationApis(overrides: Record<string, unknown> = {}) {
+const moments = (...items: unknown[]) =>
+  vi.fn().mockResolvedValue({ items, nextCursor: null, hasMore: false });
+
+function relationApis({
+  chapterRelations,
+  ...overrides
+}: Record<string, unknown> = {}) {
   return {
     story: {
       getStoryTimeline: vi.fn().mockResolvedValue({
@@ -71,12 +116,11 @@ function relationApis(overrides: Record<string, unknown> = {}) {
     },
     chapterRelations: {
       listChapterContent: vi.fn().mockResolvedValue({ items: [] }),
+      listChapterMoments: moments(),
       linkChapterMemory: vi.fn(),
       unlinkChapterMemory: vi.fn(),
+      ...(chapterRelations as object | undefined),
     },
-    memories: { getMemory: vi.fn() },
-    heartMoments: { getHeartMoment: vi.fn() },
-    milestones: { getMilestone: vi.fn() },
     ...overrides,
   } as unknown as SharedPlanningApis;
 }
@@ -95,6 +139,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  diary.choice = null;
+  applySyncedDiaryLayout('album');
   onlineManager.setOnline(true);
 });
 async function openPicker() {
@@ -194,43 +240,42 @@ describe('PlanningRelationManager pagination', () => {
     ).toBeNull();
   });
 
-  it('keeps an authorized linked target identifiable outside the loaded page', async () => {
-    const getMemory = vi.fn().mockResolvedValue({
-      id: 'memory-late',
-      title: 'Our older memory',
-      author: memoryAuthor,
-      attachments: [],
-      happenedOn: new Date('2020-01-02T00:00:00Z'),
-      createdAt: new Date('2020-01-03T00:00:00Z'),
-    });
+  it('reads the moments of a Chapter as cards in pages, in the order they arrive', async () => {
+    const listChapterMoments = vi
+      .fn()
+      .mockImplementation(async ({ cursor }: { cursor?: string }) =>
+        cursor
+          ? { items: [memoryStory('b', 'Later')], nextCursor: null }
+          : { items: [memoryStory('a', 'Earlier')], nextCursor: 'next' },
+      );
     renderManager(
       relationApis({
         chapterRelations: {
           listChapterContent: vi.fn().mockResolvedValue({
-            items: [{ targetId: 'memory-late', targetType: 'MEMORY' }],
+            items: [
+              { targetId: 'a', targetType: 'MEMORY' },
+              { targetId: 'b', targetType: 'MEMORY' },
+            ],
           }),
-          unlinkChapterMemory: vi.fn(),
+          listChapterMoments,
         },
-        memories: { getMemory },
       }),
     );
-
-    expect(await screen.findByText('Our older memory')).toBeTruthy();
-    expect(getMemory).toHaveBeenCalledWith({
-      spaceId: 'space-1',
-      memoryId: 'memory-late',
-    });
+    const link = await screen.findByRole('link', { name: /Earlier/ });
+    expect(link.getAttribute('href')).toBe('/story/memories/a');
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.t('m5s3.common.loadMore') }),
+    );
+    await screen.findByRole('link', { name: /Later/ });
     expect(
-      screen
-        .getByRole('link', { name: /Our older memory/ })
-        .getAttribute('href'),
-    ).toBe('/story/memories/memory-late');
+      screen.getAllByRole('link').map((entry) => entry.getAttribute('href')),
+    ).toEqual(['/story/memories/a', '/story/memories/b']);
     expect(
       screen.queryByRole('button', { name: i18n.t('m5s3.relations.unlink') }),
     ).toBeNull();
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.t('m5s3.relations.actions', { title: 'Our older memory' }),
+        name: i18n.t('m5s3.relations.actions', { title: 'Earlier' }),
       }),
     );
     expect(
@@ -242,62 +287,45 @@ describe('PlanningRelationManager pagination', () => {
   });
 
   it('fails closed when a linked private target cannot be authorized', async () => {
+    const listChapterMoments = moments();
     renderManager(
       relationApis({
         chapterRelations: {
           listChapterContent: vi.fn().mockResolvedValue({
             items: [{ targetId: 'private-heart', targetType: 'HEART_MOMENT' }],
           }),
-          unlinkChapterHeartMoment: vi.fn(),
-        },
-        heartMoments: {
-          getHeartMoment: vi.fn().mockRejectedValue(new Error('Forbidden')),
+          listChapterMoments,
         },
       }),
     );
-
-    expect(
-      await screen.findByText(i18n.t('m5s3.relations.contentFallback')),
-    ).toBeTruthy();
+    await waitFor(() => expect(listChapterMoments).toHaveBeenCalled());
     expect(screen.queryByText('private-heart')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('uses the same saved gallery cover and voice title on a linked Heart Moment card', async () => {
-    const firstImage = {
-      id: 'landscape',
-      position: 0,
-      status: 'READY',
-      mediaType: 'IMAGE',
-      width: 800,
-      height: 400,
-    };
-    const coverImage = {
-      ...firstImage,
-      id: 'portrait',
-      position: 1,
-      width: 400,
-      height: 800,
-    };
+  it('shows the saved gallery cover and voice title of a linked Heart Moment', async () => {
     renderManager(
       relationApis({
         chapterRelations: {
-          listChapterContent: vi.fn().mockResolvedValue({
-            items: [{ targetId: 'heart', targetType: 'HEART_MOMENT' }],
-          }),
-        },
-        heartMoments: {
-          getHeartMoment: vi.fn().mockResolvedValue({
-            id: 'heart',
-            text: '',
-            audioTitle: 'Our recorded note',
-            visibility: 'SHARED',
-            emotion: 'HAPPY',
-            author: memoryAuthor,
-            happenedOn: new Date('2026-09-01T00:00:00Z'),
-            attachment: firstImage,
-            attachments: [firstImage, coverImage],
-            selectedCoverAttachmentId: coverImage.id,
+          listChapterMoments: moments({
+            kind: 'HEART_MOMENT',
+            effectiveDate: new Date('2026-09-01T00:00:00Z'),
+            heartMoment: {
+              id: 'heart',
+              text: 'Our recorded note',
+              visibility: 'SHARED',
+              emotion: 'HAPPY',
+              author: memoryAuthor,
+              happenedOn: new Date('2026-09-01T00:00:00Z'),
+              attachmentCount: 2,
+              attachment: {
+                id: 'portrait',
+                status: 'READY',
+                mediaType: 'IMAGE',
+                width: 400,
+                height: 800,
+              },
+            },
           }),
         },
       }),
@@ -326,17 +354,9 @@ describe('PlanningRelationManager pagination', () => {
           listChapterContent: vi.fn().mockResolvedValue({
             items: [{ targetId: 'memory-late', targetType: 'MEMORY' }],
           }),
-          unlinkChapterMemory: vi.fn(),
-        },
-        memories: {
-          getMemory: vi.fn().mockResolvedValue({
-            id: 'memory-late',
-            title: 'Readable memory',
-            author: memoryAuthor,
-            attachments: [],
-            happenedOn: new Date('2026-09-01T00:00:00Z'),
-            createdAt: new Date('2026-09-01T00:00:00Z'),
-          }),
+          listChapterMoments: moments(
+            memoryStory('memory-late', 'Readable memory'),
+          ),
         },
       }),
       false,
@@ -383,16 +403,16 @@ describe('PlanningRelationManager moment picker', () => {
       },
       chapterRelations: {
         listChapterContent: vi.fn(async () => ({ items: [...relations] })),
-        linkChapterMemory: link,
-      },
-      memories: {
-        getMemory: vi.fn(async ({ memoryId }) => ({
-          id: memoryId,
-          title: memoryId === 'a' ? 'Summer together' : 'Our picnic',
-          author: memoryAuthor,
-          createdAt: new Date('2026-09-01'),
-          attachments: [],
+        listChapterMoments: vi.fn(async () => ({
+          items: relations.map(({ targetId }) =>
+            memoryStory(
+              targetId,
+              targetId === 'a' ? 'Summer together' : 'Our picnic',
+            ),
+          ),
+          nextCursor: null,
         })),
+        linkChapterMemory: link,
       },
     });
     renderManager(apis);
@@ -415,11 +435,13 @@ describe('PlanningRelationManager moment picker', () => {
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(link).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('link', { name: /Summer together/ })).toBeTruthy();
+    expect(
+      await screen.findByRole('link', { name: /Summer together/ }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: /Our picnic/ })).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: i18n.t('m5s3.relations.addLabel') }),
+        screen.getByRole('button', { name: i18n.t('m5s3.chapter.menu') }),
       ),
     );
   });
@@ -443,7 +465,7 @@ describe('PlanningRelationManager moment picker', () => {
     );
     await openPicker();
     await user.click(
-      screen.getByRole('button', { name: i18n.t('taskSheets.close') }),
+      screen.getByRole('button', { name: i18n.t('common.close') }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await openPicker();
@@ -451,7 +473,7 @@ describe('PlanningRelationManager moment picker', () => {
       await screen.findByRole('checkbox', { name: /Summer together/ }),
     );
     await user.click(
-      screen.getByRole('button', { name: i18n.t('taskSheets.close') }),
+      screen.getByRole('button', { name: i18n.t('common.close') }),
     );
     expect(await screen.findByRole('alertdialog')).toBeTruthy();
     await user.click(
@@ -568,15 +590,6 @@ describe('PlanningRelationManager moment picker', () => {
           listChapterContent: vi.fn(async () => ({ items: [...relations] })),
           linkChapterMemory: link,
         },
-        memories: {
-          getMemory: vi.fn(async ({ memoryId }) => ({
-            id: memoryId,
-            title: 'Saved first',
-            author: memoryAuthor,
-            attachments: [],
-            createdAt: new Date('2026-09-01'),
-          })),
-        },
       }),
     );
     await openPicker();
@@ -692,6 +705,72 @@ describe('PlanningRelationManager moment picker', () => {
   });
 });
 
+describe('the page behind the moments of a Chapter', () => {
+  const story = (id: string, day: string) =>
+    ({
+      ...memoryStory(id, id),
+      effectiveDate: new Date(`${day}T00:00:00Z`),
+    }) as StoryItem;
+
+  async function show(
+    background: string,
+    pending = false,
+    items: StoryItem[] = [memoryStory('a', 'Lake')],
+  ) {
+    diary.choice = { background, pending };
+    renderManager(
+      relationApis({
+        chapterRelations: { listChapterMoments: moments(...items) },
+      }),
+    );
+    await screen.findByRole('link', { name: /Lake/ });
+    const section = document.querySelector<HTMLElement>(
+      '.momente-diary-section',
+    );
+    if (!section) throw new Error('The timeline is missing.');
+    return section;
+  }
+
+  it.each(['paper', 'evening', 'pair'])('shows the chosen %s', async (id) => {
+    const section = await show(id);
+    expect(section.dataset.diaryBackground).toBe(id);
+    expect(section.querySelector(`:scope > .diary-page-${id}`)).toBeTruthy();
+    // Behind the timeline only, not behind the heading above it.
+    expect(document.querySelectorAll('.diary-page')).toHaveLength(1);
+    expect(section.querySelector('h2')).toBeNull();
+  });
+
+  it.each([
+    ['in the list', 'evening', false, 'compact'],
+    ['for the plain choice', 'plain', false, 'album'],
+    ['before the choice is known', 'evening', true, 'album'],
+  ] as const)('has no page %s', async (_, background, pending, layout) => {
+    applySyncedDiaryLayout(layout);
+    const section = await show(background, pending);
+    expect(section.dataset.diaryBackground).toBe('plain');
+    expect(document.querySelector('.diary-page')).toBeNull();
+  });
+
+  it('draws one page for each run of months of a season', async () => {
+    const section = await show('seasons', false, [
+      story('Lake', '2026-06-04'),
+      story('Hill', '2026-08-20'),
+      story('Wood', '2026-09-02'),
+    ]);
+    const pages = [...section.querySelectorAll<HTMLElement>('.diary-page')];
+    expect(
+      pages.map(({ dataset }) => [dataset.season, dataset.seasonBefore]),
+    ).toEqual([
+      ['summer', 'none'],
+      ['autumn', 'summer'],
+    ]);
+    const links = within(section).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      ['Lake', 'Hill', 'Wood'].map((id) => `/story/memories/${id}`),
+    );
+  });
+});
+
 describe('PlanningRelationManager context and privacy', () => {
   it('keeps staged choices across server-backed type filters', async () => {
     const user = userEvent.setup();
@@ -751,30 +830,26 @@ describe('PlanningRelationManager context and privacy', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: i18n.t('m5s3.relations.addLabel') }),
+        screen.getByRole('button', { name: i18n.t('m5s3.chapter.menu') }),
       ),
     );
   });
-  it('does not reconstruct a readable private heart moment as a shared link', async () => {
+  it('never reads a linked moment of a Chapter outside the shared endpoint', async () => {
+    const getHeartMoment = vi.fn();
+    const listChapterMoments = moments();
     renderManager(
       relationApis({
         chapterRelations: {
           listChapterContent: vi.fn().mockResolvedValue({
             items: [{ targetId: 'private', targetType: 'HEART_MOMENT' }],
           }),
+          listChapterMoments,
         },
-        heartMoments: {
-          getHeartMoment: vi.fn().mockResolvedValue({
-            id: 'private',
-            text: 'Readable but still private',
-            visibility: 'PRIVATE',
-            happenedOn: new Date('2026-09-01'),
-          }),
-        },
+        heartMoments: { getHeartMoment },
       }),
     );
-    await screen.findByText(i18n.t('m5s3.relations.contentFallback'));
-    expect(screen.queryByText('Readable but still private')).toBeNull();
+    await waitFor(() => expect(listChapterMoments).toHaveBeenCalled());
+    expect(getHeartMoment).not.toHaveBeenCalled();
     expect(screen.queryByRole('link')).toBeNull();
   });
 });

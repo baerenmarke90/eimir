@@ -69,6 +69,7 @@ export {
 export {
   attachGestureFollow,
   type CommitPreset,
+  type CommitSide,
   type CommitThreshold,
   commitDistance,
   decideRelease,
@@ -122,6 +123,7 @@ export {
   useReducedMotion,
 } from './reducedMotion';
 export {
+  captureFollowing,
   captureLayout,
   crossfade,
   disclose,
@@ -130,6 +132,7 @@ export {
   navigate,
   reorder,
   ScrollState,
+  settleFollowing,
   valueChange,
 } from './replace';
 export {
@@ -147,6 +150,11 @@ export {
   usePageVisible,
   useScene,
 } from './scene';
+export {
+  captureSurface,
+  handOffSurface,
+  type SurfaceSnapshot,
+} from './surfaceHandoff';
 export {
   type CountRole,
   type DurationRole,

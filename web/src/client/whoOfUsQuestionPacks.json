@@ -1,0 +1,85 @@
+{
+  "everyday": [
+    "spontaneous",
+    "alarmSnooze",
+    "firstAwake",
+    "nightOwl",
+    "listWriter",
+    "lostKeys",
+    "phoneBattery",
+    "umbrella",
+    "tabsOpen",
+    "voiceMessages"
+  ],
+  "home": [
+    "blanketThief",
+    "thermostat",
+    "sofaSpot",
+    "pillowNest",
+    "tinkerer",
+    "musicAtHome",
+    "keepsakes",
+    "cosyEvening"
+  ],
+  "food": [
+    "sameFood",
+    "newRecipe",
+    "spicyFood",
+    "morningCoffee",
+    "dessert",
+    "menuDecision",
+    "tasteOther",
+    "picnic"
+  ],
+  "travel": [
+    "packing",
+    "windowSeat",
+    "souvenirs",
+    "holidayPhotos",
+    "localFood",
+    "carMusic",
+    "mountains",
+    "postcards",
+    "detour",
+    "roadTripNap"
+  ],
+  "care": [
+    "surprisePlanner",
+    "loveYouFirst",
+    "smallNotes",
+    "giftWrapping",
+    "photoOfUs",
+    "songForUs",
+    "holdHands",
+    "howWeMet",
+    "celebrateSmall"
+  ],
+  "quirks": [
+    "movieSleeper",
+    "wrongLyrics",
+    "laughsFirst",
+    "talksToAnimals",
+    "showerSinger",
+    "justInCase",
+    "spoilers",
+    "kitchenDance",
+    "puns",
+    "facesInThings",
+    "nicknames",
+    "giggles",
+    "trivia"
+  ],
+  "leisure": [
+    "oneMoreEpisode",
+    "outdoors",
+    "newHobby",
+    "playlist",
+    "lazySunday",
+    "karaoke",
+    "crafts",
+    "concerts",
+    "museum",
+    "movieChoice",
+    "sportsFan"
+  ]
+}

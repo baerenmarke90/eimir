@@ -16,6 +16,7 @@ const DESTINATION_MARKS: Record<AppRouteIcon, EimirIconName> = {
   notifications: 'benachrichtigungen',
   people: 'gemeinsam',
   places: 'orte',
+  map: 'karte',
   collections: 'listen',
   notes: 'notes',
   media: 'photo-library',

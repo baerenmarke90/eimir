@@ -1,17 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import photoSources from '../../src/i18n/locales/photoSources';
 import sensitiveMedia from '../../src/i18n/locales/sensitiveMedia';
 import storyCopy from '../../src/i18n/locales/storyProducts';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
-import taskSheets from '../../src/i18n/locales/taskSheets';
 import uploadFailure from '../../src/i18n/locales/uploadFailure';
 import videoCopy from '../../src/i18n/locales/video';
 import fixtureCopy from '../fixtures/locales/de';
 import AxeBuilder from '../support/axe';
 import { swipeCarousel } from '../support/mediaCarouselGesture';
-import { addComposerMedia } from '../support/mediaIntake';
+import {
+  addComposerMedia,
+  openComposerMediaSources,
+} from '../support/mediaIntake';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import {
   ACCOUNT_ID,
@@ -469,7 +472,7 @@ test('retained sensitive video controls stay readable and separate at 320px with
     exact: true,
   });
   const close = dialog.getByRole('button', {
-    name: storyCopy.gallery.close,
+    name: de.common.close,
     exact: true,
   });
   await expect(privacy).toBeVisible();
@@ -519,11 +522,13 @@ for (const [width, colorScheme] of [
     if (width === 320)
       await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     await page
-      .getByLabel(de.memory.bodyLabel, { exact: true })
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
       .fill(momentBody);
-    // #1790 D1: without an external source the diary intake owns the device input.
+    // The moment editor's Foto tool opens the shared source sheet with its
+    // device choice.
+    await openComposerMediaSources(page);
     const device = page.locator(
-      '.composer-diary-intake .media-device-choice:not(.media-device-choice--chooser) input[type=file]',
+      '.media-device-choice--chooser input[type=file]',
     );
     await expect(device).toHaveAttribute('accept', /image\/jpeg.*video\/mp4/);
     await expect(device).toHaveCount(1);
@@ -546,7 +551,7 @@ for (const [width, colorScheme] of [
     });
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page
-      .getByRole('button', { name: de.memory.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp('/memories/' + MEMORY + '$'));
     expect(state.bound).toEqual([PHOTO, VIDEO]);
@@ -693,14 +698,11 @@ test('source selection waits for video eligibility and preserves photo fallback 
   });
   await signIn(page);
   await page.goto('/story/memories/new');
-  const body = page.getByLabel(de.memory.bodyLabel, { exact: true });
+  const body = page.getByLabel(momentEditor.bodyLabel, { exact: true });
   await body.fill(momentBody);
-  await expect(page.locator('#memory-create-images')).toBeDisabled();
-  // #1790 D1: the diary intake shows video availability states inline.
-  const sources = page.locator('.composer-diary-intake');
-  const input = page.locator(
-    '.composer-diary-intake .media-device-choice:not(.media-device-choice--chooser) input[type=file]',
-  );
+  // The source sheet behind the Foto tool shows video availability states.
+  const sources = await openComposerMediaSources(page);
+  const input = page.locator('.media-device-choice--chooser input[type=file]');
   await expect(input).toBeDisabled();
   release();
   await expect(
@@ -716,6 +718,7 @@ test('source selection waits for video eligibility and preserves photo fallback 
     .click();
   await expect(input).toHaveAttribute('accept', /image\/jpeg.*video\/mp4/);
   expect(requests).toBe(2);
+  await page.keyboard.press('Escape');
   await expect(page.locator('.photo-source-sheet')).toHaveCount(0);
   await expect(body).toHaveValue(momentBody);
   expect(unknown).toEqual([]);
@@ -725,17 +728,17 @@ test('Pro explanation preserves the current Memory draft', async ({ page }) => {
   const { unknown } = await setup(page, { allowed: false });
   await signIn(page);
   await page.goto('/story/memories/new');
-  const body = page.getByLabel(de.memory.bodyLabel, { exact: true });
+  const body = page.getByLabel(momentEditor.bodyLabel, { exact: true });
   await body.fill(momentBody);
-  // #1790 D1: the diary intake offers the Pro video explanation inline.
-  await page
-    .locator('.composer-diary-intake')
+  // The source sheet behind the Foto tool offers the Pro video explanation.
+  const sources = await openComposerMediaSources(page);
+  await sources
     .getByRole('button', { name: new RegExp(videoCopy.add) })
     .click();
   const sheet = page.getByRole('dialog', { name: videoCopy.proTitle });
   await expect(sheet).toContainText(videoCopy.proBody);
   await sheet
-    .getByRole('button', { name: taskSheets.close, exact: true })
+    .getByRole('button', { name: de.common.close, exact: true })
     .click();
   await expect(body).toHaveValue(momentBody);
   expect(unknown).toEqual([]);
@@ -822,7 +825,7 @@ test('an interrupted local journal does not block an atomic save while video byt
     await signIn(page);
     await page.goto('/story/memories/new');
     await page
-      .getByLabel(de.memory.bodyLabel, { exact: true })
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
       .fill(momentBody);
     await addComposerMedia(page, {
       name: 'private-video.mp4',
@@ -831,10 +834,10 @@ test('an interrupted local journal does not block an atomic save while video byt
     });
     await expect.poll(() => state.uploads).toBe(1);
     await expect(
-      page.getByRole('button', { name: de.memory.save, exact: true }),
+      page.getByRole('button', { name: de.common.save, exact: true }),
     ).toBeEnabled();
     await page
-      .getByRole('button', { name: de.memory.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp('/memories/' + MEMORY + '$'));
     expect(state.bound).toEqual([VIDEO]);
@@ -873,7 +876,9 @@ test('a saved interrupted video resumes the same upload without recreating its p
   const { state, unknown } = await setup(page, { failUploadOnce: true });
   await signIn(page);
   await page.goto('/story/memories/new');
-  await page.getByLabel(de.memory.bodyLabel, { exact: true }).fill(momentBody);
+  await page
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
+    .fill(momentBody);
   await addComposerMedia(page, {
     name: 'our-video.mp4',
     mimeType: 'video/mp4',
@@ -882,7 +887,7 @@ test('a saved interrupted video resumes the same upload without recreating its p
   await expect(
     page.getByRole('button', { name: videoCopy.retryUpload, exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY}$`));
   await expect(page.locator('.media-processing-state')).toContainText(
     videoCopy.uploadInterrupted,
@@ -928,7 +933,7 @@ for (const [width, colorScheme] of [
       if (width === 320)
         await page.addStyleTag({ content: 'html { font-size: 200%; }' });
       await page
-        .getByLabel(de.memory.bodyLabel, { exact: true })
+        .getByLabel(momentEditor.bodyLabel, { exact: true })
         .fill(momentBody);
       await addComposerMedia(page, {
         name: `eimir-selected-${VIDEO}.mp4`,
@@ -961,7 +966,7 @@ for (const [width, colorScheme] of [
         page.getByText(taskBoundary.failedPhotos, { exact: true }),
       ).toBeVisible();
       const save = page.getByRole('button', {
-        name: de.memory.save,
+        name: de.common.save,
         exact: true,
       });
       await expect(save).toBeDisabled();

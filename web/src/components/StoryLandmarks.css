@@ -1,0 +1,25 @@
+.story-ring {
+  display: block;
+  inline-size: 100%;
+}
+
+.story-ring circle {
+  fill: none;
+  stroke: var(--story-ring-track, var(--color-surface-raised));
+  stroke-width: 8;
+}
+
+.story-ring .story-ring-value {
+  stroke: var(--identity-icon-accent);
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+.story-ring path {
+  fill: var(--identity-icon-accent);
+  opacity: 0.3;
+}
+
+.story-ring path[data-today] {
+  opacity: 1;
+}

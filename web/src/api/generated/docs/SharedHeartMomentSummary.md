@@ -14,10 +14,13 @@ Name | Type
 `createdAt` | Date
 `emotion` | [HeartEmotion](HeartEmotion.md)
 `happenedOn` | Date
+`happenedUntil` | Date
+`hasVoiceNote` | boolean
 `id` | string
 `places` | [Array&lt;StoryPlaceSummary&gt;](StoryPlaceSummary.md)
 `selectedCoverAttachmentId` | string
 `text` | string
+`title` | string
 `visibility` | [ContentVisibility](ContentVisibility.md)
 
 ## Example
@@ -34,10 +37,13 @@ const example = {
   "createdAt": null,
   "emotion": null,
   "happenedOn": null,
+  "happenedUntil": null,
+  "hasVoiceNote": null,
   "id": null,
   "places": null,
   "selectedCoverAttachmentId": null,
   "text": null,
+  "title": null,
   "visibility": null,
 } satisfies SharedHeartMomentSummary
 

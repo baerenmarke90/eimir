@@ -20,6 +20,20 @@ import {
     ResourceCapabilitiesToJSON,
     ResourceCapabilitiesToJSONTyped,
 } from './ResourceCapabilities';
+import type { ChapterNeighbour } from './ChapterNeighbour';
+import {
+    ChapterNeighbourFromJSON,
+    ChapterNeighbourFromJSONTyped,
+    ChapterNeighbourToJSON,
+    ChapterNeighbourToJSONTyped,
+} from './ChapterNeighbour';
+import type { PlacePhoto } from './PlacePhoto';
+import {
+    PlacePhotoFromJSON,
+    PlacePhotoFromJSONTyped,
+    PlacePhotoToJSON,
+    PlacePhotoToJSONTyped,
+} from './PlacePhoto';
 import type { AuthorSummary } from './AuthorSummary';
 import {
     AuthorSummaryFromJSON,
@@ -78,10 +92,34 @@ export interface ChapterDetail {
     id: string;
     /**
      * 
+     * @type {number}
+     * @memberof ChapterDetail
+     */
+    momentCount?: number;
+    /**
+     * 
+     * @type {ChapterNeighbour}
+     * @memberof ChapterDetail
+     */
+    nextChapter?: ChapterNeighbour | null;
+    /**
+     * 
      * @type {string}
      * @memberof ChapterDetail
      */
     placeId: string | null;
+    /**
+     * 
+     * @type {PlacePhoto}
+     * @memberof ChapterDetail
+     */
+    preview?: PlacePhoto | null;
+    /**
+     * 
+     * @type {ChapterNeighbour}
+     * @memberof ChapterDetail
+     */
+    previousChapter?: ChapterNeighbour | null;
     /**
      * 
      * @type {string}
@@ -151,7 +189,11 @@ export function ChapterDetailFromJSONTyped(json: any, ignoreDiscriminator: boole
         'description': json['description'],
         'endOn': (json['endOn'] == null ? null : new Date(json['endOn'])),
         'id': json['id'],
+        'momentCount': json['momentCount'] == null ? undefined : json['momentCount'],
+        'nextChapter': json['nextChapter'] === undefined ? undefined : json['nextChapter'] === null ? null : ChapterNeighbourFromJSON(json['nextChapter']),
         'placeId': json['placeId'],
+        'preview': json['preview'] === undefined ? undefined : json['preview'] === null ? null : PlacePhotoFromJSON(json['preview']),
+        'previousChapter': json['previousChapter'] === undefined ? undefined : json['previousChapter'] === null ? null : ChapterNeighbourFromJSON(json['previousChapter']),
         'spaceId': json['spaceId'],
         'startOn': (json['startOn'] == null ? null : new Date(json['startOn'])),
         'title': json['title'],
@@ -178,7 +220,11 @@ export function ChapterDetailToJSONTyped(value?: ChapterDetail | null, ignoreDis
         'description': value['description'],
         'endOn': value['endOn'] == null ? value['endOn'] : value['endOn'].toISOString().substring(0,10),
         'id': value['id'],
+        'momentCount': value['momentCount'],
+        'nextChapter': ChapterNeighbourToJSON(value['nextChapter']),
         'placeId': value['placeId'],
+        'preview': PlacePhotoToJSON(value['preview']),
+        'previousChapter': ChapterNeighbourToJSON(value['previousChapter']),
         'spaceId': value['spaceId'],
         'startOn': value['startOn'] == null ? value['startOn'] : value['startOn'].toISOString().substring(0,10),
         'title': value['title'],

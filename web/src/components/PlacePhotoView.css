@@ -1,0 +1,28 @@
+/* The couple's own photo fills the tile the pin otherwise stands in. */
+.place-photo {
+  display: grid;
+  inline-size: 100%;
+  block-size: 100%;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.place-photo .story-media-preview,
+.place-photo .story-media-skeleton {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+.place-photo .story-media-placeholder {
+  display: grid;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  place-items: center;
+  margin: 0;
+  background: none;
+  color: inherit;
+}

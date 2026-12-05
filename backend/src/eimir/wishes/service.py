@@ -48,10 +48,19 @@ from eimir.create_receipts import service as create_receipts
 from eimir.create_receipts.models import CreateReceiptResourceType
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.outbox import service as outbox_service
+from eimir.plans import resting
 from eimir.plans.models import Plan
 from eimir.wishes import concealment
 from eimir.wishes import reminders as wish_reminders
-from eimir.wishes.models import Wish, WishDateProposal, WishPayload, WishStatus, shared_privacy
+from eimir.wishes.models import (
+    Wish,
+    WishDateProposal,
+    WishFacts,
+    WishPayload,
+    WishStatus,
+    shared_privacy,
+    stored_facts,
+)
 
 _RECEIPT_RESOURCE_TYPE = CreateReceiptResourceType.WISH.value
 
@@ -60,6 +69,7 @@ _WISH_SUBJECT_TYPE = "wish"
 WISH_TITLE_REQUIRED = "WISH_TITLE_REQUIRED"
 WISH_HAS_ACTIVE_PLAN = "WISH_HAS_ACTIVE_PLAN"
 WISH_HAS_COMPLETED_PLAN = "WISH_HAS_COMPLETED_PLAN"
+WISH_HAS_RESTING_PLAN = "WISH_HAS_RESTING_PLAN"
 WISH_ALREADY_COMPLETED = "WISH_ALREADY_COMPLETED"
 WISH_PLAN_STATE_CONFLICT = "WISH_PLAN_STATE_CONFLICT"
 WISH_STATUS_TRANSITION_INVALID = "WISH_STATUS_TRANSITION_INVALID"
@@ -130,6 +140,11 @@ def record_event(session: Session, wish: Wish, actor_id: UUID, event_type: Event
     )
 
 
+def _facts_fingerprint(facts: WishFacts | None) -> dict[str, object]:
+    stored = stored_facts(facts)
+    return {"facts": stored.model_dump(mode="json")} if stored is not None else {}
+
+
 def create_wish(
     session: Session,
     context: AuthorizationContext,
@@ -137,6 +152,7 @@ def create_wish(
     title: str,
     description: str | None = None,
     tags: list[str] | None = None,
+    facts: WishFacts | None = None,
     repeat_of: Wish | None = None,
 ) -> Wish:
     """Create a wish in the ``OPEN`` state.
@@ -161,6 +177,7 @@ def create_wish(
             title=_normalize_title(title),
             description=_normalize_description(description),
             tags=tags or [],
+            facts=stored_facts(facts),
         ),
     )
     session.add(wish)
@@ -178,6 +195,7 @@ def create_wish_once(
     title: str,
     description: str | None = None,
     tags: list[str] | None = None,
+    facts: WishFacts | None = None,
 ) -> WishCreateResult:
     """Create a Wish, or return the one an earlier request with this identity created.
 
@@ -187,7 +205,9 @@ def create_wish_once(
     retry from adding the same wish to the shared list twice.
     """
     if idempotency_key is None:
-        wish = create_wish(session, context, title=title, description=description, tags=tags)
+        wish = create_wish(
+            session, context, title=title, description=description, tags=tags, facts=facts
+        )
         return WishCreateResult(wish, created=True)
 
     normalized_title = _normalize_title(title)
@@ -198,6 +218,7 @@ def create_wish_once(
             "title": normalized_title,
             **({"description": normalized_description} if normalized_description else {}),
             **({"tags": tags} if tags else {}),
+            **_facts_fingerprint(facts),
         },
     )
     receipt_id = create_receipts.claim(
@@ -223,7 +244,12 @@ def create_wish_once(
         return WishCreateResult(wish, created=False)
 
     wish = create_wish(
-        session, context, title=normalized_title, description=normalized_description, tags=tags
+        session,
+        context,
+        title=normalized_title,
+        description=normalized_description,
+        tags=tags,
+        facts=facts,
     )
     create_receipts.attach(session, receipt_id, wish.id)
     return WishCreateResult(wish, created=True)
@@ -272,6 +298,7 @@ def repeat_wish_once(
             title=proposal_title,
             description=proposal_description,
             tags=proposal_tags,
+            facts=source.payload.facts,
             repeat_of=source,
         )
         return WishCreateResult(wish, created=True)
@@ -313,6 +340,7 @@ def repeat_wish_once(
         title=proposal_title,
         description=proposal_description,
         tags=proposal_tags,
+        facts=source.payload.facts,
         repeat_of=source,
     )
     create_receipts.attach(session, receipt_id, wish.id)
@@ -337,6 +365,7 @@ def update_wish(
     title: str | None = None,
     description: str | None = None,
     tags: list[str] | None = None,
+    facts: WishFacts | None = None,
 ) -> Wish:
     """Correct authored Wish content.
 
@@ -355,6 +384,7 @@ def update_wish(
             if "description" in changed_fields
             else wish.payload.description,
             "tags": tags if tags is not None else wish.payload.tags,
+            "facts": stored_facts(facts) if "facts" in changed_fields else wish.payload.facts,
         }
     )
 
@@ -400,7 +430,9 @@ def complete_direct_wish(
 
     This is deliberately a dedicated lifecycle command instead of a writable
     ``status`` field. A Wish that has entered the Plan lifecycle remains owned
-    by that lifecycle, including completion of its originating Plan.
+    by that lifecycle, including completion of its originating Plan. A Plan that
+    rests with the Wish stays with it unchanged: without a date nobody can say
+    that the couple experienced it, and nothing is deleted silently.
     """
     wish = lock_visible(session, context, wish_id)
     _ensure_expected_version(wish, expected_version)
@@ -474,7 +506,7 @@ def plan_completed(session: Session, wish: Wish, actor_id: UUID) -> None:
 
 
 def plan_returned(session: Session, wish: Wish, actor_id: UUID) -> None:
-    """Apply ``PLANNED -> OPEN`` only from originating-plan return-to-wish.
+    """Apply ``PLANNED -> OPEN`` when the Plan rests, is unlinked or deleted.
 
     The wish deliberately receives no content back from the plan (M3-D03).
     Plan title and description may have diverged; copying either silently into
@@ -486,6 +518,9 @@ def plan_returned(session: Session, wish: Wish, actor_id: UUID) -> None:
             WISH_STATUS_TRANSITION_INVALID,
         )
     wish.status = WishStatus.OPEN.value
+    # An acceptance receipt of the ended lifecycle must not answer a later
+    # proposal for the reopened Wish. Deleting the Plan used to cascade to it.
+    session.execute(delete(WishDateProposal).where(WishDateProposal.wish_id == wish.id))
     _flush(session)
     record_event(session, wish, actor_id, EventType.WISH_REOPENED)
     _flush(session)
@@ -502,6 +537,9 @@ def _ensure_deletable(session: Session, wish: Wish) -> None:
     | ``PLANNED``   | no               | ``WISH_PLAN_STATE_CONFLICT`` |
     | ``COMPLETED`` | yes              | ``WISH_HAS_COMPLETED_PLAN``  |
     | ``COMPLETED`` | no               | allowed                      |
+
+    A resting Plan does not appear here: the query leaves it out, and
+    ``delete_wish`` requires its version before it goes with the Wish.
 
     The two ``WISH_PLAN_STATE_CONFLICT`` rows describe states that should never
     occur. They still become a domain conflict rather than a 500 so the
@@ -548,11 +586,26 @@ def delete_wish(
     wish_id: UUID | str,
     *,
     expected_version: int,
+    resting_plan_version: int | None = None,
 ) -> None:
     wish = lock_visible(session, context, wish_id)
     _ensure_expected_version(wish, expected_version)
     _ensure_deletable(session, wish)
     actor_id = context.account_id
+    rest = resting.find(session, wish.id, lock=True)
+    if rest is not None:
+        # A client that does not name the resting Plan must not delete it silently.
+        if resting_plan_version is None:
+            raise ConflictError(
+                "A resting plan belongs to this wish and would be deleted with it.",
+                WISH_HAS_RESTING_PLAN,
+            )
+        if rest.version != resting_plan_version:
+            raise ConflictError(
+                "The resting plan was changed since it was loaded.",
+                ErrorCode.RESOURCE_VERSION_CONFLICT,
+            )
+        resting.remove(session, context, rest)
     session.delete(wish)
     _flush(session)
     record_event(session, wish, actor_id, EventType.WISH_DELETED)

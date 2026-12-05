@@ -82,10 +82,16 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-
-.memory-tag-link:is(:hover, :active) {
+.memory-tag-link:is(:active) {
   background: var(--color-brand-surface);
   color: var(--color-brand-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .memory-tag-link:hover {
+    background: var(--color-brand-surface);
+    color: var(--color-brand-text);
+  }
 }
 
 .memory-tag-link:focus-visible {

@@ -18,10 +18,12 @@ from eimir.api.errors import problem_responses
 from eimir.api.idempotency import IdempotencyKey
 from eimir.api.schema import ApiModel, AuthorSummary, ResourceCapabilities
 from eimir.core.context_tags import ContextTags, unique_tags
+from eimir.places.previews import PlacePreview
 from eimir.plans.models import PlanStatus
 from eimir.wishes import concealment, date_proposals, reminders, service
 from eimir.wishes.journey import NO_JOURNEY, WishJourney, journey_for, journeys_for
-from eimir.wishes.models import Wish, WishStatus
+from eimir.wishes.models import Wish, WishCost, WishDuration, WishFacts, WishPlace, WishStatus
+from eimir.wishes.photos import memory_photos
 
 router = APIRouter(tags=["wishes"])
 
@@ -31,6 +33,33 @@ ETAG_HEADERS = {
         "schema": {"type": "string"},
     }
 }
+
+
+class WishQuickFacts(ApiModel):
+    """Optional quick facts of a Wish (#2593). Each one is optional; an absent or
+    null fact means "not known yet". Clients match them against the guided
+    questions; the server never filters by them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    duration: WishDuration | None = Field(
+        default=None,
+        description="Rough time: up to 30 minutes, up to 60 minutes, or longer.",
+    )
+    place: WishPlace | None = Field(default=None, description="At home or out.")
+    cost: WishCost | None = Field(
+        default=None,
+        description="Rough cost for both: free, up to 10 EUR, up to 20 EUR, or more.",
+    )
+
+    def domain(self) -> WishFacts:
+        return WishFacts(duration=self.duration, place=self.place, cost=self.cost)
+
+    @classmethod
+    def of(cls, facts: WishFacts | None) -> WishQuickFacts:
+        if facts is None:
+            return cls()
+        return cls(duration=facts.duration, place=facts.place, cost=facts.cost)
 
 
 class WishCreate(ApiModel):
@@ -47,6 +76,7 @@ class WishCreate(ApiModel):
     title: str
     description: str | SkipJsonSchema[None] = None
     tags: ContextTags = Field(default_factory=list)
+    facts: WishQuickFacts | SkipJsonSchema[None] = None
 
     _unique_tags = field_validator("tags")(unique_tags)
 
@@ -110,6 +140,10 @@ class WishUpdate(ApiModel):
     title: str | SkipJsonSchema[None] = None
     description: str | None = None
     tags: ContextTags | SkipJsonSchema[None] = None
+    facts: WishQuickFacts | None = Field(
+        default=None,
+        description="Replaces all facts when supplied; null clears them.",
+    )
 
     @field_validator("tags")
     @classmethod
@@ -149,6 +183,14 @@ class WishPlanReference(ApiModel):
     experienced_on: date | None
 
 
+class WishMemoryPhoto(ApiModel):
+    """A shared Memory's own photo, read through that Memory's authorized media route."""
+
+    moment_id: UUID
+    attachment_id: UUID
+    has_thumbnail: bool
+
+
 class WishDetail(ApiModel):
     id: UUID
     space_id: UUID
@@ -156,6 +198,13 @@ class WishDetail(ApiModel):
     title: str
     description: str | None = None
     tags: ContextTags = Field(default_factory=list)
+    facts: WishQuickFacts = Field(
+        default_factory=WishQuickFacts,
+        description=(
+            "Optional quick facts; a null fact is not known yet. Empty while the Wish "
+            "is hidden during a game."
+        ),
+    )
     status: WishStatus
     version: int
     created_at: datetime
@@ -183,8 +232,23 @@ class WishDetail(ApiModel):
     )
     has_memory: bool = Field(
         description=(
-            "Whether a Memory is linked to this PLANNED or COMPLETED Wish or to "
-            "its originating Plan; always false for OPEN Wishes."
+            "Whether a readable Memory, shared HeartMoment or Milestone is linked "
+            "to this PLANNED or COMPLETED Wish or to its originating Plan; always "
+            "false for OPEN Wishes."
+        ),
+    )
+    has_resting_plan: bool = Field(
+        default=False,
+        description=(
+            "A Plan rests with this Wish; `GET .../resting-plan` returns it. Older clients "
+            "ignore this and see an ordinary Wish."
+        ),
+    )
+    memory_photo: WishMemoryPhoto | None = Field(
+        default=None,
+        description=(
+            "Photo of the shared Memory linked to this COMPLETED Wish or to its originating "
+            "Plan: the newest one with a ready, non-sensitive photo. Only the list fills it."
         ),
     )
     hidden_during_game: bool = Field(
@@ -462,6 +526,7 @@ def wish_detail(
     creator: AuthorSummary | None = None,
     journey: WishJourney | None = None,
     hidden: frozenset[UUID] | None = None,
+    photo: PlacePreview | None = None,
 ) -> WishDetail:
     if creator is None:
         creator = resolve_author_summary(session, wish.owner_id, resource="Wish creator")
@@ -479,6 +544,7 @@ def wish_detail(
         title=wish.payload.title,
         description=wish.payload.description,
         tags=wish.payload.tags,
+        facts=WishQuickFacts.of(wish.payload.facts),
         status=WishStatus(wish.status),
         version=wish.version,
         created_at=wish.created_at,
@@ -510,6 +576,16 @@ def wish_detail(
             else None
         ),
         has_memory=journey.has_memory,
+        has_resting_plan=journey.has_resting_plan,
+        memory_photo=(
+            WishMemoryPhoto(
+                moment_id=photo.moment_id,
+                attachment_id=photo.attachment_id,
+                has_thumbnail=photo.has_thumbnail,
+            )
+            if photo is not None
+            else None
+        ),
     )
 
 
@@ -546,6 +622,7 @@ def create_wish(
         title=body.title,
         description=body.description,
         tags=body.tags,
+        facts=body.facts.domain() if body.facts is not None else None,
     )
     if not result.created:
         response.status_code = http_status.HTTP_200_OK
@@ -576,6 +653,12 @@ def list_wishes(
     creators = resolve_author_summaries(session, {wish.owner_id for wish in page.items})
     journeys = journeys_for(session, authorization, page.items)
     hidden = concealment.hidden_wish_ids(session, authorization)
+    photos = memory_photos(
+        session,
+        authorization,
+        [wish for wish in page.items if wish.id not in hidden],
+        journeys,
+    )
     return WishPage(
         items=[
             wish_detail(
@@ -585,6 +668,7 @@ def list_wishes(
                 creator=creators.get(wish.owner_id),
                 journey=journeys.get(wish.id, NO_JOURNEY),
                 hidden=hidden,
+                photo=photos.get(wish.id),
             )
             for wish in page.items
         ],
@@ -702,6 +786,7 @@ def update_wish(
         title=body.title,
         description=body.description,
         tags=body.tags,
+        facts=body.facts.domain() if body.facts is not None else None,
     )
     response.headers["ETag"] = etag_for(wish.version)
     return wish_detail(session, authorization, wish)
@@ -719,11 +804,23 @@ def delete_wish(
     session: DbSession,
     expected_version: IfMatchVersion,
     wish_id: Annotated[str, Path(alias="wishId")],
+    resting_plan_version: Annotated[
+        int | SkipJsonSchema[None],
+        Query(
+            alias="restingPlanVersion",
+            ge=1,
+            description=(
+                "Required when a Plan rests with the Wish: the version of that Plan, "
+                "which is deleted with it."
+            ),
+        ),
+    ] = None,
 ) -> Response:
     service.delete_wish(
         session,
         authorization,
         wish_id,
         expected_version=expected_version,
+        resting_plan_version=resting_plan_version,
     )
     return Response(status_code=http_status.HTTP_204_NO_CONTENT)

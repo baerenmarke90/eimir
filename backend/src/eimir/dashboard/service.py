@@ -18,15 +18,22 @@ from sqlalchemy import Date, and_, case, cast, exists, extract, func, or_, selec
 from sqlalchemy.orm import InstrumentedAttribute, Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from eimir.attachments.binding import BoundAttachment, attachments_of_memories, cover_of
+from eimir.attachments.binding import (
+    BoundAttachment,
+    attachments_of_memories,
+    attachments_of_milestones,
+    cover_of,
+)
 from eimir.attachments.models import AttachmentStatus, MediaType
 from eimir.authorization import AuthorizationContext, PrivacyClass, readable
 from eimir.chapters.models import Chapter
 from eimir.collections.models import Collection
 from eimir.core import clock
 from eimir.engagement import thinking
+from eimir.heart_moments import media as heart_moment_media
 from eimir.heart_moments.models import HeartMoment
 from eimir.identity.models import Account
+from eimir.memories import concealment as memory_concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.people.models import DateRepeat, ImportantDate, RelatedPerson
@@ -46,6 +53,9 @@ from eimir.wishes.models import Wish
 SECTION_LIMIT = 8
 MAX_RECOGNITION_TEXT = 160
 KEEPSAKE_SCAN_LIMIT = 50
+# The newest moment, and one more for each place the page may already show it
+# (an incoming experience, the rediscovery).
+KEEPSAKE_CANDIDATES = 3
 RETROSPECTIVE_FALLBACK_MIN_AGE_DAYS = 30
 RETROSPECTIVE_SCAN_LIMIT = 50
 
@@ -105,6 +115,14 @@ class DashboardItem:
     preview_has_thumbnail: bool = False
     gallery: tuple[DashboardMedia, ...] = ()
     """Keepsake only: ready, non-sensitive photos and clips, at least two."""
+    heart_moment_preview: DashboardMedia | None = None
+    """Keepsake only: the non-sensitive picture of a heart moment.
+
+    ``preview_attachment_id`` stays a picture of a memory: clients that predate
+    this field read every preview with the memory as its parent.
+    """
+    milestone_preview: DashboardMedia | None = None
+    """Keepsake only: the non-sensitive picture of a milestone, for the same reason."""
     concealed: bool = False
     """Only the list title may show: a discreet Plan (#1790 F3)."""
 
@@ -135,7 +153,10 @@ def read_incoming_experience(
         StoryItemViewAggregate.last_viewed_at >= Memory.updated_at,
     )
     memory = session.execute(
-        readable(Memory, authorization)
+        memory_concealment.exclude(
+            readable(Memory, authorization),
+            memory_concealment.hidden_memory_ids(session, authorization),
+        )
         .where(
             Memory.owner_id == partner.id,
             Memory.experience_kind.is_not(None),
@@ -171,6 +192,7 @@ class DashboardView:
     relationship_duration: RelationshipDuration | None
     retrospective: DashboardItem | None
     keepsake: DashboardItem | None
+    keepsake_alternates: list[DashboardItem]
     upcoming: list[DashboardItem]
     recent_shared: list[DashboardItem]
     thinking_of_you_available_at: datetime | None
@@ -268,13 +290,17 @@ def read_dashboard(
         select(SpaceProfile).where(SpaceProfile.space_id == authorization.space_id)
     ).scalar_one_or_none()
 
+    # Moments an open game hides leave every Wir module until it is revealed (#2483).
+    hidden = memory_concealment.hidden_memory_ids(session, authorization)
+    keepsakes = _keepsakes(session, authorization, account.timezone, hidden)
     return DashboardView(
         space_id=authorization.space_id,
         viewer_local_date=today,
         partner=partner_summary(session, authorization),
         relationship_duration=relationship_duration_on(profile, today),
-        retrospective=_retrospective(session, authorization, today, account.timezone),
-        keepsake=_keepsake(session, authorization, account.timezone),
+        retrospective=_retrospective(session, authorization, today, account.timezone, hidden),
+        keepsake=keepsakes[0] if keepsakes else None,
+        keepsake_alternates=keepsakes[1:],
         upcoming=_upcoming(
             session,
             authorization,
@@ -283,7 +309,7 @@ def read_dashboard(
             instant,
             account.timezone,
         ),
-        recent_shared=_recent_shared(session, authorization, account.timezone),
+        recent_shared=_recent_shared(session, authorization, account.timezone, hidden),
         thinking_of_you_available_at=thinking.available_at(session, authorization),
     )
 
@@ -349,6 +375,7 @@ def _retrospective(
     authorization: AuthorizationContext,
     today: date,
     timezone_name: str,
+    hidden: frozenset[UUID] = frozenset(),
 ) -> DashboardItem | None:
     """Select one authorized historical moment for the existing Today slot.
 
@@ -368,7 +395,7 @@ def _retrospective(
     # One candidate per type, selected in PostgreSQL. Loading complete
     # histories into the API worker on every Dashboard read is unnecessary.
     memory = session.execute(
-        readable(Memory, authorization)
+        memory_concealment.exclude(readable(Memory, authorization), hidden)
         .where(_historic_same_day(memory_day, today))
         .order_by(memory_day.desc(), Memory.id)
         .limit(1)
@@ -386,7 +413,7 @@ def _retrospective(
                 DashboardItem(
                     type=DashboardItemType.MEMORY,
                     id=memory.id,
-                    title_or_text=bounded_text(memory.payload.title),
+                    title_or_text=bounded_text(memory.payload.label),
                     occurred_on=memory.happened_on,
                     created_at=memory.created_at,
                 ),
@@ -406,7 +433,7 @@ def _retrospective(
                 DashboardItem(
                     type=DashboardItemType.MILESTONE,
                     id=milestone.id,
-                    title_or_text=bounded_text(milestone.payload.title),
+                    title_or_text=bounded_text(milestone.payload.label),
                     occurred_on=milestone.happened_on,
                 ),
             )
@@ -428,7 +455,7 @@ def _retrospective(
                 DashboardItem(
                     type=DashboardItemType.HEART_MOMENT,
                     id=heart_moment.id,
-                    title_or_text=bounded_text(heart_moment.payload.text),
+                    title_or_text=bounded_text(heart_moment.payload.label),
                     occurred_on=heart_moment.happened_on,
                 ),
             )
@@ -457,6 +484,8 @@ def _retrospective(
             (HeartMoment, HeartMoment.happened_on, DashboardItemType.HEART_MOMENT),
         ):
             statement = readable(model, authorization).where(day_column < cutoff)
+            if model is Memory:
+                statement = memory_concealment.exclude(statement, hidden)
             if model is HeartMoment:
                 statement = statement.where(
                     HeartMoment.privacy_class == PrivacyClass.SPACE_SHARED.value
@@ -472,11 +501,7 @@ def _retrospective(
                         DashboardItem(
                             type=kind,
                             id=row.id,
-                            title_or_text=bounded_text(
-                                row.payload.text
-                                if isinstance(row, HeartMoment)
-                                else row.payload.title
-                            ),
+                            title_or_text=bounded_text(row.payload.label),
                             occurred_on=row.happened_on,
                             created_at=row.created_at,
                         ),
@@ -508,16 +533,27 @@ def _retrospective(
     return chosen
 
 
-def _keepsake(
+def _keepsakes(
     session: Session,
     authorization: AuthorizationContext,
     timezone_name: str,
-) -> DashboardItem | None:
-    """Find the Today Keepsake: the most recent readable Memory with a READY photo."""
+    hidden: frozenset[UUID] = frozenset(),
+) -> list[DashboardItem]:
+    """The newest shared moments for the Today Keepsake, newest first.
+
+    Memories, shared heart moments and milestones compete by the same recency
+    as the recently shared list, with or without a photo. The page may hold the
+    newest one elsewhere already (an incoming experience, the rediscovery), so
+    a few follow it: they are what the Keepsake shows instead.
+
+    A sensitive photo never appears there, not even covered. Another photo of
+    the same moment takes its place; a moment with only sensitive photos is
+    passed over.
+    """
     timezone_name = clock.resolve_zone(timezone_name).key
     memories = list(
         session.execute(
-            readable(Memory, authorization)
+            memory_concealment.exclude(readable(Memory, authorization), hidden)
             .order_by(
                 *_recent_content_order(Memory.happened_on, Memory.created_at, timezone_name),
                 Memory.id,
@@ -525,54 +561,125 @@ def _keepsake(
             .limit(KEEPSAKE_SCAN_LIMIT)
         ).scalars()
     )
-    if not memories:
-        return None
+    hearts = list(
+        session.execute(
+            readable(HeartMoment, authorization)
+            .where(HeartMoment.privacy_class == PrivacyClass.SPACE_SHARED.value)
+            .order_by(
+                *_recent_content_order(
+                    HeartMoment.happened_on, HeartMoment.created_at, timezone_name
+                ),
+                HeartMoment.id,
+            )
+            .limit(KEEPSAKE_SCAN_LIMIT)
+        ).scalars()
+    )
+    milestones = session.execute(
+        readable(Milestone, authorization)
+        .order_by(
+            *_recent_content_order(Milestone.happened_on, Milestone.created_at, timezone_name),
+            Milestone.id,
+        )
+        .limit(KEEPSAKE_CANDIDATES)
+    ).scalars()
 
-    galleries = attachments_of_memories(session, [memory.id for memory in memories])
+    candidates: list[DashboardItem] = []
+    milestone_rows = list(milestones)
+    milestone_media = attachments_of_milestones(session, [row.id for row in milestone_rows])
+    for milestone in milestone_rows:
+        # A milestone is a keepsake by itself; only an open picture is shown with it.
+        shown = _keepsake_pictures(
+            milestone_media[milestone.id], milestone.payload.selected_cover_attachment_id
+        )
+        candidates.append(
+            DashboardItem(
+                type=DashboardItemType.MILESTONE,
+                id=milestone.id,
+                title_or_text=bounded_text(milestone.payload.label),
+                occurred_on=milestone.happened_on,
+                created_at=milestone.created_at,
+                milestone_preview=shown[0] if shown else None,
+            )
+        )
+    memory_media = attachments_of_memories(session, [memory.id for memory in memories])
     for memory in memories:
-        preview_id = None
-        preview_sensitive = False
-        preview_has_thumbnail = False
-        for bound in galleries.get(memory.id, []):
-            if bound.attachment.status == AttachmentStatus.READY:
-                preview_id = bound.attachment.id
-                preview_sensitive = bound.attachment.payload.is_sensitive
-                preview_has_thumbnail = bound.attachment.has_thumbnail
-                break
-        if preview_id is not None:
-            return DashboardItem(
+        pictures = _keepsake_pictures(
+            memory_media.get(memory.id, []), memory.payload.selected_cover_attachment_id
+        )
+        if pictures is None:
+            continue
+        cover = pictures[0] if pictures else None
+        candidates.append(
+            DashboardItem(
                 type=DashboardItemType.MEMORY,
                 id=memory.id,
-                title_or_text=bounded_text(memory.payload.title),
+                title_or_text=bounded_text(memory.payload.label),
                 occurred_on=memory.happened_on,
                 created_at=memory.created_at,
-                preview_attachment_id=preview_id,
-                preview_is_sensitive=preview_sensitive,
-                preview_has_thumbnail=preview_has_thumbnail,
-                gallery=_keepsake_gallery(galleries.get(memory.id, [])),
+                preview_attachment_id=cover.attachment_id if cover else None,
+                preview_has_thumbnail=cover.has_thumbnail if cover else False,
+                gallery=_keepsake_gallery(pictures),
             )
-    return None
-
-
-def _keepsake_gallery(bound_attachments: list[BoundAttachment]) -> tuple[DashboardMedia, ...]:
-    """The photos and clips the Keepsake may rotate through.
-
-    Only ready, non-sensitive photos and clips qualify: sensitive media never
-    rotates on its own, and audio or documents are not pictures. A single usable
-    item is not a rotation, so the gallery is then empty and the Keepsake keeps
-    showing its one preview.
-    """
-    media = [
-        DashboardMedia(
-            attachment_id=bound.attachment.id,
-            media_type=MediaType(bound.attachment.media_type),
-            has_thumbnail=bound.attachment.has_thumbnail,
         )
+    heart_media = heart_moment_media.galleries(session, hearts)
+    for heart in hearts:
+        pictures = _keepsake_pictures(
+            heart_media.get(heart.id, []), heart.payload.selected_cover_attachment_id
+        )
+        if pictures is None:
+            continue
+        candidates.append(
+            DashboardItem(
+                type=DashboardItemType.HEART_MOMENT,
+                id=heart.id,
+                title_or_text=bounded_text(heart.payload.text),
+                occurred_on=heart.happened_on,
+                created_at=heart.created_at,
+                heart_moment_preview=pictures[0] if pictures else None,
+                gallery=_keepsake_gallery(pictures),
+            )
+        )
+    candidates.sort(key=lambda item: _recent_item_sort_key(item, timezone_name))
+    return candidates[:KEEPSAKE_CANDIDATES]
+
+
+def _keepsake_pictures(
+    bound_attachments: list[BoundAttachment], selected: UUID | None
+) -> list[DashboardMedia] | None:
+    """The photos and clips a moment may show, its cover first.
+
+    Only ready, non-sensitive photos and clips qualify; audio and documents are
+    not pictures. ``None`` means that every picture of the moment is sensitive.
+    """
+    pictures = [
+        bound
         for bound in bound_attachments
-        if bound.attachment.status == AttachmentStatus.READY
-        and bound.attachment.media_type in (MediaType.IMAGE.value, MediaType.VIDEO.value)
-        and not bound.attachment.payload.is_sensitive
-    ][:KEEPSAKE_GALLERY_LIMIT]
+        if bound.attachment.media_type in (MediaType.IMAGE.value, MediaType.VIDEO.value)
+        and bound.attachment.status != AttachmentStatus.DELETING.value
+    ]
+    open_pictures = [bound for bound in pictures if not bound.attachment.payload.is_sensitive]
+    if pictures and not open_pictures:
+        return None
+    cover = cover_of(open_pictures, selected)
+    ready = [
+        bound.attachment
+        for bound in open_pictures
+        if bound.attachment.status == AttachmentStatus.READY.value
+    ]
+    ready.sort(key=lambda attachment: cover is None or attachment.id != cover.id)
+    return [
+        DashboardMedia(
+            attachment_id=attachment.id,
+            media_type=MediaType(attachment.media_type),
+            has_thumbnail=attachment.has_thumbnail,
+        )
+        for attachment in ready
+    ]
+
+
+def _keepsake_gallery(pictures: list[DashboardMedia]) -> tuple[DashboardMedia, ...]:
+    """The pictures the Keepsake rotates through; a single one is no rotation."""
+    media = pictures[:KEEPSAKE_GALLERY_LIMIT]
     return tuple(media) if len(media) >= 2 else ()
 
 
@@ -760,13 +867,14 @@ def _recent_shared(
     session: Session,
     authorization: AuthorizationContext,
     timezone_name: str,
+    hidden: frozenset[UUID] = frozenset(),
 ) -> list[DashboardItem]:
     timezone_name = clock.resolve_zone(timezone_name).key
     candidates: list[DashboardItem] = []
 
     memories = list(
         session.execute(
-            readable(Memory, authorization)
+            memory_concealment.exclude(readable(Memory, authorization), hidden)
             .order_by(
                 *_recent_content_order(Memory.happened_on, Memory.created_at, timezone_name),
                 Memory.id,
@@ -791,7 +899,7 @@ def _recent_shared(
             DashboardItem(
                 type=DashboardItemType.MEMORY,
                 id=memory.id,
-                title_or_text=bounded_text(memory.payload.title),
+                title_or_text=bounded_text(memory.payload.label),
                 occurred_on=memory.happened_on,
                 created_at=memory.created_at,
                 preview_attachment_id=preview_id,
@@ -812,7 +920,7 @@ def _recent_shared(
             DashboardItem(
                 type=DashboardItemType.MILESTONE,
                 id=milestone.id,
-                title_or_text=bounded_text(milestone.payload.title),
+                title_or_text=bounded_text(milestone.payload.label),
                 occurred_on=milestone.happened_on,
                 created_at=milestone.created_at,
             )
@@ -831,7 +939,7 @@ def _recent_shared(
             DashboardItem(
                 type=DashboardItemType.HEART_MOMENT,
                 id=heart_moment.id,
-                title_or_text=bounded_text(heart_moment.payload.text),
+                title_or_text=bounded_text(heart_moment.payload.label),
                 occurred_on=heart_moment.happened_on,
                 created_at=heart_moment.created_at,
             )

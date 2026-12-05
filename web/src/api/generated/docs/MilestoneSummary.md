@@ -6,12 +6,17 @@
 
 Name | Type
 ------------ | -------------
+`attachment` | [AttachmentSummary](AttachmentSummary.md)
+`attachmentCount` | number
 `author` | [AuthorSummary](AuthorSummary.md)
 `capabilities` | [ResourceCapabilities](ResourceCapabilities.md)
 `createdAt` | Date
 `happenedOn` | Date
+`happenedUntil` | Date
+`hasVoiceNote` | boolean
 `id` | string
 `places` | [Array&lt;StoryPlaceSummary&gt;](StoryPlaceSummary.md)
+`selectedCoverAttachmentId` | string
 `title` | string
 
 ## Example
@@ -21,12 +26,17 @@ import type { MilestoneSummary } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "attachment": null,
+  "attachmentCount": null,
   "author": null,
   "capabilities": null,
   "createdAt": null,
   "happenedOn": null,
+  "happenedUntil": null,
+  "hasVoiceNote": null,
   "id": null,
   "places": null,
+  "selectedCoverAttachmentId": null,
   "title": null,
 } satisfies MilestoneSummary
 

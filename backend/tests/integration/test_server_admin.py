@@ -14,7 +14,7 @@ from eimir.administration.models import (
     InstanceAdministrationEvent,
 )
 from eimir.api.v1 import server_admin as server_admin_api
-from eimir.auth import passwords, recent_auth
+from eimir.auth import passwords
 from eimir.config import get_settings
 from eimir.core.clock import now
 from eimir.core.errors import ForbiddenError
@@ -72,19 +72,6 @@ def _admin(session):  # type: ignore[no-untyped-def]
     account = make_account(session, "Operator")
     _add_email(session, account, verified=True)
     return account, sign_in(session, account)
-
-
-def _grant_server_admin_action(session, account) -> None:  # type: ignore[no-untyped-def]
-    device_session = session.execute(
-        select(DeviceSession).where(DeviceSession.account_id == account.id)
-    ).scalar_one()
-    recent_auth.issue_grant(
-        session,
-        account,
-        device_session,
-        purpose=recent_auth.RecentAuthenticationPurpose.SERVER_ADMIN_ACTION,
-        method=recent_auth.RecentAuthenticationMethod.LOCAL_PASSWORD,
-    )
 
 
 def test_server_admin_endpoints_require_authentication(client) -> None:  # type: ignore[no-untyped-def]
@@ -573,8 +560,7 @@ def test_operator_email_verification_requires_exact_typed_confirmation(
     session,
     server_admin_allowlist,
 ) -> None:  # type: ignore[no-untyped-def]
-    admin, token = _admin(session)
-    _grant_server_admin_action(session, admin)
+    _, token = _admin(session)
     target = make_account(session, "Target")
     email = _add_email(session, target, email="target@example.test", verified=False)
 
@@ -604,8 +590,7 @@ def test_operator_assisted_recovery_reuses_normal_one_time_recovery_flow(
     session,
     server_admin_allowlist,
 ) -> None:  # type: ignore[no-untyped-def]
-    admin, admin_token = _admin(session)
-    _grant_server_admin_action(session, admin)
+    _, admin_token = _admin(session)
     target = accounts.create_account(
         session,
         display_name="Target",
@@ -694,7 +679,6 @@ def test_server_admin_delete_account_success(
     monkeypatch,
 ) -> None:  # type: ignore[no-untyped-def]
     admin, admin_token = _admin(session)
-    _grant_server_admin_action(session, admin)
 
     journal_file = tmp_path / "deletions.journal"
     journal = DeletionJournal.initialize(journal_file, instance_id=uuid4())
@@ -769,15 +753,76 @@ def test_server_admin_delete_account_success(
     assert detail_json["deletionAcceptedAt"] is not None
     assert detail_json["disabledAt"] is not None
 
-    # Account Directory list reflection
+    # Account Directory list reflection: only the explicit filter lists the tombstone.
+    for status_filter in ("all", "active", "suspended"):
+        hidden_res = client.get(
+            f"/api/v1/server-admin/accounts?query={target_email.email}&status={status_filter}",
+            headers=auth(admin_token),
+        )
+        assert hidden_res.status_code == 200
+        assert hidden_res.json()["total"] == 0
     list_res = client.get(
-        f"/api/v1/server-admin/accounts?query={target_email.email}",
+        f"/api/v1/server-admin/accounts?query={target_email.email}&status=deleted",
         headers=auth(admin_token),
     )
     assert list_res.status_code == 200
     items = list_res.json()["items"]
     assert len(items) == 1
     assert items[0]["deletionStatus"] == "PENDING"
+
+
+def test_server_admin_rejects_operator_actions_on_a_deleted_account(
+    client,
+    session,
+    server_admin_allowlist,
+    tmp_path,
+    monkeypatch,
+) -> None:  # type: ignore[no-untyped-def]
+    _, admin_token = _admin(session)
+    journal = DeletionJournal.initialize(tmp_path / "deletions.journal", instance_id=uuid4())
+    monkeypatch.setattr(deletion_self_service, "_configured_journal", lambda: journal)
+    target = accounts.create_account(
+        session,
+        display_name="Deleted Target",
+        email="deleted-target@example.test",
+        password_hash=passwords.hash_password("old-password-value"),
+    )
+    target_email = session.execute(
+        select(AccountEmail).where(AccountEmail.account_id == target.id)
+    ).scalar_one()
+
+    deleted = client.post(
+        f"/api/v1/server-admin/accounts/{target.id}/deletion",
+        headers=auth(admin_token),
+        json={"confirmation": f"DELETE {target_email.email}"},
+    )
+    assert deleted.status_code == 200
+
+    base = f"/api/v1/server-admin/accounts/{target.id}"
+    attempts = [
+        client.put(f"{base}/suspension", headers=auth(admin_token), json={"suspended": False}),
+        client.put(f"{base}/suspension", headers=auth(admin_token), json={"suspended": True}),
+        client.post(f"{base}/sessions/revoke", headers=auth(admin_token)),
+        client.post(f"{base}/recovery/operator", headers=auth(admin_token)),
+        client.post(f"{base}/recovery/email", headers=auth(admin_token)),
+        client.post(f"{base}/email-verification/request", headers=auth(admin_token)),
+        client.post(
+            f"{base}/emails/{target_email.id}/verify",
+            headers=auth(admin_token),
+            json={"confirmationEmail": target_email.email},
+        ),
+    ]
+    for response in attempts:
+        assert response.status_code == 422, response.request.url
+        assert response.json()["code"] == "SERVER_ADMIN_ACCOUNT_DELETED"
+
+    session.expire_all()
+    # The fail-closed tombstone survives every attempt (#520).
+    assert session.get(Account, target.id).disabled_at is not None
+    detail = client.get(base, headers=auth(admin_token)).json()
+    assert detail["deletionStatus"] == "PENDING"
+    assert detail["deletionCompletedAt"] is None
+    assert detail["deletionFailedAt"] is None
 
 
 def test_server_admin_delete_account_idempotent_retry(
@@ -787,8 +832,7 @@ def test_server_admin_delete_account_idempotent_retry(
     tmp_path,
     monkeypatch,
 ) -> None:  # type: ignore[no-untyped-def]
-    admin, admin_token = _admin(session)
-    _grant_server_admin_action(session, admin)
+    _, admin_token = _admin(session)
 
     journal_file = tmp_path / "deletions.journal"
     journal = DeletionJournal.initialize(journal_file, instance_id=uuid4())
@@ -829,8 +873,7 @@ def test_server_admin_delete_account_accepts_target_id_or_email(
     tmp_path,
     monkeypatch,
 ) -> None:  # type: ignore[no-untyped-def]
-    admin, admin_token = _admin(session)
-    _grant_server_admin_action(session, admin)
+    _, admin_token = _admin(session)
 
     journal_file = tmp_path / "deletions.journal"
     journal = DeletionJournal.initialize(journal_file, instance_id=uuid4())
@@ -874,8 +917,7 @@ def test_server_admin_delete_account_rejects_confirmation_mismatch(
     tmp_path,
     monkeypatch,
 ) -> None:  # type: ignore[no-untyped-def]
-    admin, admin_token = _admin(session)
-    _grant_server_admin_action(session, admin)
+    _, admin_token = _admin(session)
 
     target = make_account(session, "Mismatch Target")
     _add_email(session, target, email="mismatch@example.test", verified=True)
@@ -889,31 +931,12 @@ def test_server_admin_delete_account_rejects_confirmation_mismatch(
     assert response.json()["code"] == "SERVER_ADMIN_CONFIRMATION_MISMATCH"
 
 
-def test_server_admin_delete_account_requires_recent_auth(
-    client,
-    session,
-    server_admin_allowlist,
-) -> None:  # type: ignore[no-untyped-def]
-    _, admin_token = _admin(session)
-    target = make_account(session, "Target")
-    email = _add_email(session, target, email="target@example.test", verified=True)
-
-    response = client.post(
-        f"/api/v1/server-admin/accounts/{target.id}/deletion",
-        headers=auth(admin_token),
-        json={"confirmation": f"DELETE {email.email}"},
-    )
-    assert response.status_code == 403
-    assert response.json()["code"] == recent_auth.RecentAuthenticationErrorCode.REQUIRED
-
-
 def test_server_admin_cannot_delete_self(
     client,
     session,
     server_admin_allowlist,
 ) -> None:  # type: ignore[no-untyped-def]
     admin, admin_token = _admin(session)
-    _grant_server_admin_action(session, admin)
 
     response = client.post(
         f"/api/v1/server-admin/accounts/{admin.id}/deletion",
@@ -938,7 +961,6 @@ def test_server_admin_cannot_delete_last_active_verified_admin(
     admin1 = make_account(session, "Admin 1")
     _add_email(session, admin1, email=admin1_email, verified=True)
     sign_in(session, admin1)
-    _grant_server_admin_action(session, admin1)
 
     # Admin 2 (also active and verified)
     admin2 = make_account(session, "Admin 2")
@@ -950,7 +972,6 @@ def test_server_admin_cannot_delete_last_active_verified_admin(
 
     # Admin 2 signs in
     sign_in(session, admin2)
-    _grant_server_admin_action(session, admin2)
 
     # Temporarily enable admin1 just to issue the call
     admin1.disabled_at = None
@@ -980,7 +1001,6 @@ def test_server_admin_cannot_delete_last_active_verified_admin(
     admin3 = make_account(session, "Admin 3")
     _add_email(session, admin3, email=admin3_email, verified=True)
     sign_in(session, admin3)
-    _grant_server_admin_action(session, admin3)
 
     admin3.disabled_at = now()
     session.flush()
@@ -1005,8 +1025,7 @@ def test_server_admin_cannot_delete_demo_account(
     server_admin_allowlist,
     monkeypatch,
 ) -> None:  # type: ignore[no-untyped-def]
-    admin, admin_token = _admin(session)
-    _grant_server_admin_action(session, admin)
+    _, admin_token = _admin(session)
 
     target = make_account(session, "Demo Target")
     email = _add_email(session, target, email="demo-target@example.test", verified=True)
@@ -1181,3 +1200,214 @@ def test_unified_privileged_audit_filters_deletion_outcomes(
     assert failed.status_code == 200
     assert failed.json()["total"] == 1
     assert failed.json()["items"][0]["targetAccountId"] == str(target.id)
+
+
+# --- Situation attention lists (ServerAdmin redesign part 1) -----------------
+
+_FREE_QUOTA = 100
+_PREMIUM_QUOTA = 1_000
+
+
+def _quota_settings(monkeypatch, deployment):  # type: ignore[no-untyped-def]
+    from eimir.config import Deployment
+
+    settings = get_settings().model_copy(
+        update={
+            "deployment": Deployment(deployment),
+            "storage_quota_free_bytes": _FREE_QUOTA,
+            "storage_quota_premium_bytes": _PREMIUM_QUOTA,
+        }
+    )
+    monkeypatch.setattr(server_admin_api, "get_runtime_settings", lambda: settings)
+    monkeypatch.setattr("eimir.attachments.quota.get_settings", lambda: settings)
+    return settings
+
+
+def _stored(session, account, space, size: int):  # type: ignore[no-untyped-def]
+    from eimir.attachments.models import (
+        Attachment,
+        AttachmentPayload,
+        AttachmentStatus,
+        MediaType,
+    )
+
+    attachment = Attachment(
+        space_id=space.id,
+        owner_id=account.id,
+        privacy_class="OWNER_ONLY",
+        status=AttachmentStatus.READY.value,
+        media_type=MediaType.IMAGE.value,
+        declared_mime_type="image/jpeg",
+        declared_size=size,
+        mime_type="image/jpeg",
+        size=size,
+        ready_at=now(),
+        payload=AttachmentPayload(original_name="photo.jpg"),
+    )
+    session.add(attachment)
+    session.flush()
+
+
+def _admin_grant(
+    session, space, *, until, status="ACTIVE", source="ADMIN_GRANT", capabilities=None
+):  # type: ignore[no-untyped-def]
+    from eimir.entitlements.models import EntitlementSourceType, EntitlementStatus
+    from eimir.entitlements.service import record_grant
+
+    return record_grant(
+        session,
+        space_id=space.id,
+        source_type=EntitlementSourceType(source),
+        status=EntitlementStatus(status),
+        effective_from=now() - timedelta(days=30),
+        effective_until=until,
+        capabilities=capabilities,
+    )
+
+
+def test_overview_lists_spaces_near_cloud_quota(
+    client, session, server_admin_allowlist, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    _quota_settings(monkeypatch, "cloud")
+    _, token = _admin(session)
+    owner = make_account(session, "Owner")
+    near = make_space(session, owner)
+    calm = make_space(session, make_account(session, "Calm"))
+    _stored(session, owner, near, 90)
+    _stored(session, owner, calm, 50)
+
+    payload = client.get("/api/v1/server-admin/overview", headers=auth(token)).json()
+
+    assert payload["storagePressureCount"] == 1
+    assert payload["storagePressure"] == [
+        {"spaceId": str(near.id), "usedBytes": 90, "quotaBytes": _FREE_QUOTA}
+    ]
+    assert "storage_quota_pressure" in payload["warningCodes"]
+
+
+def test_overview_storage_pressure_respects_premium_quota(
+    client, session, server_admin_allowlist, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    _quota_settings(monkeypatch, "cloud")
+    _, token = _admin(session)
+    owner = make_account(session, "Owner")
+    premium = make_space(session, owner)
+    _stored(session, owner, premium, 90)
+    _admin_grant(session, premium, until=None, capabilities=["storage.cloud_quota_50gb"])
+
+    payload = client.get("/api/v1/server-admin/overview", headers=auth(token)).json()
+
+    assert payload["storagePressureCount"] == 0
+    assert payload["storagePressure"] == []
+
+
+def test_overview_storage_pressure_is_empty_on_self_hosted(
+    client, session, server_admin_allowlist, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    _quota_settings(monkeypatch, "self_hosted")
+    _, token = _admin(session)
+    owner = make_account(session, "Owner")
+    _stored(session, owner, make_space(session, owner), 90)
+
+    payload = client.get("/api/v1/server-admin/overview", headers=auth(token)).json()
+
+    assert payload["storagePressureCount"] == 0
+    assert payload["storagePressure"] == []
+    assert "storage_quota_pressure" not in payload["warningCodes"]
+
+
+def test_overview_lists_admin_grants_expiring_within_seven_days(
+    client, session, server_admin_allowlist
+) -> None:  # type: ignore[no-untyped-def]
+    _, token = _admin(session)
+    owner = make_account(session, "Owner")
+    soon = make_space(session, owner)
+    expiring = _admin_grant(session, soon, until=now() + timedelta(days=3))
+    _admin_grant(session, make_space(session, owner), until=now() + timedelta(days=8))
+    _admin_grant(session, make_space(session, owner), until=now() - timedelta(days=1))
+    _admin_grant(
+        session, make_space(session, owner), until=now() + timedelta(days=3), status="REVOKED"
+    )
+    _admin_grant(
+        session, make_space(session, owner), until=now() + timedelta(days=3), source="GOOGLE_PLAY"
+    )
+
+    payload = client.get("/api/v1/server-admin/overview", headers=auth(token)).json()
+
+    assert payload["expiringAdminGrantCount"] == 1
+    [item] = payload["expiringAdminGrants"]
+    assert item["spaceId"] == str(soon.id)
+    assert item["grantId"] == str(expiring.id)
+    assert "admin_grants_expiring" in payload["warningCodes"]
+
+
+def test_overview_attention_lists_are_capped_at_five(
+    client, session, server_admin_allowlist, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    _quota_settings(monkeypatch, "cloud")
+    _, token = _admin(session)
+    owner = make_account(session, "Owner")
+    for index in range(7):
+        space = make_space(session, make_account(session, f"Owner {index}"))
+        _stored(session, owner, space, 86 + index)
+        # The gift sits on another Space: a Premium grant would lift the quota.
+        gifted = make_space(session, make_account(session, f"Gifted {index}"))
+        _admin_grant(session, gifted, until=now() + timedelta(days=1 + index % 6))
+
+    payload = client.get("/api/v1/server-admin/overview", headers=auth(token)).json()
+
+    assert payload["storagePressureCount"] == 7
+    assert len(payload["storagePressure"]) == 5
+    assert payload["storagePressure"][0]["usedBytes"] == 92
+    assert payload["expiringAdminGrantCount"] == 7
+    assert len(payload["expiringAdminGrants"]) == 5
+
+
+def _stub_plugins(monkeypatch, capabilities):  # type: ignore[no-untyped-def]
+    from eimir.plugins import loader
+
+    class Stub:
+        name = "stub"
+
+        def capabilities(self) -> frozenset[str]:
+            return frozenset(capabilities)
+
+    monkeypatch.setattr(loader, "_loaded", loader.LoadedPlugins((Stub(),)))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("deployment", "provided", "expected"),
+    [
+        ("cloud", ["gift_codes.operator"], True),
+        ("self_hosted", ["gift_codes.operator"], False),
+        ("cloud", [], False),
+    ],
+)
+def test_overview_pro_area_available(
+    client, session, server_admin_allowlist, monkeypatch, deployment, provided, expected
+) -> None:  # type: ignore[no-untyped-def]
+    _, token = _admin(session)
+    _quota_settings(monkeypatch, deployment)
+    _stub_plugins(monkeypatch, provided)
+
+    payload = client.get("/api/v1/server-admin/overview", headers=auth(token)).json()
+
+    assert payload["proAreaAvailable"] is expected
+
+
+def test_expiring_gifts_ignore_space_extended_by_later_grant(
+    client, session, server_admin_allowlist
+) -> None:  # type: ignore[no-untyped-def]
+    _, token = _admin(session)
+    owner = make_account(session, "Owner")
+    extended = make_space(session, owner)
+    _admin_grant(session, extended, until=now() + timedelta(days=3))
+    _admin_grant(session, extended, until=now() + timedelta(days=90), source="GOOGLE_PLAY")
+    only_gift = make_space(session, owner)
+    gift = _admin_grant(session, only_gift, until=now() + timedelta(days=3))
+
+    payload = client.get("/api/v1/server-admin/overview", headers=auth(token)).json()
+
+    assert payload["expiringAdminGrantCount"] == 1
+    [item] = payload["expiringAdminGrants"]
+    assert item["grantId"] == str(gift.id)

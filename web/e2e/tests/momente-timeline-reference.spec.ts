@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import storyProducts from '../../src/i18n/locales/storyProducts';
-import taskSheets from '../../src/i18n/locales/taskSheets';
 import AxeBuilder from '../support/axe';
 import { pinDiaryLayout } from '../support/diaryLayout';
 import { waitForSettledMotion } from '../support/settledMotion';
@@ -17,12 +16,15 @@ test.beforeEach(async ({ page }) => {
   await pinDiaryLayout(page, 'compact');
 });
 
-const SELF_ATTRIBUTION = de.story.byAuthor.replace(
-  '{{author}}',
+// "by <author>", the part every provenance line shares.
+const ATTRIBUTION =
+  storyProducts.heartMomentProduct.provenanceCompact.split(' · ')[0];
+const SELF_ATTRIBUTION = ATTRIBUTION.replace(
+  '{{author, firstName}}',
   de.story.authorSelf,
 );
-const ME_ATTRIBUTION = de.story.byAuthor.replace(
-  '{{author}}',
+const ME_ATTRIBUTION = ATTRIBUTION.replace(
+  '{{author, firstName}}',
   ME.displayName.replace(/ .*/u, ''),
 );
 
@@ -94,7 +96,7 @@ async function expectCompactCommentHandoff(page: Page): Promise<void> {
     exact: true,
   });
   const cancelButton = panel.getByRole('button', {
-    name: storyProducts.comments.cancel,
+    name: de.common.cancel,
     exact: true,
   });
   const action = inline
@@ -148,9 +150,6 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     await expect(
       page.getByRole('heading', { name: 'Momente', level: 1 }),
     ).toBeVisible();
-    // The content-first diary no longer repeats its heading in an intro sentence.
-    await expect(page.getByText(de.story.timelineIntro)).toHaveCount(0);
-
     const markers = page.locator('.story-timeline-marker');
     await expect(markers).toHaveCount(5);
 
@@ -216,7 +215,7 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     );
     const browseSheet = await openDiaryOptions(page);
     await browseSheet
-      .getByRole('button', { name: taskSheets.close, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(browseSheet).not.toBeVisible();
 
@@ -377,7 +376,7 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     );
     const browseSheet = await openDiaryOptions(page);
     await browseSheet
-      .getByRole('button', { name: taskSheets.close, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(browseSheet).not.toBeVisible();
 
@@ -448,7 +447,7 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     );
     const browseSheet = await openDiaryOptions(page);
     await browseSheet
-      .getByRole('button', { name: taskSheets.close, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(browseSheet).not.toBeVisible();
 
@@ -756,8 +755,6 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     await expect(
       page.getByRole('heading', { name: de.story.timelineTitle, level: 1 }),
     ).toBeVisible();
-    // The content-first diary no longer repeats its heading in an intro sentence.
-    await expect(page.getByText(de.story.timelineIntro)).toHaveCount(0);
     await expect(page.locator('.story-timeline-toolbar')).toHaveCount(0);
     await expect(page.locator('.momente-hero-highlight')).toContainText(
       'Breakfast by the canal',

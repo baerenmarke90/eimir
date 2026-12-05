@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import copy from '../../src/i18n/locales/coupleExperiences';
-import m5s3 from '../../src/i18n/locales/m5s3';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
+import germanUi from '../../src/i18n/locales/de';
 import localizedFixture from '../fixtures/locales/de';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import {
@@ -16,7 +16,6 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
-import { pinDiaryLayout } from '../support/diaryLayout';
 
 // These checks describe the compact composition, not the Album default.
 test.beforeEach(async ({ page }) => {
@@ -101,16 +100,10 @@ test('the alphabet includes later API pages before showing the wish list', async
   await expect(page.locator('.planen-wish-list')).toHaveCount(0);
   release();
   await expect(page.locator('.planen-wish-copy > strong')).toHaveText([
-    'A calm evening',
     'Zoo',
+    'A calm evening',
   ]);
-  await expect(
-    page.getByText(
-      m5s3.overview.createdBy.replace('{{name}}', ME.displayName),
-      { exact: true },
-    ),
-  ).toHaveCount(0);
-  await captureScreenshot(page, info, 'wishes-complete-alphabet-390-light.png');
+  await captureScreenshot(page, info, 'wishes-complete-list-390-light.png');
   expect(unknown).toEqual([]);
 });
 
@@ -484,24 +477,15 @@ for (const [width, theme] of [
       page.getByRole('heading', { name: copy.history }),
     ).toBeVisible();
     const history = page.locator('.couple-experience-history-entry');
-    const answers = history.locator('.experience-answer-preview');
-    await expect(answers).toContainText([
-      fixture.partnerAnswer,
-      fixture.ownInitial,
-    ]);
+    const answers = history.locator('.experience-voice');
     await expect(answers).toHaveCount(2);
-    // #1775: both answers stand apart through author name and identity
-    // colour on one shared surface, not through nested answer boxes.
-    const colors = await history.evaluate((node) => ({
-      answers: Array.from(
-        node.querySelectorAll('.experience-answer-preview'),
-      ).map((answer) => getComputedStyle(answer).backgroundColor),
-      avatars: Array.from(
-        node.querySelectorAll('.experience-answer-avatar'),
-      ).map((avatar) => getComputedStyle(avatar).borderColor),
-    }));
-    expect(colors.answers).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
-    expect(colors.avatars[0]).not.toBe(colors.avatars[1]);
+    await expect(history).toContainText(fixture.partnerAnswer);
+    await expect(history).toContainText(fixture.ownInitial);
+    // Both texts stand next to each other in the colours of their people.
+    const colors = await answers.evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).backgroundColor),
+    );
+    expect(colors[0]).not.toBe(colors[1]);
     await history.scrollIntoViewIfNeeded();
     await captureScreenshot(
       page,
@@ -571,15 +555,13 @@ test('opening a current partner comment consumes only that event and moves it in
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   await page
     .locator('.composer-header')
-    .getByRole('button', { name: taskBoundary.back, exact: true })
+    .getByRole('button', { name: germanUi.common.back, exact: true })
     .click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(signal).toHaveCount(0);
-  await expect(
-    page.locator('.today-section-recent .activity-card'),
-  ).toHaveCount(1);
+  // The last activities live on Neues; Wir keeps no list of them.
+  await expect(page.locator('.today-section-recent')).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('.today-section-recent')).toBeVisible();
   await expect(signal).toHaveCount(0);
   await captureScreenshot(
     page,
@@ -589,8 +571,5 @@ test('opening a current partner comment consumes only that event and moves it in
   activities = [comment('second-comment'), ...activities];
   await page.reload();
   await expect(signal).toBeVisible();
-  // The new comment's Memory is featured as the signal, so the older comment
-  // on the same Memory is not repeated in the trace (#2063).
-  await expect(page.locator('.today-section-recent')).toHaveCount(0);
   expect(unknown).toEqual([]);
 });

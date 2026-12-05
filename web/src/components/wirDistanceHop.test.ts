@@ -30,9 +30,15 @@ beforeEach(() => {
       flight: 560,
       moment: 900,
       stagger: 60,
+      feedback: 120,
+      landing: 560,
+      landingDouble: 700,
+      tail: 140,
+      valueSettle: 420,
       enter: 'linear',
       standard: 'linear',
     },
+    track: (animation) => animation,
     dispose: vi.fn(),
   });
 });

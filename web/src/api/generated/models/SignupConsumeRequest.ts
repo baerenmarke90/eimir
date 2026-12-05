@@ -30,6 +30,12 @@ export interface SignupConsumeRequest {
      * @type {string}
      * @memberof SignupConsumeRequest
      */
+    claimId?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof SignupConsumeRequest
+     */
     deviceName?: string;
     /**
      * 
@@ -38,11 +44,23 @@ export interface SignupConsumeRequest {
      */
     displayName?: string | null;
     /**
+     * The client can ask the mailbox owner about Accounts that only noted this address. Without it, a separate Account is created as before.
+     * @type {boolean}
+     * @memberof SignupConsumeRequest
+     */
+    emailClaims?: boolean;
+    /**
      * 
      * @type {string}
      * @memberof SignupConsumeRequest
      */
     platform?: string;
+    /**
+     * 
+     * @type {boolean}
+     * @memberof SignupConsumeRequest
+     */
+    separateAccount?: boolean;
     /**
      * 
      * @type {string}
@@ -70,9 +88,12 @@ export function SignupConsumeRequestFromJSONTyped(json: any, ignoreDiscriminator
     return {
         
         'acceptedTermsVersion': json['acceptedTermsVersion'] === undefined ? undefined : json['acceptedTermsVersion'] === null ? null : json['acceptedTermsVersion'],
+        'claimId': json['claimId'] === undefined ? undefined : json['claimId'] === null ? null : json['claimId'],
         'deviceName': json['deviceName'] == null ? undefined : json['deviceName'],
         'displayName': json['displayName'] === undefined ? undefined : json['displayName'] === null ? null : json['displayName'],
+        'emailClaims': json['emailClaims'] == null ? undefined : json['emailClaims'],
         'platform': json['platform'] == null ? undefined : json['platform'],
+        'separateAccount': json['separateAccount'] == null ? undefined : json['separateAccount'],
         'token': json['token'],
     };
 }
@@ -89,9 +110,12 @@ export function SignupConsumeRequestToJSONTyped(value?: SignupConsumeRequest | n
     return {
         
         'acceptedTermsVersion': value['acceptedTermsVersion'],
+        'claimId': value['claimId'],
         'deviceName': value['deviceName'],
         'displayName': value['displayName'],
+        'emailClaims': value['emailClaims'],
         'platform': value['platform'],
+        'separateAccount': value['separateAccount'],
         'token': value['token'],
     };
 }

@@ -4,7 +4,6 @@ import {
   distanceBandWords,
   distanceStage,
   distanceUnitFor,
-  formatCloseBand,
   formatDistanceBand,
   isDistanceFresh,
   readPartnerDistanceLine,
@@ -196,39 +195,24 @@ describe('fine bands for two precise positions', () => {
     maxMeters,
   });
 
-  it('formats the three tiers in metres and kilometres', () => {
-    expect(formatCloseBand(close(0, 300), 'de', 'kilometer')).toEqual({
-      under: true,
-      value: '300 m',
-    });
-    expect(formatCloseBand(close(300, 1000), 'de', 'kilometer')).toEqual({
-      under: false,
-      value: '300 m–1 km',
-    });
-    expect(formatCloseBand(close(1000, 2000), 'de', 'kilometer')).toEqual({
-      under: false,
-      value: '1–2 km',
-    });
-    expect(formatCloseBand({ kind: 'NEARBY' }, 'de', 'kilometer')).toBeNull();
+  it('puts the three tiers into words, never finer than the band', () => {
+    expect(distanceBandWords(close(0, 300))).toBe('near');
+    expect(distanceBandWords(close(300, 1000))).toBe('fewSteps');
+    expect(distanceBandWords(close(1000, 2000))).toBe('shortWalk');
+    // Without bounds the widest close words apply.
+    expect(distanceBandWords({ kind: 'CLOSE' })).toBe('shortWalk');
   });
 
-  it('keeps converted miles and feet as coarse as the metre band', () => {
-    expect(formatCloseBand(close(0, 300), 'en', 'mile')?.value).toBe(
-      '1,000 ft',
-    );
-    expect(formatCloseBand(close(300, 1000), 'en', 'mile')?.value).toBe(
-      '1,000 ft–0.6 mi',
-    );
-    expect(formatCloseBand(close(1000, 2000), 'en', 'mile')?.value).toBe(
-      '0.6–1.2 mi',
-    );
-  });
-
-  it('has no words for them and never reads as "nearby"', () => {
-    expect(distanceBandWords(close(0, 300))).toBeNull();
-    expect(formatDistanceBand(close(300, 1000), 'de', 'kilometer')).toBe(
-      '300 m–1 km',
-    );
+  it('never formats a close band as a number (Product Owner, 2026-12-05)', () => {
+    for (const band of [close(0, 300), close(300, 1000), close(1000, 2000)]) {
+      for (const [locale, unit] of [
+        ['de', 'kilometer'],
+        ['en', 'kilometer'],
+        ['en', 'mile'],
+      ] as const) {
+        expect(formatDistanceBand(band, locale, unit)).toBeNull();
+      }
+    }
   });
 
   it('measures precisely and rounds on the device for a precise choice', async () => {
@@ -260,7 +244,7 @@ describe('fine bands for two precise positions', () => {
 });
 
 describe('distanceBandWords', () => {
-  it('puts each range band into words and leaves other bands as they are', () => {
+  it('puts each range band into words and leaves far bands as they are', () => {
     const range = (minKm: number, maxKm: number) =>
       distanceBandWords({ kind: 'RANGE', minKm, maxKm });
     expect(range(2, 5)).toBe('aroundCorner');
@@ -308,5 +292,55 @@ describe('distanceStage', () => {
     expect(distanceStage({ kind: 'APPROXIMATE', approximateKm: 450 })).toBe(5);
     expect(distanceStage({ kind: 'APPROXIMATE', approximateKm: 500 })).toBe(6);
     expect(distanceStage({ kind: 'APPROXIMATE', approximateKm: 1200 })).toBe(6);
+  });
+});
+
+describe('a device that only displays', () => {
+  const permission = vi.fn(async () => 'granted' as const);
+  const measure = vi.fn(async () => position);
+  const read = (api: ReturnType<typeof fakeApi>, ownPositionStored: boolean) =>
+    readPartnerDistanceLine({
+      api,
+      spaceId: 'space-1',
+      ownSharingActive: true,
+      displayOnly: true,
+      ownPositionStored,
+      permission,
+      measure,
+    });
+
+  it('reads the distance without a permission, a measurement or a body', async () => {
+    const api = fakeApi();
+    expect(await read(api, true)).toMatchObject({ kind: 'distance' });
+    expect(api.getPartnerDistance).toHaveBeenCalledWith({ spaceId: 'space-1' });
+    expect(permission).not.toHaveBeenCalled();
+    expect(measure).not.toHaveBeenCalled();
+  });
+
+  it('keeps the own hint while nothing is stored and the chip otherwise', async () => {
+    const api = fakeApi({ distance: { available: false } });
+    expect(await read(api, false)).toEqual({ kind: 'ownMissing' });
+    expect(api.getPartnerDistance).not.toHaveBeenCalled();
+    expect(await read(api, true)).toEqual({ kind: 'sharing' });
+  });
+
+  it('measures nothing when the lead moved since the settings were read', async () => {
+    const api = fakeApi();
+    const line = await readPartnerDistanceLine({
+      api,
+      spaceId: 'space-1',
+      ownSharingActive: true,
+      refreshed: async () =>
+        ({
+          state: 'ACTIVE',
+          positionSource: 'OTHER_DEVICE',
+          lastPublishedAt: new Date(),
+        }) as never,
+      permission: async () => 'granted',
+      measure,
+    });
+    expect(line).toMatchObject({ kind: 'distance' });
+    expect(api.getPartnerDistance).toHaveBeenCalledWith({ spaceId: 'space-1' });
+    expect(measure).not.toHaveBeenCalled();
   });
 });

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date
 from typing import Any
 from uuid import UUID
@@ -27,8 +27,9 @@ from eimir.comments.models import Comment
 from eimir.heart_moments.media import galleries as heart_galleries
 from eimir.heart_moments.models import HeartMoment
 from eimir.identity.models import Account
-from eimir.memories import experiences
+from eimir.memories import concealment, experiences
 from eimir.memories.models import Memory, MemoryPayload
+from eimir.memories.periods import through_date
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
 from eimir.plans import discreet
@@ -75,8 +76,13 @@ def _date_column(kind: RecapSourceKind, model: Any) -> Any:
     return func.coalesce(model.happened_on, cast(func.timezone("UTC", model.created_at), Date))
 
 
-def source_metadata(context: AuthorizationContext) -> Any:
-    """Kind, id, day span and version of every readable shared moment; no content."""
+def source_metadata(context: AuthorizationContext, hidden: frozenset[UUID] = frozenset()) -> Any:
+    """Kind, id, day span and version of every readable shared moment; no content.
+
+    ``hidden`` leaves out the Moments an open game keeps hidden (#2483). Only
+    what a reader sees passes it; composing an edition does not, so a recap
+    composed during a game keeps them and shows them once it is revealed.
+    """
     legs = []
 
     for kind, model in MODELS.items():
@@ -91,17 +97,13 @@ def source_metadata(context: AuthorizationContext) -> Any:
             )
         if kind == RecapSourceKind.MEMORY:
             # Both answers to one guided question are one moment, not two.
-            statement = statement.where(experiences.roots_only())
+            statement = concealment.exclude(statement.where(experiences.roots_only()), hidden)
         legs.append(
             statement.with_only_columns(
                 literal(kind.value).label("kind"),
                 model.id.label("id"),
                 day.label("day"),
-                (
-                    func.coalesce(Memory.happened_until, day)
-                    if kind == RecapSourceKind.MEMORY
-                    else day
-                ).label("through"),
+                through_date(model, day).label("through"),
                 model.version.label("version"),
             )
         )
@@ -249,6 +251,24 @@ def place_names(
     return result
 
 
+def aspect_ratio(attachment: Any, shape: str | None) -> float | None:
+    """Width by height as the reader shows the picture, or None when unsure.
+
+    The stored size precedes a photo's rotation. Whether a rotated photo is shown
+    turned depends on how it was stored, so the measured format decides.
+    """
+    width, height = attachment.width, attachment.height
+    if not width or not height:
+        return None
+    ratio = float(width) / float(height)
+    if (attachment.payload.orientation or 1) >= 5:
+        if shape not in ("portrait", "landscape"):
+            return None
+        if (shape == "portrait") != (ratio < 1):
+            ratio = 1 / ratio
+    return round(ratio, 4)
+
+
 def readable_media(
     session: Session,
     context: AuthorizationContext,
@@ -273,6 +293,8 @@ def readable_media(
             "shape": media.shape,
             "focus_x": media.focus_x,
             "focus_y": media.focus_y,
+            "aspect_ratio": aspect_ratio(current[media.attachment_id], media.shape),
+            "duration_seconds": current[media.attachment_id].duration_seconds,
         }
         for media in stored
         if media.attachment_id in current
@@ -329,7 +351,7 @@ def month_tags(
     """Authored tags of the month's shared moments, most used first; read live."""
     starts, through = value.starts_on, value.through_on
     counts: Counter[str] = Counter()
-    for model in (Memory, HeartMoment):
+    for model in (Memory, HeartMoment, Milestone):
         day = func.coalesce(model.happened_on, cast(func.timezone("UTC", model.created_at), Date))
         statement = readable(model, context).where(
             model.privacy_class == PrivacyClass.SPACE_SHARED.value,
@@ -338,7 +360,10 @@ def month_tags(
             day <= through,
         )
         if model is Memory:
-            statement = statement.where(experiences.roots_only())
+            statement = concealment.exclude(
+                statement.where(experiences.roots_only()),
+                concealment.hidden_memory_ids(session, context),
+            )
         rows: Iterable[Any] = session.scalars(statement)
         for item in rows:
             counts.update(dict.fromkeys(item.payload.tags or [], 1))
@@ -353,7 +378,7 @@ def facts(
     session: Session, context: AuthorizationContext, value: RecapEdition
 ) -> dict[str, Any] | None:
     """Counted shared entries of the frozen period; never an inferred relationship claim."""
-    source = source_metadata(context)
+    source = source_metadata(context, concealment.hidden_memory_ids(session, context))
     active_day = func.greatest(source.c.day, value.starts_on)
     # Keep all facts on the same snapshot when sources change during the read.
     entries = session.execute(
@@ -412,7 +437,7 @@ def source_material(
     if item.kind == RecapSourceKind.PLAN and value.status != PlanStatus.COMPLETED.value:
         return None
     payload = value.payload
-    title = payload.text if item.kind == RecapSourceKind.HEART_MOMENT else payload.title
+    title = getattr(payload, "label", None) or getattr(payload, "title", "")
     excerpt = (
         payload.text
         if item.kind == RecapSourceKind.HEART_MOMENT
@@ -473,6 +498,9 @@ def materials(
         select(RecapSource).where(RecapSource.edition_id == value.id).order_by(RecapSource.position)
     ).all()
     film = value.payload.film
+    # A Moment an open game hides leaves the edition until it is revealed
+    # (#2483); the edition itself keeps it, so it returns unchanged afterwards.
+    refs = _visible_refs(session, context, refs)
     for ref in refs:
         metadata = source_metadata(context)
         interval = session.execute(
@@ -528,6 +556,26 @@ def materials(
             if shown > REACTION_LINES_PER_EDITION:
                 item["mutual_reaction"] = None
     return result, unchanged
+
+
+def _visible_refs(
+    session: Session, context: AuthorizationContext, refs: Sequence[RecapSource]
+) -> list[RecapSource]:
+    if not any(ref.kind == RecapSourceKind.MEMORY.value for ref in refs):
+        return list(refs)
+    hidden = concealment.hidden_memory_ids(session, context)
+    return concealment.without_hidden(
+        refs,
+        hidden,
+        key=lambda ref: ref.source_id if ref.kind == RecapSourceKind.MEMORY.value else None,
+    )
+
+
+def _hidden_keys(session: Session, context: AuthorizationContext) -> frozenset[str]:
+    return frozenset(
+        f"{RecapSourceKind.MEMORY.value}:{memory_id}"
+        for memory_id in concealment.hidden_memory_ids(session, context)
+    )
 
 
 def project(session: Session, context: AuthorizationContext, value: RecapEdition) -> dict[str, Any]:
@@ -622,12 +670,14 @@ def film_view(
     film = value.payload.film
     if film is None:
         return None
+    hidden = _hidden_keys(session, context)
     return {
         **film.look.model_dump(),
-        "highlight_key": film.highlight_key,
+        "highlight_key": film.highlight_key if film.highlight_key not in hidden else None,
         "month_highlights": [
             {"month": int(month), "key": key}
             for month, key in sorted(film.months.items(), key=lambda pair: int(pair[0]))
+            if key not in hidden
         ],
         "tags": month_tags(session, context, value),
     }
@@ -639,11 +689,15 @@ def summaries(
     """Batch source eligibility; read only one cover per edition on overview pages."""
     if not values:
         return []
-    refs = session.scalars(
-        select(RecapSource)
-        .where(RecapSource.edition_id.in_([v.id for v in values]))
-        .order_by(RecapSource.position)
-    ).all()
+    refs = _visible_refs(
+        session,
+        context,
+        session.scalars(
+            select(RecapSource)
+            .where(RecapSource.edition_id.in_([v.id for v in values]))
+            .order_by(RecapSource.position)
+        ).all(),
+    )
     source = source_metadata(context)
     ids = {ref.source_id for ref in refs}
     current = (
@@ -664,8 +718,11 @@ def summaries(
             and current[(ref.kind, ref.source_id)][2] >= value.starts_on
             for ref in owned
         )
+        # A film leads with its highlight, like its own opening scene.
+        film = value.payload.film
+        leading = film.highlight_key if film else None
         cover = None
-        for ref in owned:
+        for ref in sorted(owned, key=lambda ref: f"{ref.kind}:{ref.source_id}" != leading):
             metadata = current.get((ref.kind, ref.source_id))
             if metadata and metadata[1] <= value.through_on and metadata[2] >= value.starts_on:
                 cover = source_material(

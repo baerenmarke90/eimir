@@ -448,7 +448,7 @@ async function walkStory(
   await pauseStory(page);
   const viewer = page.locator('.momente-story-viewer');
   const open = viewer.getByRole('link', {
-    name: new RegExp(`^${story.open}:`),
+    name: new RegExp(`^${de.common.open}:`),
   });
   const steps = [];
   for (let index = 0; index < total; index++) {
@@ -575,7 +575,8 @@ for (const [width, theme, textScale] of [
     });
     expect(geometry.overflow).toBeLessThanOrEqual(0);
     expect(geometry.aspect).toBeGreaterThanOrEqual(1.24);
-    expect(geometry.immediatePredecessor).toBe('momente-discover-renew');
+    // The Fotostory opens the world; no renew action stands above it.
+    expect(geometry.immediatePredecessor).toBeUndefined();
 
     await fotostory.scrollIntoViewIfNeeded();
     await expect(viewer.locator('[data-state="current"] img')).toHaveAttribute(
@@ -699,14 +700,9 @@ for (const width of [320, 390, 430] as const) {
     await expect(
       page.getByRole('heading', { name: de.story.timelineTitle, level: 1 }),
     ).toBeVisible();
-    await expect(
-      page.getByText(de.story.discoverInvitation, { exact: true }),
-    ).toHaveCount(0);
     await expect(page.locator('.discover-toolbar')).toHaveCount(0);
-    // Compact keeps pull-to-refresh as its only renew gesture.
-    await expect(
-      page.getByRole('button', { name: de.story.discoverRenew, exact: true }),
-    ).toHaveCount(0);
+    // Pull-to-refresh is the only renew gesture; there is no renew button.
+    await expect(page.locator('.momente-discover-renew')).toHaveCount(0);
     await expectCanonicalStory(page);
     await verifyDiaryAndReturnToDiscover(page);
 
@@ -788,7 +784,7 @@ test('Momente Discover Fotostory autoplays only with motion, pauses on request a
 
   // Keyboard paging once the viewer has focus.
   const open = viewer.getByRole('link', {
-    name: new RegExp(`^${story.open}:`),
+    name: new RegExp(`^${de.common.open}:`),
   });
   await expect(open).toHaveAttribute('href', '/story/heart-moments/hm-1');
   await viewer.focus();
@@ -889,7 +885,7 @@ test('Momente Discover lead plays first and its photo develops, not under reduce
     ),
   ).toHaveCSS('animation-duration', '8s');
   await expect(
-    viewer.getByRole('link', { name: new RegExp(`^${story.open}:`) }),
+    viewer.getByRole('link', { name: new RegExp(`^${de.common.open}:`) }),
   ).toHaveAttribute('href', '/story/memories/mem-1');
 
   // Reduced motion: the photo is shown at once.
@@ -963,9 +959,6 @@ test('Diary uses its filter and keeps annual history reachable under More', asyn
   await page.goto('/story?tab=timeline');
   await signIn(page);
   await page.goto('/story?tab=timeline');
-  await expect(
-    page.getByRole('navigation', { name: de.story.browseTitle }),
-  ).toHaveCount(0);
   await expect(page.getByRole('tab')).toHaveCount(3);
   await expect(page.locator('.story-filter-toggle')).toBeVisible();
   await page.getByRole('link', { name: navigation.more, exact: true }).click();
@@ -1008,9 +1001,6 @@ test('Diary filter reflows at 320px with 200 percent text in dark mode', async (
   await signIn(page);
   await page.goto('/story?tab=timeline');
   await page.addStyleTag({ content: 'html { font-size: 200%; }' });
-  await expect(
-    page.getByRole('navigation', { name: de.story.browseTitle }),
-  ).toHaveCount(0);
   const filter = page.locator('.story-filter-toggle');
   await expect(filter).toBeVisible();
   await filter.click();
@@ -1088,9 +1078,6 @@ for (const [width, theme] of [
     await page.goto('/story?tab=timeline');
     const diary = page.locator('#momente-diary');
     await expect(diary.locator('[data-heart-emotion]')).toHaveCount(6);
-    await expect(
-      diary.getByRole('navigation', { name: de.story.browseTitle }),
-    ).toHaveCount(0);
     await expect(diary.locator('.story-filter-toggle svg')).toBeVisible();
     const surfaces = await diary
       .locator('[data-heart-emotion]')
@@ -1385,7 +1372,9 @@ test('Discover renewal confirms alternatives, guards duplicate activation and pr
   const oldLead = page.locator('.momente-hero-highlight');
   await expect(oldLead).toContainText('Danke');
   await expect(
-    page.getByText(de.story.discoverNewDay, { exact: true }),
+    page.getByText(localizedFixture.retiredCopy.discoverNewDay, {
+      exact: true,
+    }),
   ).toHaveCount(0);
   let requests = 0;
   let release: () => void = () => {};
@@ -1431,7 +1420,9 @@ test('Discover renewal confirms alternatives, guards duplicate activation and pr
     'Konzertabend',
   );
   await expect(
-    page.getByText(de.story.discoverNewDay, { exact: true }),
+    page.getByText(localizedFixture.retiredCopy.discoverNewDay, {
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(
     page.getByRole('status').filter({ hasText: de.story.discoverRenewed }),
@@ -1471,69 +1462,6 @@ test('Discover renewal confirms alternatives, guards duplicate activation and pr
   await pullDiscover(page);
   await expect(page.locator('.momente-hero-highlight')).toHaveCount(0);
   await expect(page.locator('.momente-story')).toHaveCount(0);
-});
-
-test('Discover renewal stays visible on Expanded and replaces the Fotostory', async ({
-  page,
-}, info) => {
-  const unexpectedRequests = await installDiscoverApiMocks(page);
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/story?tab=discover');
-  await signIn(page);
-  await page.goto('/story?tab=discover');
-  const renew = page.getByRole('button', {
-    name: de.story.discoverRenew,
-    exact: true,
-  });
-  await expect(renew).toBeVisible();
-  const open = page
-    .locator('.momente-story-viewer')
-    .getByRole('link', { name: new RegExp(`^${story.open}:`) });
-  // The rediscovery lead is the first slide (#2192).
-  await expect(open).toHaveAttribute('href', '/story/heart-moments/hm-1');
-  let release: () => void = () => {};
-  const waiting = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(
-    `**/api/v1/spaces/${SPACE_ID}/discover/renew`,
-    async (route) => {
-      await waiting;
-      await route.fulfill({
-        json: {
-          selectionDate: '2026-09-17',
-          lead: DISCOVER_ITEMS[4],
-          items: [DISCOVER_ITEMS[3], DISCOVER_ITEMS[1]],
-          leadContext: null,
-        },
-      });
-    },
-  );
-  await renew.click();
-  const busy = page.getByRole('button', {
-    name: de.story.discoverRenewing,
-    exact: true,
-  });
-  await expect(busy).toBeDisabled();
-  release();
-  await expect(page.locator('.momente-hero-highlight')).toContainText(
-    'Konzertabend',
-  );
-  await expect(
-    page.getByRole('status').filter({ hasText: de.story.discoverRenewed }),
-  ).toBeAttached();
-  // A renewed selection starts again with its lead, then two themes.
-  await expect(open).toHaveAttribute('href', '/story/memories/mem-2');
-  await expect(
-    page.getByRole('list', { name: story.themesLabel }).getByRole('button'),
-  ).toHaveCount(3);
-  await expect(renew).toBeEnabled();
-  await page.screenshot({
-    path: info.outputPath('fotostory-renewed-1280-light.png'),
-    fullPage: false,
-  });
-  expect(unexpectedRequests).toEqual([]);
 });
 
 /** Exercise the shared touch primitive, including pending duplicate gestures. */

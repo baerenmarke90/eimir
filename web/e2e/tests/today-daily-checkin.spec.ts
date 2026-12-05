@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
-import dailyVibe from '../../src/i18n/locales/dailyVibe';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import onceMessages from '../../src/i18n/locales/onceMessages';
 import relationshipComponents from '../../src/i18n/locales/relationshipComponents';
@@ -301,6 +300,23 @@ async function saveEvidence(page: Page, name: string) {
   }
 }
 
+/** Every feeling or lock sits in the middle of its chip (within 0.5 px). */
+async function expectGlyphsCentred(page: Page, chips: number) {
+  const offsets = await page.locator('.wir-day-face').evaluateAll((faces) =>
+    faces.map((face) => {
+      const chip = face.getBoundingClientRect();
+      const glyph = face.querySelector('svg')?.getBoundingClientRect();
+      if (!glyph) return Number.POSITIVE_INFINITY;
+      return Math.max(
+        Math.abs(glyph.x + glyph.width / 2 - (chip.x + chip.width / 2)),
+        Math.abs(glyph.y + glyph.height / 2 - (chip.y + chip.height / 2)),
+      );
+    }),
+  );
+  expect(offsets).toHaveLength(chips);
+  for (const offset of offsets) expect(offset).toBeLessThanOrEqual(0.5);
+}
+
 async function expectInsideViewport(page: Page, testId: string) {
   const box = await page.getByTestId(testId).boundingBox();
   const width = page.viewportSize()?.width ?? 0;
@@ -326,6 +342,10 @@ test('badges show vibe and battery without numbers; the partner sheet keeps ever
   const partnerBadge = page.getByTestId('wir-checkin-partner-badge');
   await expect(ownBadge.locator('[data-vibe-icon="GOOD"]')).toBeVisible();
   await expect(partnerBadge.locator('[data-vibe-icon="OKAY"]')).toBeVisible();
+  for (const width of [320, 360, 430, 1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectGlyphsCentred(page, 2);
+  }
   await expect(ownBadge.locator('.daily-energy-battery-icon')).toBeVisible();
   await expect(
     partnerBadge.locator('.daily-energy-battery-icon'),
@@ -333,15 +353,15 @@ test('badges show vibe and battery without numbers; the partner sheet keeps ever
   // Energy is a symbol only on Wir; the number lives in accessible names.
   await expect(page.locator('.today-hero')).not.toContainText(/\d+\s*%/);
   await expect(ownAvatar(page)).toHaveAccessibleName(
-    'Dein Tag: Entspannt, Akku 80 Prozent. Ändern',
+    'Dein Tag: Entspannt, Energie 80 Prozent. Ändern',
   );
   await expect(partnerAvatar(page)).toHaveAccessibleName(
-    `${quickActions.trigger.replace('{{partner}}', 'Alex')}. Alex: Geht so, Akku 40 Prozent, neue Notiz`,
+    `${quickActions.trigger.replace('{{partner}}', 'Alex')}. Alex: Geht so, Energie 40 Prozent, neue Notiz`,
   );
   await expect(page.getByTestId('wir-checkin-note-dot')).toBeVisible();
   // The separate check-in section is gone from Wir.
   await expect(
-    page.getByRole('heading', { name: dailyVibe.question }),
+    page.getByRole('heading', { name: 'Wie geht es euch heute?' }),
   ).toHaveCount(0);
   await expectInsideViewport(page, 'wir-checkin-own-badge');
   await expectInsideViewport(page, 'wir-checkin-partner-badge');
@@ -354,7 +374,7 @@ test('badges show vibe and battery without numbers; the partner sheet keeps ever
   await expect(block).toContainText('Geht so');
   await expect(block).toContainText(fixtureCopy.wirCheckIn.partnerShortNote);
   await expect(
-    block.getByRole('img', { name: 'Akku 40 Prozent' }),
+    block.getByRole('img', { name: 'Energie 40 Prozent' }),
   ).toBeVisible();
   await expect(block).not.toContainText(/\d+\s*%/);
   for (const name of [
@@ -423,7 +443,7 @@ test('Dein Tag saves vibe, energy and note independently and deletes each one', 
   await page.keyboard.press('ArrowLeft');
   await expect.poll(() => state.patches.at(-1)).toEqual({ energyLevel: 80 });
   await expect(ownAvatar(page)).toHaveAccessibleName(
-    'Dein Tag: Entspannt, Akku 80 Prozent. Ändern',
+    'Dein Tag: Entspannt, Energie 80 Prozent. Ändern',
   );
   await expect(panel).not.toContainText(/\d+\s*%/);
 
@@ -466,7 +486,7 @@ test('Dein Tag saves vibe, energy and note independently and deletes each one', 
   await expect(note).toHaveValue('');
   await expect(partnerBadge).toHaveAttribute('data-state', 'hidden');
 
-  await panel.getByRole('button', { name: wirCheckIn.done }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
   await expect(panel).toBeHidden();
   await expect(ownAvatar(page)).toBeFocused();
   expect(state.unexpectedRequests).toEqual([]);
@@ -582,7 +602,7 @@ test('a failed save stays honest and retries; offline blocks writes', async ({
   await expect(page.getByTestId('wir-checkin-own-badge')).toContainText(
     wirCheckIn.ownPrompt,
   );
-  await panel.getByRole('button', { name: wirCheckIn.retry }).click();
+  await panel.getByRole('button', { name: de.common.retry }).click();
   await expect.poll(() => state.patches.length).toBe(2);
   expect(state.patches.at(-1)).toEqual({ vibe: 'VERY_GOOD' });
   await expect(
@@ -653,7 +673,7 @@ for (const { width, theme, large, reduced } of [
     });
     await page.waitForTimeout(400);
     await saveEvidence(page, `1790a-${label}-2-dein-tag`);
-    await panel.getByRole('button', { name: wirCheckIn.done }).click();
+    await panel.getByRole('button', { name: de.common.done }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
 
     await partnerAvatar(page).click();
@@ -670,7 +690,7 @@ for (const { width, theme, large, reduced } of [
     await expect(page.getByTestId('wir-checkin-own-badge')).toContainText(
       wirCheckIn.ownPrompt,
     );
-    await panel.getByRole('button', { name: wirCheckIn.done }).click();
+    await panel.getByRole('button', { name: de.common.done }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(400);
     await saveEvidence(page, `1790a-${label}-4-after-deletion`);
@@ -710,7 +730,7 @@ for (const { width, theme } of [
     await ownAvatar(page).click();
     const panel = page.getByRole('dialog', { name: wirCheckIn.panelTitle });
     await fillOwnDay(panel);
-    await panel.getByRole('button', { name: wirCheckIn.done }).click();
+    await panel.getByRole('button', { name: de.common.done }).click();
 
     // Waiting for the server: all three hover in the top layer above the
     // sheet, the sheet stays, and nothing has landed on the badge yet.
@@ -757,7 +777,7 @@ test('a failed save returns the value and keeps Dein Tag open', async ({
   await ownAvatar(page).click();
   const panel = page.getByRole('dialog', { name: wirCheckIn.panelTitle });
   await panel.getByRole('button', { name: 'Fröhlich', exact: true }).click();
-  await panel.getByRole('button', { name: wirCheckIn.done }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
   await expect(panel.getByText(wirCheckIn.saveError)).toBeVisible();
   await expect(panel).toBeVisible();
   await expect(flightGhosts(page)).toHaveCount(0);
@@ -778,7 +798,7 @@ test('reduced motion closes calmly: no flight layer is ever created', async ({
   await ownAvatar(page).click();
   const panel = page.getByRole('dialog', { name: wirCheckIn.panelTitle });
   await fillOwnDay(panel);
-  await panel.getByRole('button', { name: wirCheckIn.done }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0);
   const badge = page.getByTestId('wir-checkin-own-badge');
@@ -786,13 +806,12 @@ test('reduced motion closes calmly: no flight layer is ever created', async ({
   await expect(badge.locator('[data-flight-slot="note"]')).toBeVisible();
 });
 
-test('the daily invitation sits beside the plus and never holds the row under the names open', async ({
+test('the day band invites in the own half, stays clear of the portraits and opens both sheets', async ({
   page,
 }) => {
-  await installMocks(page);
-  // The row belongs to the Verbunden stage; this spec otherwise renders the
-  // Offen hero, which has no row that stays behind. Registered after the
-  // mocks so it answers first.
+  // The partner said something today, so the band keeps both halves.
+  await installMocks(page, { partnerVibe: 'OKAY' });
+  // Registered after the mocks so it answers first: the Verbunden stage.
   await page.route('**/api/v1/**/appearance/wir-design', (route) =>
     route.fulfill({ json: { designId: 'connected', version: 1 } }),
   );
@@ -800,48 +819,168 @@ test('the daily invitation sits beside the plus and never holds the row under th
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page);
 
-  // The day has no value, so the line invites beside the plus. The row under
-  // the portrait stays closed meanwhile: the stage already ends there, so
-  // nothing below moves when the line leaves.
+  // The day has no value, so the own half invites. The partner half is the
+  // second one, and nothing of the day sits on a portrait.
+  const band = page.getByTestId('wir-day-band');
   const prompt = page.getByTestId('wir-checkin-own-prompt');
-  await expect(prompt).toHaveText(wirCheckIn.ownPrompt);
-  const badge = page.getByTestId('wir-checkin-own-badge');
-  await expect(badge).toHaveAttribute('data-empty', 'true');
-  await expect(badge).toHaveCSS('height', '0px');
-  const stageEnd = async () => {
-    const stage = await page.locator('.wir-stage').boundingBox();
-    const portrait = await page
+  await expect(prompt).toContainText(wirCheckIn.ownPrompt);
+  await expect(page.locator('.wir-stage-gesture')).toHaveCount(0);
+  const bandBox = await band.boundingBox();
+  const own = await page.getByTestId('wir-checkin-own-badge').boundingBox();
+  const partner = await page
+    .getByTestId('wir-checkin-partner-badge')
+    .boundingBox();
+  expect(bandBox && own && partner).toBeTruthy();
+  if (bandBox && own && partner) {
+    expect(own.x + own.width).toBeLessThanOrEqual(partner.x);
+    expect(bandBox.x).toBeGreaterThanOrEqual(0);
+    expect(bandBox.x + bandBox.width).toBeLessThanOrEqual(390);
+    for (const portrait of await page
       .locator('.wir-stage .partner-avatar')
-      .first()
-      .boundingBox();
-    expect(stage && portrait).toBeTruthy();
-    if (stage && portrait)
-      expect(
-        stage.y + stage.height - (portrait.y + portrait.height),
-      ).toBeLessThan(12);
-    return stage ? stage.y + stage.height : 0;
-  };
-  const withPrompt = await stageEnd();
-  const line = await prompt.boundingBox();
-  const plus = await page.locator('.wir-stage-gesture-own').boundingBox();
-  expect(line && plus).toBeTruthy();
-  if (line && plus) {
-    expect(line.x).toBeGreaterThanOrEqual(plus.x + plus.width);
-    expect(
-      Math.abs(line.y + line.height / 2 - (plus.y + plus.height / 2)),
-    ).toBeLessThan(1);
+      .all()) {
+      const box = await portrait.boundingBox();
+      expect(box).toBeTruthy();
+      if (box) expect(box.y + box.height).toBeLessThanOrEqual(bandBox.y);
+    }
   }
 
-  // It retires into the plus (without a flight under reduced motion) and the
-  // stage keeps its height.
-  await expect(prompt).toHaveCount(0, { timeout: 8_000 });
-  expect(await stageEnd()).toBeCloseTo(withPrompt, 0);
+  // The invitation stays: the own half never stands empty.
+  await page.waitForTimeout(4_500);
+  await expect(prompt).toBeVisible();
+  const settled = await band.boundingBox();
+  expect(settled?.y).toBeCloseTo(bandBox?.y ?? 0, 0);
 
-  // A later opening of the same day does not invite again.
-  await page.reload();
-  await expect(page.getByTestId('wir-checkin-own-badge')).toBeAttached();
-  await page.waitForTimeout(600);
-  await expect(prompt).toHaveCount(0);
+  // Each half is a pointer shortcut to the sheet of its portrait.
+  await prompt.click();
+  await expect(page.getByTestId('wir-checkin-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('wir-checkin-panel')).toBeHidden();
+  await page.getByTestId('wir-checkin-partner-badge').click();
+  await expect(page.getByTestId('wir-checkin-partner-block')).toBeVisible();
+});
+
+/** The prompt shows its whole text: nothing is clipped or cut off. */
+async function expectPromptWhole(page: Page) {
+  const prompt = page.getByTestId('wir-checkin-own-prompt');
+  await expect(prompt).toHaveText(`+ ${wirCheckIn.ownPrompt}`);
+  const fits = await prompt.evaluate((element) => {
+    const half = element.closest('.wir-day-half');
+    if (!half) return false;
+    const text = element.getBoundingClientRect();
+    const box = half.getBoundingClientRect();
+    return (
+      element.scrollWidth <= element.clientWidth + 1 &&
+      text.left >= box.left - 0.5 &&
+      text.right <= box.right + 0.5
+    );
+  });
+  expect(fits).toBe(true);
+}
+
+test('the day band is one prompt while neither said anything and splits with the first value', async ({
+  page,
+}) => {
+  await installMocks(page);
+  await useConnectedDesign(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+
+  const band = page.getByTestId('wir-day-band');
+  await expect(band).toHaveAttribute('data-layout', 'solo');
+  // The Wir opening has handed over to the resting state.
+  await expect(page.locator('.wir-stage')).not.toHaveAttribute(
+    'data-motion-stage',
+    /.*/,
+    { timeout: 6_000 },
+  );
+  await expect(band.locator('.wir-day-divider')).toHaveCount(0);
+  await expect(page.getByTestId('wir-checkin-partner-badge')).toHaveCount(0);
+  await expectPromptWhole(page);
+  // The prompt is centred across the whole band.
+  const bandBox = await band.boundingBox();
+  const promptBox = await page
+    .getByTestId('wir-checkin-own-prompt')
+    .boundingBox();
+  expect(bandBox && promptBox).toBeTruthy();
+  if (bandBox && promptBox)
+    expect(
+      Math.abs(
+        promptBox.x + promptBox.width / 2 - (bandBox.x + bandBox.width / 2),
+      ),
+    ).toBeLessThanOrEqual(1);
+  await saveEvidence(page, 'wir-day-band-solo-390-light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await saveEvidence(page, 'wir-day-band-solo-390-dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  for (const [width, scale] of [
+    [320, '100%'],
+    [360, '100%'],
+    [390, '100%'],
+    [430, '100%'],
+    [320, '200%'],
+    [1280, '100%'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size;
+    }, scale);
+    await expectPromptWhole(page);
+    await expectInsideViewport(page, 'wir-day-band');
+    await saveEvidence(
+      page,
+      `wir-day-band-solo-${width}-${scale.replace('%', '')}`,
+    );
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // The prompt opens the own day sheet; the first value splits the band,
+  // and the partner half settles in beside it.
+  await page.getByTestId('wir-checkin-own-prompt').click();
+  const panel = page.getByTestId('wir-checkin-panel');
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Entspannt', exact: true }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
+  await expect(panel).toBeHidden();
+  await expect(band).toHaveAttribute('data-layout', 'split');
+  await expect(band.locator('.wir-day-divider')).toHaveCount(1);
+  await expect(page.getByTestId('wir-checkin-partner-badge')).toBeVisible();
+  await expect(page.getByTestId('wir-checkin-own-prompt')).toHaveCount(0);
+  await expect(band.locator('.is-arriving')).toHaveCount(0, {
+    timeout: 5_000,
+  });
+  await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await expectGlyphsCentred(page, 1);
+  await saveEvidence(page, 'wir-day-band-split-390-light');
+});
+
+test('reduced motion splits the day band without movement', async ({
+  page,
+}) => {
+  await installMocks(page);
+  await useConnectedDesign(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page);
+  const band = page.getByTestId('wir-day-band');
+  await expect(band).toHaveAttribute('data-layout', 'solo');
+  await page.getByTestId('wir-checkin-own-prompt').click();
+  const panel = page.getByTestId('wir-checkin-panel');
+  await panel.getByRole('button', { name: 'Entspannt', exact: true }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
+  await expect(band).toHaveAttribute('data-layout', 'split');
+  const animated = await band.evaluate(
+    (element) =>
+      [...element.querySelectorAll('.wir-day-half, .wir-day-divider')].filter(
+        (part) => getComputedStyle(part).animationName !== 'none',
+      ).length,
+  );
+  expect(animated).toBe(0);
 });
 
 test('the Wir opening ends on its own and returning to Wir replays no entrance', async ({
@@ -921,7 +1060,18 @@ test('the Wir opening ends on its own and returning to Wir replays no entrance',
                 (animation) =>
                   animation instanceof CSSAnimation &&
                   animation.playState === 'running' &&
-                  animation.effect?.getComputedTiming().iterations === 1,
+                  animation.effect?.getComputedTiming().iterations === 1 &&
+                  // The Wir backdrop glow fades in with a tapped route
+                  // change by design (TodayPage.css); it is not a content
+                  // entrance.
+                  !(
+                    (animation.effect as KeyframeEffect).pseudoElement ===
+                      '::before' &&
+                    (
+                      (animation.effect as KeyframeEffect)
+                        .target as HTMLElement | null
+                    )?.classList.contains('today-page')
+                  ),
               )
               .map((animation) => (animation as CSSAnimation).animationName),
           );
@@ -940,7 +1090,7 @@ test('Fertig without a change closes at once and flies nothing', async ({
   await signIn(page);
   await ownAvatar(page).click();
   const panel = page.getByRole('dialog', { name: wirCheckIn.panelTitle });
-  await panel.getByRole('button', { name: wirCheckIn.done }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0);
 });
@@ -1148,11 +1298,33 @@ test('the important-day Moment plays once after the opening and rests for the da
   await expect(page.locator('.wir-bridge-occasion').first()).toHaveText(
     'Heute vor 3 Jahren',
   );
-  await expect(page.locator('.wir-bridge-occasion').nth(1)).toHaveText(
-    'An eurem 3. Jahrestag',
+  // #2370: below the heart, the days together roll into place and rest.
+  const [month, date] = monthDay.split('-').map(Number);
+  const days = new Intl.NumberFormat('de').format(
+    Math.round(
+      (Date.UTC(year, month - 1, date) - Date.UTC(year - 3, month - 1, date)) /
+        86_400_000,
+    ),
   );
+  const below = page.locator('.wir-bridge-occasion').nth(1);
+  await expect(below.locator('.rolling-count .sr-only')).toHaveText(days);
+  await expect(below).toHaveText(/Tage zusammen$/);
   await expect(page.locator('a.wir-bridge')).toHaveAccessibleName(
-    /^Heute vor 3 Jahren\./,
+    new RegExp(
+      `^Heute vor 3 Jahren\\. ${days.replace('.', '\\.')} Tage zusammen\\.`,
+    ),
+  );
+  expect(
+    await below
+      .locator('.rolling-count-strip')
+      .evaluateAll((strips) =>
+        strips.map((strip) => strip.getAnimations().length),
+      ),
+  ).toEqual(
+    days
+      .replace(/\D/g, '')
+      .split('')
+      .map(() => 0),
   );
 
   // A tab return shows the resting state at once and adds no hearts.
@@ -1194,6 +1366,154 @@ test('reduced motion shows the important day at once, without rising hearts', as
   );
   expect(await risingHearts()).toBe(0);
 });
+
+/** The relationship start `days` before the device's local today. */
+function startDaysAgo(days: number) {
+  const now = new Date();
+  const start = new Date(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) -
+      days * 86_400_000,
+  );
+  return start.toISOString().slice(0, 10);
+}
+
+async function rollingAnimations(line: Locator) {
+  return line
+    .locator('.rolling-count-strip')
+    .evaluateAll((strips) =>
+      strips.map((strip) => strip.getAnimations().length),
+    );
+}
+
+test('a round day together plays the Moment with a rolling count (#2370)', async ({
+  page,
+}) => {
+  await installMocks(page, { relationshipStartedOn: startDaysAgo(1000) });
+  await useConnectedDesign(page);
+  const risingHearts = await countRisingHearts(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+
+  const stage = page.locator('.wir-stage');
+  await expect(stage).toHaveAttribute('data-important-day', 'playing', {
+    timeout: 10_000,
+  });
+  const middle = page.locator('.wir-bridge-occasion').first();
+  // The digits roll on their own clock while the Moment plays.
+  expect(await rollingAnimations(middle)).toEqual([1, 1, 1, 1]);
+  await expect(stage).toHaveAttribute('data-important-day', 'final', {
+    timeout: 10_000,
+  });
+  expect(await risingHearts()).toBe(6);
+  await expect(middle.locator('.rolling-count .sr-only')).toHaveText('1.000');
+  await expect(middle).toHaveText(/Tage zusammen$/);
+  await expect(page.locator('a.wir-bridge')).toHaveAccessibleName(
+    /^1\.000 Tage zusammen\./,
+  );
+  // Each strip rests on its digit (1, 0, 0, 0): the cell at the top of the
+  // clipped column is the visible one.
+  expect(
+    await middle.locator('.rolling-count-digit').evaluateAll((digits) =>
+      digits.map((digit) => {
+        const top = digit.getBoundingClientRect().top;
+        return [
+          ...digit.querySelectorAll('.rolling-count-strip > *'),
+        ].findIndex(
+          (cell) => Math.abs(cell.getBoundingClientRect().top - top) < 1,
+        );
+      }),
+    ),
+  ).toEqual([1, 0, 0, 0]);
+
+  // A tab return shows the number at rest, with no roll.
+  const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+  await navigation.getByRole('link', { name: 'Planen' }).click();
+  await expect(page).toHaveURL(/\/plan/);
+  await navigation.getByRole('link', { name: 'Wir' }).click();
+  await expect(stage).toHaveAttribute('data-important-day', 'final');
+  expect(await rollingAnimations(middle)).toEqual([0, 0, 0, 0]);
+});
+
+test('a count of days together that is not round is no occasion (#2370)', async ({
+  page,
+}) => {
+  await installMocks(page, { relationshipStartedOn: startDaysAgo(1001) });
+  await useConnectedDesign(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await expect(page.locator('a.wir-bridge')).toBeVisible();
+  await expect(page.locator('.wir-stage')).not.toHaveAttribute(
+    'data-important-day',
+    /.*/,
+  );
+});
+
+for (const { width, theme, large, reduced } of [
+  { width: 360, theme: 'light', large: false, reduced: false },
+  { width: 360, theme: 'dark', large: false, reduced: false },
+  { width: 390, theme: 'light', large: false, reduced: false },
+  { width: 390, theme: 'dark', large: false, reduced: false },
+  { width: 430, theme: 'light', large: false, reduced: false },
+  { width: 430, theme: 'dark', large: false, reduced: false },
+  { width: 360, theme: 'light', large: true, reduced: false },
+  { width: 390, theme: 'dark', large: false, reduced: true },
+] as const) {
+  const label = `${width}-${theme}${large ? '-200-text' : ''}${reduced ? '-reduced-motion' : ''}`;
+  for (const occasion of ['round-day', 'anniversary'] as const) {
+    if (occasion === 'anniversary' && width !== 390) continue;
+    test(`visual evidence 2370 ${occasion} ${label}: the rolling days-together count`, async ({
+      page,
+    }) => {
+      const { year, monthDay } = localToday();
+      await installMocks(page, {
+        relationshipStartedOn:
+          occasion === 'round-day'
+            ? startDaysAgo(1000)
+            : `${year - 3}-${monthDay}`,
+      });
+      await useConnectedDesign(page);
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({
+        colorScheme: theme,
+        reducedMotion: reduced ? 'reduce' : 'no-preference',
+      });
+      if (large) {
+        await page.addInitScript(() => {
+          document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style');
+            style.textContent = 'html { font-size: 200% !important; }';
+            document.head.append(style);
+          });
+        });
+      }
+      await signIn(page);
+      const stage = page.locator('.wir-stage');
+      if (!reduced) {
+        await expect(stage).toHaveAttribute('data-important-day', 'playing', {
+          timeout: 10_000,
+        });
+        await page.waitForTimeout(200);
+        await saveEvidence(page, `2370-${occasion}-${label}-1-rolling`);
+      }
+      await expect(stage).toHaveAttribute('data-important-day', 'final', {
+        timeout: 10_000,
+      });
+      await page.waitForTimeout(1_000);
+      await saveEvidence(page, `2370-${occasion}-${label}-2-rest`);
+      const copy = await page.evaluate(() =>
+        [...document.querySelectorAll('.wir-bridge-occasion')]
+          .map((element) => element.getBoundingClientRect())
+          .filter((box) => box.width > 0)
+          .map((box) => ({ left: box.left, right: box.right })),
+      );
+      expect(copy.length).toBeGreaterThan(0);
+      for (const box of copy) {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+}
 
 for (const { width, theme, large, reduced } of [
   { width: 360, theme: 'light', large: false, reduced: false },
@@ -1303,3 +1623,88 @@ for (const { width, theme, large, reduced } of [
     await saveEvidence(page, `2074-ordinary-${label}-2-rest`);
   });
 }
+
+/**
+ * A kept Wir is only hidden when it is left, and the flights live in the top
+ * layer above every page: leaving ends them at once, a swipe already when it
+ * starts to move the page.
+ */
+test.describe('leaving Wir ends the partner arrival', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  async function arriveSlowly(page: Page) {
+    await slowAnimations(page);
+    await installMocks(page, {
+      ownVibe: 'GOOD',
+      partnerVibe: 'OKAY',
+      partnerEnergy: 40,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await expect(arrivalGhosts(page)).toHaveCount(2);
+  }
+
+  async function expectOver(page: Page) {
+    await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+      timeout: 500,
+    });
+  }
+
+  async function expectResultOnReturn(page: Page) {
+    const badge = page.getByTestId('wir-checkin-partner-badge');
+    await expect(badge.locator('[data-vibe-icon="OKAY"]')).toBeVisible();
+    for (const state of ['hidden', 'landing', 'farewell'])
+      await expect(badge.locator(`[data-flight-${state}]`)).toHaveCount(0);
+    await expectOver(page);
+  }
+
+  test('by another tab', async ({ page }) => {
+    await arriveSlowly(page);
+    const tabs = page.locator('.mobile-bottom-nav');
+    await tabs.locator('a[href^="/plan"]').tap();
+    await expectOver(page);
+    await tabs.locator('a[href^="/today"]').tap();
+    await expectResultOnReturn(page);
+  });
+
+  test('by a swipe, while the finger is still down', async ({ page }) => {
+    await arriveSlowly(page);
+    const client = await page.context().newCDPSession(page);
+    const startX = 340;
+    // A spot of the page that no control and no inner scroller owns.
+    const y = await page.evaluate((x) => {
+      for (let y = 100; y < innerHeight - 150; y += 20) {
+        const target = document.elementFromPoint(x, y);
+        if (
+          target?.closest('main') &&
+          !target.closest('button, input, form, ul, [role="tablist"]')
+        )
+          return y;
+      }
+      throw new Error('No free spot for a swipe.');
+    }, startX);
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: startX, y }],
+    });
+    for (const x of [startX - 30, startX - 70, startX - 120])
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y }],
+      });
+    await expect(page.locator('[data-primary-tab-dragging]')).toHaveCount(1);
+    await expectOver(page);
+    // Let go where it started: Wir stays and shows the result.
+    for (const x of [startX - 50, startX - 2])
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y }],
+      });
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await expect(page.locator('[data-primary-tab-dragging]')).toHaveCount(0);
+    await expectResultOnReturn(page);
+  });
+});

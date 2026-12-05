@@ -27,6 +27,9 @@ export const MOTION_CONSTANTS = {
       },
     },
   },
+  handwriting: {
+    penSpeedEmPerSecond: 6.3,
+  },
   spring: {
     stiffness: 380,
     damping: 39,

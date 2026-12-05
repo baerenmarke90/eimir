@@ -49,8 +49,8 @@ import { useTranslation } from '../../i18n';
 import {
   ambientWait,
   dropDust,
-  frameLoop,
   flightAt,
+  frameLoop,
   headScale,
   planFlight,
   type ScopeMotion,
@@ -75,7 +75,7 @@ import {
   ambientShootingStarsAt,
   angleTo,
   birthDelays,
-  DUST_STARS,
+  DUST_LAYERS,
   FIELD_R,
   FRAME_TICKS,
   fieldAt,
@@ -119,6 +119,7 @@ import {
 import '../../motion/memory-worlds.css';
 import './MemoryWorld.css';
 import './ConstellationWorld.css';
+import { WorldHead } from './WorldHead';
 
 /** Pointer travel before a press becomes a gesture (px). */
 const DRAG_SLOP = 8;
@@ -957,21 +958,9 @@ export function ConstellationWorld({
       data-pencil={pencilInk(hours) ? 'ink' : undefined}
       style={skyStyle(hours, turn)}
     >
-      <div className="memory-world-head">
-        <h2>{t('memoryWorlds.stars.heading')}</h2>
-      </div>
+      <WorldHead heading={t('memoryWorlds.stars.heading')} />
 
       <div className="memory-stars-chart">
-        {(['tl', 'tr', 'bl', 'br'] as const).map((corner) => (
-          <span
-            key={corner}
-            className="memory-stars-corner"
-            data-at={corner}
-            aria-hidden="true"
-          >
-            ✦
-          </span>
-        ))}
         {/* biome-ignore lint/a11y/useSemanticElements: the sky is a named group of star buttons, not a form fieldset. */}
         <div
           ref={skyRef}
@@ -994,6 +983,39 @@ export function ConstellationWorld({
           onPointerCancel={(event) => endGesture(event, true)}
           onClickCapture={onClickCapture}
         >
+          {/* The far stars, in a few layers that each twinkle as a whole:
+              a layer's opacity runs on the compositor, so the twinkle never
+              repaints the chart (one animation per star did, every frame). */}
+          {DUST_LAYERS.map((layer) => (
+            <svg
+              key={layer.id}
+              className="memory-stars-dust-stars"
+              data-layer={layer.id}
+              viewBox={`0 0 ${SKY_W} ${SKY_H}`}
+              aria-hidden="true"
+              focusable="false"
+            >
+              <g transform={`rotate(${turn} ${POLE.x} ${POLE.y})`}>
+                {layer.stars.map((dust) => (
+                  <g
+                    key={dust.id}
+                    style={
+                      {
+                        '--memory-stars-depth': (dust.y / SKY_H).toFixed(2),
+                      } as CSSProperties
+                    }
+                  >
+                    <circle cx={dust.x} cy={dust.y} r={dust.r} />
+                    {dust.glint ? (
+                      <path
+                        d={`M${dust.x - 3.2} ${dust.y}H${dust.x + 3.2}M${dust.x} ${dust.y - 3.2}V${dust.y + 3.2}`}
+                      />
+                    ) : null}
+                  </g>
+                ))}
+              </g>
+            </svg>
+          ))}
           <svg
             className="memory-stars-back"
             viewBox={`0 0 ${SKY_W} ${SKY_H}`}
@@ -1052,31 +1074,6 @@ export function ConstellationWorld({
                   <text x={mark.x} y={28.5}>
                     {mark.label}
                   </text>
-                </g>
-              ))}
-            </g>
-
-            <g
-              className="memory-stars-dust-stars"
-              transform={`rotate(${turn} ${POLE.x} ${POLE.y})`}
-            >
-              {DUST_STARS.map((dust) => (
-                <g
-                  key={dust.id}
-                  style={
-                    {
-                      '--memory-stars-delay': `${dust.delay.toFixed(2)}s`,
-                      '--memory-stars-period': `${dust.period.toFixed(2)}s`,
-                      '--memory-stars-depth': (dust.y / SKY_H).toFixed(2),
-                    } as CSSProperties
-                  }
-                >
-                  <circle cx={dust.x} cy={dust.y} r={dust.r} />
-                  {dust.glint ? (
-                    <path
-                      d={`M${dust.x - 3.2} ${dust.y}H${dust.x + 3.2}M${dust.x} ${dust.y - 3.2}V${dust.y + 3.2}`}
-                    />
-                  ) : null}
                 </g>
               ))}
             </g>

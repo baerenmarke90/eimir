@@ -86,9 +86,15 @@
   font-weight: 650;
   text-decoration: none;
 }
-.shared-album-story-link:is(:hover, :focus-visible) {
+.shared-album-story-link:is(:focus-visible) {
   text-decoration: underline;
   text-underline-offset: 0.2rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shared-album-story-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
 }
 .shared-album-story-link svg,
 .shared-album-row-arrow svg {
@@ -120,8 +126,10 @@
   border-radius: 0.3rem;
   text-align: start;
 }
-.today-page .shared-album-hero button.partner-avatar-slot:hover {
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  .today-page .shared-album-hero button.partner-avatar-slot:hover {
+    background: var(--color-brand-surface);
+  }
 }
 .today-page .shared-album-hero .partner-avatar-slot-secondary {
   padding-inline-start: clamp(0.5rem, 2.4vw, 0.9rem);
@@ -148,37 +156,6 @@
 .shared-album-person strong {
   font: 680 0.99rem / 1.15 var(--font-display);
   overflow-wrap: anywhere;
-}
-.today-page .shared-album-hero .wir-checkin-badge {
-  position: static;
-  z-index: auto;
-  min-height: 1.25rem;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-  translate: none;
-  white-space: normal;
-  font-size: 0.77rem;
-}
-.today-page .shared-album-hero .wir-checkin-badge .wir-checkin-glyph {
-  width: 1.23rem;
-  height: 1.23rem;
-}
-.today-page .shared-album-hero .wir-checkin-badge .daily-energy-battery-icon {
-  width: 1.05rem;
-  height: 0.68rem;
-}
-.today-page .shared-album-hero .wir-checkin-note-dot {
-  top: 0.1rem;
-  inset-inline-end: 0.12rem;
-  width: 1.1rem;
-  height: 1.1rem;
-  box-shadow: none;
-}
-.today-page .shared-album-hero .wir-checkin-note-dot svg {
-  width: 0.67rem;
-  height: 0.67rem;
 }
 .today-page
   .shared-album-hero
@@ -248,8 +225,10 @@
   padding: 0.5rem 0.25rem;
   background: transparent;
 }
-.today-page[data-wir-layout="rows"] .today-agenda-row-link:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .today-page[data-wir-layout="rows"] .today-agenda-row-link:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .today-page[data-wir-layout="rows"] .today-agenda-title {
   font: 680 1rem / 1.25 var(--font-display);

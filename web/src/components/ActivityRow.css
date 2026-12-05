@@ -1,0 +1,198 @@
+/* One line of the news page: an entry of the couple's trace or a notice. */
+/* The motif keeps its size with large text, so the words keep their room. */
+.activity-rows {
+  --activity-tile: clamp(2.5rem, 14vw, 3.25rem);
+
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-large);
+  background: var(--color-surface-panel);
+  box-shadow: var(--shadow-soft);
+  list-style: none;
+}
+
+.activity-meta::first-letter {
+  text-transform: uppercase;
+}
+
+.activity-row + .activity-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.activity-row > .activity-open,
+.news-notice-line > .activity-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  inline-size: 100%;
+  min-block-size: var(--touch-target-comfortable);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.activity-row > .activity-open:focus-visible,
+.news-notice-line > .activity-open:focus-visible,
+.activity-details .activity-detail:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.activity-tile {
+  position: relative;
+  flex: none;
+}
+
+.activity-motif {
+  display: grid;
+  inline-size: var(--activity-tile);
+  block-size: var(--activity-tile);
+  place-items: center;
+  border-radius: var(--radius-medium);
+  background: var(--color-brand-surface);
+  color: var(--color-brand-text);
+}
+
+.activity-motif svg {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+
+/* A picture that cannot load leaves its motif centred in the small tile. */
+.activity-motif .place-photo .story-media-placeholder {
+  box-sizing: border-box;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+}
+
+.activity-tile > .person-identity,
+.activity-tile > .activity-both {
+  position: absolute;
+  inset: auto calc(-1 * var(--space-2)) calc(-1 * var(--space-1)) auto;
+}
+
+.activity-tile .person-identity-avatar {
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  font-size: 0.6rem;
+}
+
+.activity-both {
+  display: grid;
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  place-items: center;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-brand-text);
+}
+
+.activity-both svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.activity-copy {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.activity-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.activity-title .discreet-lock {
+  width: var(--space-6);
+  height: var(--space-6);
+  margin-inline-start: var(--space-2);
+  vertical-align: middle;
+}
+
+.activity-meta,
+.activity-details time {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.activity-chevron {
+  display: grid;
+  flex: none;
+  color: var(--color-text-secondary);
+  transition: rotate var(--duration-feedback) var(--easing-standard);
+}
+
+.activity-chevron svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+
+[aria-expanded="true"] > .activity-chevron {
+  rotate: 90deg;
+}
+
+.activity-details {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2)
+    calc(var(--space-4) + var(--activity-tile) + var(--space-4));
+  list-style: none;
+}
+
+.activity-details .activity-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  min-block-size: var(--touch-target-web);
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.activity-row > .activity-featured {
+  display: block;
+  padding: 0;
+}
+
+.activity-picture {
+  display: grid;
+  aspect-ratio: 16 / 9;
+  inline-size: 100%;
+  max-block-size: 20rem;
+  overflow: hidden;
+  place-items: center;
+  background: var(--color-brand-surface);
+  color: var(--color-brand-text);
+}
+
+.activity-caption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-chevron {
+    transition: none;
+  }
+}

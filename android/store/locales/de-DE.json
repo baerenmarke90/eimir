@@ -1,0 +1,19 @@
+{
+  "appLanguage": "de-DE",
+  "joinButton": "Als Lea beitreten",
+  "diaryTab": "Tagebuch",
+  "memoriesTab": "Erinnerungen",
+  "featureGraphic": {
+    "tagline": "Euer Ort für das, was euch verbindet."
+  },
+  "captions": {
+    "today": "Euer gemeinsamer Startpunkt",
+    "diary": "Euer Tagebuch, nach Monaten sortiert",
+    "memory": "Erinnerungen mit Fotos, Text und Ort",
+    "plan": "Wünsche sammeln, Pläne machen",
+    "lists": "Listen und Notizen für den Alltag",
+    "story": "Eure Geschichte mit Countdown",
+    "garden": "Ein Garten, der mit euch wächst",
+    "recaps": "Euer Monat als kleiner Film"
+  }
+}

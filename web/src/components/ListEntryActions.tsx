@@ -285,6 +285,20 @@ export function useListItemReorder({
     }
   }
 
+  /** Moves one item a single step, from any control. */
+  function moveBy(itemId: string, direction: -1 | 1) {
+    if (disabled) return;
+    const current = latestOrder();
+    const next = moveSortableItemByOffset(current, itemId, direction);
+    if (sameOrder(current, next)) return;
+    const row = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-sortable-item-id]'),
+    ).find((element) => element.dataset[SORTABLE_KEY] === itemId);
+    listRef.current = row?.parentElement ?? null;
+    captureRects();
+    if (requestOrder(next, itemId)) setPreviewOrder(next);
+  }
+
   function handleProps(
     itemId: string,
   ): ButtonHTMLAttributes<HTMLButtonElement> {
@@ -292,24 +306,12 @@ export function useListItemReorder({
       disabled,
       onKeyDown: (event) => {
         if (disabled) return;
-        listRef.current =
-          event.currentTarget.closest('[data-sortable-item-id]')
-            ?.parentElement ?? null;
         const direction =
           event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
         if (direction === 0) return;
 
         event.preventDefault();
-        const current = latestOrder();
-        const next = moveSortableItemByOffset(
-          current,
-          itemId,
-          direction as -1 | 1,
-        );
-        if (!sameOrder(current, next)) {
-          captureRects();
-          if (requestOrder(next, itemId)) setPreviewOrder(next);
-        }
+        moveBy(itemId, direction);
       },
       onPointerDown: (event) => {
         if (disabled || event.button !== 0) return;
@@ -373,6 +375,7 @@ export function useListItemReorder({
     activeItemId,
     orderedItemIds: previewOrder ?? [...itemIds],
     handleProps,
+    moveBy,
   };
 }
 

@@ -75,7 +75,7 @@ public class BackgroundMediaTransfersTest {
         file.finishWrite(output);
     }
     private String selection(int size) throws Exception {
-        selected = new File(context.getCacheDir(), "private-selected-video.mp4");
+        selected = ProviderFixtures.file(context, "private-selected-video.mp4");
         byte[] block = new byte[64 * 1024];
         for (int i = 0; i < block.length; i++) block[i] = (byte) (i % 251);
         try (FileOutputStream output = new FileOutputStream(selected)) {

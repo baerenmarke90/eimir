@@ -15,7 +15,8 @@ from eimir.api.concurrency import IfMatchVersion, etag_for
 from eimir.api.deps import Authorization, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.schema import ApiModel, AuthorSummary, ResourceCapabilities
-from eimir.chapters import service
+from eimir.api.v1.places import PlacePhoto, place_photo
+from eimir.chapters import overview, service
 from eimir.chapters.models import Chapter
 
 router = APIRouter(tags=["chapters"])
@@ -75,6 +76,14 @@ class ChapterUpdate(ApiModel):
         return self
 
 
+class ChapterNeighbour(ApiModel):
+    """The Chapter before or after another one in calendar order."""
+
+    id: UUID
+    title: str
+    preview: PlacePhoto | None
+
+
 class ChapterDetail(ApiModel):
     id: UUID
     space_id: UUID
@@ -89,10 +98,31 @@ class ChapterDetail(ApiModel):
     updated_at: datetime
     creator: AuthorSummary
     capabilities: ResourceCapabilities
+    moment_count: int = 0
+    """Shared moments in it; only the detail read and edit answers fill it."""
+    preview: PlacePhoto | None = None
+    """The couple's own photo; only the detail read and edit answers fill it."""
+    previous_chapter: ChapterNeighbour | None = None
+    next_chapter: ChapterNeighbour | None = None
 
 
 class ChapterPage(ApiModel):
     items: list[ChapterDetail]
+    next_cursor: str | None
+    has_more: bool
+
+
+class ChapterOverviewItem(ApiModel):
+    chapter: ChapterDetail
+    section: overview.Section
+    year: int | None
+    """Heading of a past Chapter; null in the other sections."""
+    moment_count: int
+    preview: PlacePhoto | None
+
+
+class ChapterOverviewPage(ApiModel):
+    items: list[ChapterOverviewItem]
     next_cursor: str | None
     has_more: bool
 
@@ -122,6 +152,29 @@ def chapter_detail(
             can_delete=True,
             can_comment=False,
         ),
+    )
+
+
+def _neighbour(shown: overview.Neighbour | None) -> ChapterNeighbour | None:
+    if shown is None:
+        return None
+    return ChapterNeighbour(
+        id=shown.chapter.id,
+        title=shown.chapter.payload.title,
+        preview=place_photo(shown.preview),
+    )
+
+
+def _presented(session: DbSession, authorization: Authorization, chapter: Chapter) -> ChapterDetail:
+    """The detail answer, including how the couple's moments present it."""
+    shown = overview.present(session, authorization, chapter)
+    return chapter_detail(session, chapter).model_copy(
+        update={
+            "moment_count": shown.moment_count,
+            "preview": place_photo(shown.preview),
+            "previous_chapter": _neighbour(shown.previous),
+            "next_chapter": _neighbour(shown.following),
+        }
     )
 
 
@@ -176,6 +229,41 @@ def list_chapters(
 
 
 @router.get(
+    "/spaces/{spaceId}/chapters/overview",
+    response_model=ChapterOverviewPage,
+    operation_id="getChaptersOverview",
+    responses=problem_responses(400, 401, 404, 422),
+)
+def get_chapters_overview(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    cursor: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> ChapterOverviewPage:
+    """Chapters in story order, each with its photo and number of moments."""
+    page = overview.get_overview(session, authorization, cursor=cursor, limit=limit)
+    response.headers["Cache-Control"] = "private, no-store"
+    creators = resolve_author_summaries(session, {item.chapter.owner_id for item in page.items})
+    return ChapterOverviewPage(
+        items=[
+            ChapterOverviewItem(
+                chapter=chapter_detail(
+                    session, item.chapter, creator=creators.get(item.chapter.owner_id)
+                ),
+                section=item.section,
+                year=item.year,
+                moment_count=item.moment_count,
+                preview=place_photo(item.preview),
+            )
+            for item in page.items
+        ],
+        next_cursor=page.next_cursor,
+        has_more=page.next_cursor is not None,
+    )
+
+
+@router.get(
     "/spaces/{spaceId}/chapters/{chapterId}",
     response_model=ChapterDetail,
     operation_id="getChapter",
@@ -189,7 +277,7 @@ def get_chapter(
 ) -> ChapterDetail:
     chapter = service.get_chapter(session, authorization, chapter_id)
     response.headers["ETag"] = etag_for(chapter.version)
-    return chapter_detail(session, chapter)
+    return _presented(session, authorization, chapter)
 
 
 @router.patch(
@@ -219,7 +307,7 @@ def update_chapter(
         place_id=body.place_id,
     )
     response.headers["ETag"] = etag_for(chapter.version)
-    return chapter_detail(session, chapter)
+    return _presented(session, authorization, chapter)
 
 
 @router.delete(

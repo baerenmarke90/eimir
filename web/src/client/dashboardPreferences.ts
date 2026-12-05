@@ -3,6 +3,7 @@ import {
   DASHBOARD_MODULE_KEYS,
   type DashboardModuleKey,
   dashboardModuleDefaultVisible,
+  RETIRED_DASHBOARD_MODULE_KEYS,
 } from './dashboardModules';
 
 export const DEFAULT_UPCOMING_ITEM_LIMIT = 1;
@@ -77,7 +78,9 @@ export function isDashboardModuleVisible(
 export function orderedDashboardModuleKeys(
   preferences: DashboardModulePreferenceList | undefined,
 ): DashboardModuleKey[] {
-  const keys = preferences?.items.map((item) => item.moduleKey);
+  const keys = preferences?.items
+    .map((item) => item.moduleKey)
+    .filter((key) => !RETIRED_DASHBOARD_MODULE_KEYS.has(key));
   const legacyCatalog =
     keys?.length &&
     DASHBOARD_MODULE_KEYS.every(
@@ -93,6 +96,8 @@ export function orderedDashboardModuleKeys(
         key === 'shared_garden' ||
         // #2158 C: older saved orders predate the waiting games module.
         key === 'games_waiting' ||
+        // #2345 B: older saved orders predate the new-for-you reel.
+        key === 'new_for_you' ||
         keys.includes(key),
     );
   if (

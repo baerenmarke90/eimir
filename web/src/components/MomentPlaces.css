@@ -88,9 +88,11 @@
   text-decoration: none;
   min-height: 44px;
 }
-.moment-places-compact .moment-place-address:hover,
-.moment-places-compact .moment-place-attribution:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .moment-places-compact .moment-place-address:hover,
+  .moment-places-compact .moment-place-attribution:hover {
+    text-decoration: underline;
+  }
 }
 .moment-place-add {
   max-inline-size: 100%;

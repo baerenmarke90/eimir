@@ -16,8 +16,10 @@ from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
+from eimir.attachments import binding, reactions, voice
 from eimir.attachments import service as attachment_service
 from eimir.attachments.models import Attachment
+from eimir.attachments.reactions import PhotoReaction
 from eimir.authorization import (
     AuthorizationContext,
     readable,
@@ -43,17 +45,17 @@ from eimir.domain.experiences import MAX_EXPERIENCE_TEXT, ExperienceKind
 from eimir.entitlements import service as entitlement_service
 from eimir.entitlements.models import Capability
 from eimir.identity.models import Account
-from eimir.memories import create_receipts, experiences
-from eimir.memories import places as memory_places
+from eimir.memories import concealment, create_receipts, experiences
 from eimir.memories.models import (
     Memory,
     MemoryPayload,
-    MemoryPhotoReaction,
-    PhotoReaction,
     shared_privacy,
 )
 from eimir.memories.tags import MemoryTags
 from eimir.outbox import service as outbox_service
+from eimir.people import moments as person_moments
+from eimir.people.moments import People
+from eimir.places.ordered import memory_places
 from eimir.relationship.models import Membership, MembershipStatus
 
 _MEMORY_SUBJECT_TYPE = "memory"
@@ -74,11 +76,19 @@ class MemoryPageResult:
     has_more: bool
 
 
-def _normalize_title(value: str) -> str:
+def _normalize_title(value: str, *, required: bool = False) -> str:
+    """A guided experience keeps its question as title; a moment may have none."""
     cleaned = value.strip()
-    if not cleaned:
+    if required and not cleaned:
         raise ValidationError("Memory title must not be blank.", "MEMORY_TITLE_REQUIRED")
     return cleaned
+
+
+def _require_content(title: str, body: str, has_media: bool) -> None:
+    if not title and not body.strip() and not has_media:
+        raise ValidationError(
+            "A memory needs a title, a text, a photo or a voice note.", "MEMORY_CONTENT_REQUIRED"
+        )
 
 
 def _flush(session: Session) -> None:
@@ -179,6 +189,9 @@ def create_memory(
     happened_until: date | None = None,
     attachments: list[tuple[UUID, int, bool | None]] | None = None,
     selected_cover_attachment_id: UUID | None = None,
+    audio_title: str = "",
+    audio_speaker_name: str = "",
+    people: People | None = None,
 ) -> Memory:
     from eimir.memories.periods import validate_period
 
@@ -205,6 +218,10 @@ def create_memory(
             source.happened_until,
             source.payload.experience_question_id,
         )
+    if people is not None:
+        person_moments.lock(session, context, people)
+    title = _normalize_title(title, required=experience_kind is not None)
+    _require_content(title, body, bool(attachments))
     selected_places = place_ids if place_ids is not None else ([place_id] if place_id else [])
     memory_places.validate(selected_places)
     memory = Memory(
@@ -216,8 +233,10 @@ def create_memory(
         happened_until=happened_until,
         experience_kind=experience_kind.value if experience_kind is not None else None,
         payload=MemoryPayload(
-            title=_normalize_title(title),
+            title=title,
             body=body,
+            audio_title=audio_title.strip(),
+            audio_speaker_name=audio_speaker_name.strip(),
             tags=tags or [],
             place_order=selected_places,
             experience_question_id=experience_question_id if experience_kind is not None else None,
@@ -229,6 +248,8 @@ def create_memory(
         experiences.reconcile(session, context)
     if selected_places:
         memory_places.replace(session, context, memory, selected_places)
+    if people is not None:
+        person_moments.replace(session, context, memory, people)
     if attachments is not None:
         memory = replace_attachments(
             session,
@@ -266,6 +287,9 @@ def create_memory_once(
     happened_until: date | None = None,
     attachments: list[tuple[UUID, int, bool | None]] | None = None,
     selected_cover_attachment_id: UUID | None = None,
+    audio_title: str = "",
+    audio_speaker_name: str = "",
+    people: People | None = None,
 ) -> MemoryCreateResult:
     """Create a Memory, or return the one an earlier request with this identity created.
 
@@ -288,10 +312,13 @@ def create_memory_once(
             happened_until=happened_until,
             attachments=attachments,
             selected_cover_attachment_id=selected_cover_attachment_id,
+            audio_title=audio_title,
+            audio_speaker_name=audio_speaker_name,
+            people=people,
         )
         return MemoryCreateResult(memory, created=True)
 
-    normalized_title = _normalize_title(title)
+    normalized_title = _normalize_title(title, required=experience_kind is not None)
     request_fingerprint = create_receipts.fingerprint(
         title=normalized_title,
         body=body,
@@ -305,6 +332,10 @@ def create_memory_once(
         happened_until=happened_until,
         attachments=attachments,
         selected_cover_attachment_id=selected_cover_attachment_id,
+        person_ids=people.ids if people else None,
+        new_people=people.names if people else None,
+        audio_title=audio_title.strip(),
+        audio_speaker_name=audio_speaker_name.strip(),
     )
     receipt_id = create_receipts.claim(session, context, idempotency_key, request_fingerprint)
     if receipt_id is None:
@@ -326,6 +357,9 @@ def create_memory_once(
         happened_until=happened_until,
         attachments=attachments,
         selected_cover_attachment_id=selected_cover_attachment_id,
+        audio_title=audio_title,
+        audio_speaker_name=audio_speaker_name,
+        people=people,
     )
     create_receipts.attach(session, receipt_id, memory.id)
     return MemoryCreateResult(memory, created=True)
@@ -337,6 +371,7 @@ def get_memory(
     memory_id: UUID | str,
 ) -> Memory:
     memory = require_readable(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     if memory.experience_kind is not None:
         experiences.reconcile(session, context)
     return memory
@@ -354,10 +389,10 @@ def set_photo_reaction(
     Partners may react without acquiring authorship/edit rights. The parent
     version still advances, so a stale editor cannot overwrite a reaction.
     """
-    from eimir.attachments import binding
     from eimir.attachments.models import MediaType
 
     memory = require_readable_locked(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     photo_id = attachment_id if isinstance(attachment_id, UUID) else parse_id(attachment_id)
     photos = binding.attachments_of_memory(session, memory.id)
     if photo_id is None or not any(
@@ -366,24 +401,13 @@ def set_photo_reaction(
     ):
         raise NotFoundError("Photo not found.", "RESOURCE_NOT_FOUND")
 
-    previous = memory.payload.photo_reactions
-    remaining = [
-        item
-        for item in previous
-        if (item.attachment_id, item.account_id) != (photo_id, context.account_id)
-    ]
-    if reaction is not None:
-        remaining.append(
-            MemoryPhotoReaction(
-                attachment_id=photo_id, account_id=context.account_id, reaction=reaction
-            )
-        )
-    # Stable ordering makes a replay a genuine no-op, including version/event count.
-    remaining.sort(key=lambda item: (str(item.attachment_id), str(item.account_id)))
-    if (
-        sorted(previous, key=lambda item: (str(item.attachment_id), str(item.account_id)))
-        == remaining
-    ):
+    remaining = reactions.changed(
+        memory.payload.photo_reactions,
+        photo_id=photo_id,
+        account_id=context.account_id,
+        reaction=reaction,
+    )
+    if remaining is None:
         return memory
     memory.payload = memory.payload.model_copy(update={"photo_reactions": remaining})
     _flush(session)
@@ -412,23 +436,29 @@ def update_memory(
     happened_until: date | None = None,
     place_ids: list[UUID] | None = None,
     expected_place_ids: list[UUID] | None = None,
+    people: People | None = None,
+    expected_person_ids: list[UUID] | None = None,
+    audio_title: str | None = None,
+    audio_speaker_name: str | None = None,
 ) -> Memory:
+    if people is not None:
+        person_moments.lock(session, context, people)
     observed_places = (
         memory_places.prepare(session, context, memory_id, place_ids or [])
         if "place_ids" in changed_fields
         else None
     )
     memory = require_editable_locked(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     experiences.require_author(memory, context)
     _ensure_expected_version(memory, expected_version)
     if "place_ids" in changed_fields:
         assert place_ids is not None
-        if expected_place_ids is not None and set(expected_place_ids) != observed_places:
-            raise ConflictError(
-                "The linked places changed. Reload before saving.",
-                ErrorCode.RESOURCE_VERSION_CONFLICT,
-            )
+        assert observed_places is not None
+        memory_places.require_expected(observed_places, expected_place_ids)
         memory_places.replace(session, context, memory, place_ids, observed=observed_places)
+    if people is not None:
+        person_moments.replace(session, context, memory, people, expected=expected_person_ids or [])
     from eimir.memories.periods import validate_period
 
     if memory.experience_kind is not None:
@@ -456,10 +486,14 @@ def update_memory(
     next_tags = memory.payload.tags
     if "title" in changed_fields:
         assert title is not None
-        next_title = _normalize_title(title)
+        next_title = _normalize_title(title, required=memory.experience_kind is not None)
     if "body" in changed_fields:
         assert body is not None
         next_body = body
+    if not next_title and not next_body.strip() and changed_fields & {"title", "body"}:
+        _require_content(
+            next_title, next_body, bool(binding.attachments_of_memory(session, memory.id))
+        )
     if "tags" in changed_fields:
         assert tags is not None
         next_tags = tags
@@ -472,6 +506,8 @@ def update_memory(
         memory.payload = memory.payload.model_copy(
             update={"title": next_title, "body": next_body, "tags": next_tags}
         )
+    if words := voice.changed_words(changed_fields, title=audio_title, speaker=audio_speaker_name):
+        memory.payload = memory.payload.model_copy(update=words)
 
     _flush(session)
     _record(session, memory, context.account_id, EventType.MEMORY_UPDATED)
@@ -488,6 +524,7 @@ def delete_memory(
 ) -> None:
     lock_subject(session, "experience-threads", str(context.space_id))
     memory = require_writable_locked(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     _ensure_expected_version(memory, expected_version)
     experiences.before_delete(session, context, memory)
     actor_id = context.account_id
@@ -500,6 +537,7 @@ def delete_memory(
         kind=StoryKind.MEMORY,
         item_id=memory.id,
     )
+    voice.release(session, binding.attachments_of_memory(session, memory.id))
     session.delete(memory)
     _flush(session)
     _record(session, memory, actor_id, EventType.MEMORY_DELETED)
@@ -595,6 +633,8 @@ def list_memories(
 ) -> MemoryPageResult:
     experiences.reconcile(session, context)
     statement = _apply_year_filter(readable(Memory, context), year).where(experiences.roots_only())
+    # Moments an open game hides leave the list until it is revealed (#2483).
+    statement = concealment.exclude(statement, concealment.hidden_memory_ids(session, context))
     if experience_kind is not None:
         statement = statement.where(Memory.experience_kind == experience_kind.value)
     if cursor is not None:
@@ -645,9 +685,8 @@ def replace_attachments(
     that version. Any partial failure leaves the existing gallery unchanged
     because the entire operation runs in one transaction.
     """
-    from eimir.attachments import binding
-
     memory = require_editable_locked(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     experiences.require_author(memory, context)
     _ensure_expected_version(memory, expected_version)
 
@@ -706,10 +745,14 @@ def replace_attachments(
             ),
             already_bound=attachment_id in previous,
             allow_submitted_video=True,
+            # The answer of a guided experience is its text.
+            allow_audio=memory.experience_kind is None,
         )
         binding.ensure_unlinked(session, attachment_id, allow=("MEMORY", memory.id))
         attachments.append(attachment)
     binding.ensure_within_limits(attachments)
+    voice.require_valid(attachments, selected_cover_attachment_id)
+    _require_content(memory.payload.title, memory.payload.body, bool(attachments))
     for attachment in attachments:
         binding.set_sensitive(
             attachment,
@@ -750,13 +793,15 @@ def replace_attachments(
     memory.payload = memory.payload.model_copy(
         update={
             "selected_cover_attachment_id": next_cover,
-            "photo_reactions": [
-                item.model_copy(update={"attachment_id": successor[item.attachment_id]})
-                if item.attachment_id in successor
-                else item
-                for item in memory.payload.photo_reactions
-                if item.attachment_id in identifiers or item.attachment_id in successor
-            ],
+            **(
+                {"audio_title": "", "audio_speaker_name": ""}
+                if voice.has_voice_note(previous_attachments.values())
+                and not voice.has_voice_note(attachments)
+                else {}
+            ),
+            "photo_reactions": reactions.carried_over(
+                memory.payload.photo_reactions, kept=set(identifiers), successor=successor
+            ),
         }
     )
 

@@ -207,7 +207,7 @@ def create_memory_comment(
     "/spaces/{spaceId}/memories/{memoryId}/comments",
     response_model=CommentPage,
     operation_id="listMemoryComments",
-    responses=problem_responses(400, 401, 404, 422),
+    responses=problem_responses(400, 401, 404, 409, 422),
 )
 def list_memory_comments(
     authorization: Authorization,

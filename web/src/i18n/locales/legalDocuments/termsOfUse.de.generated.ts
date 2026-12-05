@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const termsOfUseDe: LegalDocument = {
   document: 'terms-of-use',
   locale: 'de-DE',
-  version: '2026-11-25.draft-4',
+  version: '2026-11-29.draft-8',
   status: 'draft',
   title: 'Nutzungsbedingungen für eimir.',
   placeholders: [
@@ -284,7 +284,7 @@ export const termsOfUseDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Du kannst deine E-Mail-Adresse vor dem Absenden korrigieren und bestätigst sie über unseren Anmeldelink. Bieten wir die Registrierung mit Google an, kannst du stattdessen dein Google-Konto mit bestätigter E-Mail-Adresse wählen. Der Nutzungsvertrag kommt in beiden Fällen zustande, wenn du diesen Bedingungen zugestimmt hast und wir dein Konto anlegen. Das gilt auch bei einer Einladung deines Partners. Vertragssprache ist Deutsch.',
+              text: 'Du kannst deine E-Mail-Adresse vor dem Absenden korrigieren und bestätigst sie über unseren Anmeldelink. Trittst du mit einer Einladung deines Partners bei, legen wir dein Konto sofort an und du bestätigst deine Adresse danach. Bieten wir die Registrierung mit Google an, kannst du stattdessen dein Google-Konto mit bestätigter E-Mail-Adresse wählen. Der Nutzungsvertrag kommt in allen Fällen zustande, wenn du diesen Bedingungen zugestimmt hast und wir dein Konto anlegen. Vertragssprache ist Deutsch.',
             },
           ],
           children: [],
@@ -381,6 +381,12 @@ export const termsOfUseDe: LegalDocument = {
               {
                 kind: 'text',
                 text: 'Verlässt auch die zweite Person den Space, endet ihr Zugriff ebenfalls sofort. Der Space wird dann nach Ablauf von 30 Tagen mit allen Inhalten gelöscht.',
+              },
+            ],
+            [
+              {
+                kind: 'text',
+                text: 'Ihr könnt den Space auch gemeinsam löschen. Eine Person schlägt es vor, die andere kann innerhalb von 14 Tagen zustimmen. Mit der Zustimmung endet der Zugriff für beide, und der Space wird sofort mit allen Inhalten gelöscht, auch mit den „Nur für mich“-Inhalten. Eure Konten bleiben bestehen. Das lässt sich nicht rückgängig machen. Ein Google-Play-Abo wird dadurch nicht gekündigt.',
               },
             ],
           ],
@@ -990,7 +996,25 @@ export const termsOfUseDe: LegalDocument = {
             [
               {
                 kind: 'text',
-                text: 'Gemeinsame Erinnerungen bleiben für deinen Partner im Space erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt. Für den gemeinsamen Garten gilt § 5 Abs. 4.',
+                text: 'Was mit den gemeinsamen Inhalten deiner Spaces geschieht, wählst du beim Löschen in der App. Ohne Auswahl und bei einer Löschung auf Anfrage bleiben sie erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt.',
+              },
+            ],
+            [
+              {
+                kind: 'text',
+                text: 'Du kannst stattdessen deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge löschen oder zusätzlich alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise, die du angelegt hast.',
+              },
+            ],
+            [
+              {
+                kind: 'text',
+                text: 'Dabei werden auch Beiträge deines Partners gelöscht, die in diesen Inhalten oder daran hängen, zum Beispiel Kommentare, Fotos und Listeneinträge, sowie Rückblicke, in denen sie vorkommen. Ihr seid beide damit einverstanden, dass die jeweils andere Person auf diese Weise löschen kann, was sie angelegt hat. Was dein Partner selbst angelegt hat, bleibt im Übrigen erhalten.',
+              },
+            ],
+            [
+              {
+                kind: 'text',
+                text: 'Bist du die letzte Person im Space, wird der Space sofort mit allen Inhalten gelöscht, unabhängig von deiner Wahl. Für den gemeinsamen Garten gilt § 5 Abs. 4.',
               },
             ],
             [

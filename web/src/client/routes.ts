@@ -27,6 +27,7 @@ export type AppRouteIcon =
   | 'notifications'
   | 'people'
   | 'places'
+  | 'map'
   | 'collections'
   | 'notes'
   | 'media'
@@ -142,11 +143,26 @@ export function subpageParentPath(pathname: string): string {
   // Date inspiration belongs to the Wishes peer mode of Planning.
   if (path === DATE_IDEAS_ROUTE) return '/plan#wishes';
   if (path.startsWith('/today/only-you')) return '/today';
-  // Activity is a More destination with a Today-owned path (#1907 A2).
-  if (path === ACTIVITY_ROUTE) return '/more';
   if (path === '/search' || path === '/games' || path === '/server-admin')
     return '/more';
+  // The private area root only redirects to its first section, so its section
+  // lists would loop back into themselves; Back leaves for More instead.
+  if (
+    /^\/more\/private\/(?:notes|gift-ideas|collections|partner-notes)$/.test(
+      path,
+    )
+  )
+    return '/more';
   const parent = path.slice(0, path.lastIndexOf('/'));
+  // A settings page that is gone only redirects, out of the settings.
+  if (
+    SETTINGS_CATEGORY_IDS.some(
+      (id) =>
+        SETTINGS_CATEGORY_ROUTES[id] === parent &&
+        movedSettingsCategory(id) !== null,
+    )
+  )
+    return MORE_SETTINGS_ROUTE;
   return parent || '/more';
 }
 
@@ -161,24 +177,38 @@ export function appRoutePath(id: AppRouteId): string {
 /** Global search keeps its canonical path and is discovered under More. */
 export const SEARCH_ROUTE = '/search';
 
-/**
- * Stable Activity route. More is its home: it highlights More and its shell
- * Back falls back to More (#1907 A2). Route placement remains under `today`
- * for Deep-Link compatibility and domain ownership.
- */
-export const ACTIVITY_ROUTE = '/today/activity';
-
 export const MORE_PEOPLE_ROUTE = '/more/people';
 export const MORE_PLACES_ROUTE = '/more/places';
 export const COLLECTION_CREATE_ROUTE = '/more/collections/new';
 export const NOTE_CREATE_ROUTE = '/more/notes/new';
+/** The trash of the shared notes; a static segment, so it wins over `:noteId`. */
+export const NOTE_TRASH_ROUTE = '/more/notes/trash';
 export const NOTE_DETAIL_ROUTE_PATTERN = '/more/notes/:noteId';
 export const NOTE_EDIT_ROUTE_PATTERN = '/more/notes/:noteId/edit';
-/** Existing inbox; More exposes its shared authoritative unread state. */
+/**
+ * Neues: the unread notices for the reader and the couple's activity on one
+ * page. It keeps the inbox's path, which push and links already open; the
+ * former Activity paths lead here too (see `LEGACY_ROUTE_REWRITES`).
+ */
 export const MORE_NOTIFICATIONS_ROUTE = '/more/notifications';
 /** Named profile destination in the More account group. */
 export const MORE_PROFILE_ROUTE = '/more/profile';
+
+const PROFILE_TASKS = ['start', 'invite'] as const;
+/** A task the profile opens when another page leads there for it. */
+export type ProfileTask = (typeof PROFILE_TASKS)[number];
+
+export function profileTaskPath(task: ProfileTask): string {
+  return `${MORE_PROFILE_ROUTE}?task=${task}`;
+}
+
+export function profileTaskOf(search: string): ProfileTask | null {
+  const value = new URLSearchParams(search).get('task');
+  return PROFILE_TASKS.find((task) => task === value) ?? null;
+}
 export const MORE_SETTINGS_ROUTE = '/more/settings';
+/** The reminders of important days; other pages link to this group. */
+export const IMPORTANT_DATE_SETTINGS_ROUTE = `${MORE_SETTINGS_ROUTE}/notifications#important-dates-heading`;
 export const PRO_INFORMATION_ROUTE = `${MORE_SETTINGS_ROUTE}/account#eimir-pro`;
 /** Shared eimir. Pro paywall; the context only selects copy, never access. */
 export const PRO_PAYWALL_ROUTE = '/more/pro';
@@ -212,6 +242,7 @@ export const SETTINGS_CATEGORY_IDS = [
   'today',
   'memories',
   'appearance',
+  'app',
   'media',
   'calendar',
   'data',
@@ -229,13 +260,31 @@ export const SETTINGS_CATEGORY_ROUTES = {
   today: `${MORE_SETTINGS_ROUTE}/today`,
   memories: `${MORE_SETTINGS_ROUTE}/memories`,
   appearance: `${MORE_SETTINGS_ROUTE}/appearance`,
+  app: `${MORE_SETTINGS_ROUTE}/app`,
   media: `${MORE_SETTINGS_ROUTE}/media`,
   calendar: `${MORE_SETTINGS_ROUTE}/calendar`,
   data: `${MORE_SETTINGS_ROUTE}/data`,
   account: `${MORE_SETTINGS_ROUTE}/account`,
 } as const satisfies Record<SettingsCategoryId, string>;
 
-/** Settings › Relationship › Location & distance (#1792). */
+/** The pages below Settings › Appearance. */
+export const APPEARANCE_PAGE_IDS = [
+  'colours',
+  'wir',
+  'reel',
+  'moments',
+  'icon',
+] as const;
+
+export type AppearancePageId = (typeof APPEARANCE_PAGE_IDS)[number];
+
+export const APPEARANCE_PAGE_ROUTE_PATTERN = `${SETTINGS_CATEGORY_ROUTES.appearance}/:appearancePage`;
+
+export function appearancePagePath(page: AppearancePageId): string {
+  return `${SETTINGS_CATEGORY_ROUTES.appearance}/${page}`;
+}
+
+/** Settings › Location & distance (#1792). */
 export const PARTNER_LOCATION_SETTINGS_ROUTE = `${SETTINGS_CATEGORY_ROUTES.relationship}/location`;
 
 /** The dedicated "where we are" map task, reached from the Wir distance (#1792). */
@@ -245,6 +294,25 @@ export function isSettingsCategoryId(
   value: string | undefined,
 ): value is SettingsCategoryId {
   return SETTINGS_CATEGORY_IDS.includes(value as SettingsCategoryId);
+}
+
+/** Where a settings page that is gone leads; null for a page. */
+export function movedSettingsCategory(
+  category: SettingsCategoryId,
+): string | null {
+  switch (category) {
+    case 'relationship':
+      return MORE_PROFILE_ROUTE;
+    // Language and vibration are rows of the overview now.
+    case 'memories':
+    case 'app':
+      return MORE_SETTINGS_ROUTE;
+    // One's own Wir page is arranged in Appearance.
+    case 'today':
+      return appearancePagePath('wir');
+    default:
+      return null;
+  }
 }
 
 export function settingsCategoryPath(category: SettingsCategoryId): string {
@@ -312,6 +380,7 @@ export function recapDetailPath(recapId: string): string {
 }
 /** Former home of the library and reader, kept as a legacy rewrite. */
 export const MORE_PASSPORT_ROUTE = '/more/passport';
+/** The one moment editor; the saved kind follows a chosen feeling or milestone. */
 export const MEMORY_CREATE_ROUTE = '/story/memories/new';
 export const MEMORY_DETAIL_ROUTE_PATTERN = '/story/memories/:memoryId';
 export const MEMORY_EDIT_ROUTE_PATTERN = '/story/memories/:memoryId/edit';
@@ -331,6 +400,7 @@ export const CHAPTER_DETAIL_ROUTE_PATTERN = '/plan/chapters/:chapterId';
 
 export const WISH_DETAIL_ROUTE_PATTERN = '/plan/wishes/:wishId';
 export const PLAN_DETAIL_ROUTE_PATTERN = '/plan/plans/:planId';
+export const RESTING_PLAN_ROUTE_PATTERN = '/plan/wishes/:wishId/resting-plan';
 export const REMINDER_DETAIL_ROUTE_PATTERN = '/plan/reminders/:reminderId';
 export const WISH_CREATE_ROUTE = '/plan/wishes/new';
 export const PLAN_CREATE_ROUTE = '/plan/plans/new';
@@ -351,7 +421,9 @@ export const COLLECTION_DETAIL_ROUTE_PATTERN =
  */
 export const LEGACY_ROUTE_REWRITES = [
   { from: '/dashboard', to: '/today' },
-  { from: '/activity', to: ACTIVITY_ROUTE },
+  // Activity and the notifications are one page, Neues.
+  { from: '/activity', to: MORE_NOTIFICATIONS_ROUTE },
+  { from: '/today/activity', to: MORE_NOTIFICATIONS_ROUTE },
   { from: '/planning', to: '/plan' },
   { from: '/people', to: MORE_PEOPLE_ROUTE },
   { from: '/notifications', to: MORE_NOTIFICATIONS_ROUTE },
@@ -393,7 +465,7 @@ export function rewriteLegacyPath(pathname: string): string | null {
  * while keeping existing deep links stable without URL migrations.
  */
 export function activeNavigationArea(pathname: string): AppRouteId | null {
-  if (pathname === SEARCH_ROUTE || pathname === ACTIVITY_ROUTE) return 'more';
+  if (pathname === SEARCH_ROUTE) return 'more';
   if (pathname === '/today' || pathname.startsWith('/today/')) return 'today';
   if (
     pathname === '/story' ||
@@ -476,6 +548,10 @@ export function wishDetailPath(wishId: string): string {
   return `/plan/wishes/${encodeURIComponent(wishId)}`;
 }
 
+export function restingPlanPath(wishId: string): string {
+  return `${wishDetailPath(wishId)}/resting-plan`;
+}
+
 export function planDetailPath(planId: string): string {
   return `/plan/plans/${encodeURIComponent(planId)}`;
 }
@@ -509,6 +585,11 @@ export function placeDetailPath(placeId: string): string {
 
 export function chapterDetailPath(chapterId: string): string {
   return `/plan/chapters/${encodeURIComponent(chapterId)}`;
+}
+
+/** The large map, showing one Chapter. */
+export function chapterMapPath(chapterId: string): string {
+  return `${MEMORY_MAP_ROUTE}?${new URLSearchParams({ chapter: chapterId })}`;
 }
 
 export function collectionDetailPath(collectionId: string): string {

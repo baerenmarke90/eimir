@@ -11,19 +11,22 @@ import type { StoryItem } from '../../api/generated/models/StoryItem';
 import { resolvedLocale, useTranslation } from '../../i18n';
 import { ConstellationWorld } from './ConstellationWorld';
 import { FridgeDoorWorld } from './FridgeDoorWorld';
+import { MemoryJarWorld } from './MemoryJarWorld';
+import { MochiWorld } from './MochiWorld';
+import { MomentCloudWorld } from './MomentCloudWorld';
 import {
   buildMemoryWorldEntries,
   type LoadMemoryImage,
   type OpenMemoryWorldItem,
 } from './model';
-import { MochiWorld } from './MochiWorld';
-import { MomentCloudWorld } from './MomentCloudWorld';
 import { PhotoAlbumWorld } from './PhotoAlbumWorld';
 import { PhotoBoothWorld } from './PhotoBoothWorld';
+import { PostWorld } from './PostWorld';
 import { RecordCrateWorld } from './RecordCrateWorld';
 import { ScratchCardWorld } from './ScratchCardWorld';
 import { StackWorld } from './StackWorld';
 import { useShowSensitiveInWorlds } from './sensitivePreference';
+import { WorldStage } from './stage/WorldStage';
 import './MemoryWorld.css';
 
 export type MemoryWorldViewWorld =
@@ -35,7 +38,9 @@ export type MemoryWorldViewWorld =
   | 'album'
   | 'scratch'
   | 'mochi'
-  | 'stars';
+  | 'stars'
+  | 'post'
+  | 'jar';
 
 export interface MemoryWorldViewProps {
   world: MemoryWorldViewWorld;
@@ -94,25 +99,31 @@ export function MemoryWorldView({
   };
   return (
     <div className="memory-world" data-world={world}>
-      {world === 'crate' ? (
-        <RecordCrateWorld {...props} />
-      ) : world === 'cloud' ? (
-        <MomentCloudWorld {...props} />
-      ) : world === 'booth' ? (
-        <PhotoBoothWorld {...props} />
-      ) : world === 'fridge' ? (
-        <FridgeDoorWorld {...props} />
-      ) : world === 'album' ? (
-        <PhotoAlbumWorld {...props} />
-      ) : world === 'scratch' ? (
-        <ScratchCardWorld {...props} />
-      ) : world === 'mochi' ? (
-        <MochiWorld {...props} />
-      ) : world === 'stars' ? (
-        <ConstellationWorld {...props} />
-      ) : (
-        <StackWorld {...props} />
-      )}
+      <WorldStage world={world}>
+        {world === 'crate' ? (
+          <RecordCrateWorld {...props} />
+        ) : world === 'cloud' ? (
+          <MomentCloudWorld {...props} />
+        ) : world === 'booth' ? (
+          <PhotoBoothWorld {...props} />
+        ) : world === 'fridge' ? (
+          <FridgeDoorWorld {...props} />
+        ) : world === 'album' ? (
+          <PhotoAlbumWorld {...props} />
+        ) : world === 'scratch' ? (
+          <ScratchCardWorld {...props} />
+        ) : world === 'mochi' ? (
+          <MochiWorld {...props} />
+        ) : world === 'stars' ? (
+          <ConstellationWorld {...props} />
+        ) : world === 'post' ? (
+          <PostWorld {...props} />
+        ) : world === 'jar' ? (
+          <MemoryJarWorld {...props} />
+        ) : (
+          <StackWorld {...props} />
+        )}
+      </WorldStage>
     </div>
   );
 }

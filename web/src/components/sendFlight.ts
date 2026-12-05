@@ -114,15 +114,18 @@ function buildGhost(item: FlightItem, layer: HTMLElement, index: number) {
 }
 
 /**
- * Start lifting the items. Returns null when a flight is not possible or not
+ * Start lifting the items out of the sheet above `view`. Returns null when a flight is not possible or not
  * wanted (reduced motion, no animation or top-layer support): the caller then
  * closes the sheet with a calm state change instead.
  */
-export function startSendFlight(items: FlightItem[]): SendFlight | null {
+export function startSendFlight(
+  items: FlightItem[],
+  view: Element,
+): SendFlight | null {
   if (items.length === 0) return null;
   // A top-layer layer stays visible above the modal sheet and keeps going
   // after the sheet is gone.
-  const opened = openFlightLayer();
+  const opened = openFlightLayer(view, () => cancel());
   if (!opened) return null;
   const { layer, roles, dispose: disposeLayer } = opened;
 
@@ -157,6 +160,15 @@ export function startSendFlight(items: FlightItem[]): SendFlight | null {
   const cleanup = () => {
     for (const ghost of ghosts) dispose(ghost);
     disposeLayer();
+  };
+
+  const cancel = () => {
+    if (cancelled) return;
+    cancelled = true;
+    for (const ghost of ghosts)
+      for (const animation of ghost.element.getAnimations?.() ?? [])
+        animation.cancel();
+    cleanup();
   };
 
   async function fly(
@@ -214,13 +226,6 @@ export function startSendFlight(items: FlightItem[]): SendFlight | null {
       );
       if (!cancelled) cleanup();
     },
-    cancel() {
-      if (cancelled) return;
-      cancelled = true;
-      for (const ghost of ghosts)
-        for (const animation of ghost.element.getAnimations?.() ?? [])
-          animation.cancel();
-      cleanup();
-    },
+    cancel,
   };
 }

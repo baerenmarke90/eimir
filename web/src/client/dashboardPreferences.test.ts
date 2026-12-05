@@ -50,7 +50,8 @@ describe('dashboardPreferences', () => {
         (key) =>
           key !== 'daily_quote' &&
           key !== 'shared_experience' &&
-          key !== 'partner_distance',
+          key !== 'partner_distance' &&
+          key !== 'new_for_you',
       );
     const migrated = orderedDashboardModuleKeys({
       items: legacy.map((moduleKey) => ({ moduleKey, visible: true })),
@@ -61,6 +62,7 @@ describe('dashboardPreferences', () => {
           key !== 'daily_quote' &&
           key !== 'shared_experience' &&
           key !== 'partner_distance' &&
+          key !== 'new_for_you' &&
           key !== 'relationship_presence',
       ),
     ).toEqual(legacy.filter((key) => key !== 'relationship_presence'));
@@ -69,8 +71,12 @@ describe('dashboardPreferences', () => {
     expect(migrated.indexOf('partner_distance')).toBe(
       migrated.indexOf('relationship_presence') + 1,
     );
-    expect(migrated.indexOf('shared_experience')).toBe(
+    // #2345 B: what is new for the reader follows the hero and distance.
+    expect(migrated.indexOf('new_for_you')).toBe(
       migrated.indexOf('partner_distance') + 1,
+    );
+    expect(migrated.indexOf('shared_experience')).toBe(
+      migrated.indexOf('new_for_you') + 1,
     );
     expect(migrated.indexOf('daily_quote')).toBe(
       migrated.indexOf('shared_experience') + 1,
@@ -212,7 +218,9 @@ describe('dashboardPreferences', () => {
     it('defaults every registered module to visible without a preferences response', () => {
       for (const key of DASHBOARD_MODULE_KEYS) {
         expect(isDashboardModuleVisible(undefined, key)).toBe(
-          key !== 'shared_story_summary' && key !== 'shared_garden',
+          key !== 'shared_story_summary' &&
+            key !== 'shared_garden' &&
+            key !== 'daily_quote',
         );
       }
     });
@@ -288,7 +296,7 @@ describe('dashboardPreferences', () => {
       expect(
         isDashboardModuleVisible(
           withVisibility('keepsake', false),
-          'recent_shared',
+          'pinned_note',
         ),
       ).toBe(true);
     });

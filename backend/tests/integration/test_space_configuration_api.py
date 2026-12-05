@@ -102,6 +102,8 @@ class TestRead:
             "dailyContextTimezone": None,
             "vibeVisibilityMode": "IMMEDIATE",
             "energyVisibilityMode": "IMMEDIATE",
+            # Both see who sets it, so the partner can be told by name.
+            "configurationManagerAccountId": str(pair["manager"].id),
         }
         assert manager_body == expected
         assert partner_body == expected
@@ -331,6 +333,7 @@ class TestWrite:
 
         assert read.status_code == 200
         assert read.json()["canManageSpaceConfiguration"] is False
+        assert read.json()["configurationManagerAccountId"] is None
         assert denied.status_code == 403
         assert denied.json()["code"] == "SPACE_CONFIGURATION_MANAGEMENT_REQUIRED"
 

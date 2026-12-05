@@ -39,7 +39,8 @@ export interface VideoPlaybackRequest {
  */
 export const VideoPlaybackRequestParentTypeEnum = {
     MEMORY: 'MEMORY',
-    HEART_MOMENT: 'HEART_MOMENT'
+    HEART_MOMENT: 'HEART_MOMENT',
+    MILESTONE: 'MILESTONE'
 } as const;
 export type VideoPlaybackRequestParentTypeEnum = typeof VideoPlaybackRequestParentTypeEnum[keyof typeof VideoPlaybackRequestParentTypeEnum];
 

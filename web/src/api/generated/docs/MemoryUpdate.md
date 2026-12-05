@@ -6,10 +6,15 @@
 
 Name | Type
 ------------ | -------------
+`audioSpeakerName` | string
+`audioTitle` | string
 `body` | string
+`expectedPersonIds` | Array&lt;string&gt;
 `expectedPlaceIds` | Array&lt;string&gt;
 `happenedOn` | Date
 `happenedUntil` | Date
+`newPeople` | Array&lt;string&gt;
+`personIds` | Array&lt;string&gt;
 `placeIds` | Array&lt;string&gt;
 `tags` | Array&lt;string&gt;
 `title` | string
@@ -21,10 +26,15 @@ import type { MemoryUpdate } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "audioSpeakerName": null,
+  "audioTitle": null,
   "body": null,
+  "expectedPersonIds": null,
   "expectedPlaceIds": null,
   "happenedOn": null,
   "happenedUntil": null,
+  "newPeople": null,
+  "personIds": null,
   "placeIds": null,
   "tags": null,
   "title": null,

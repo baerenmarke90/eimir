@@ -2,13 +2,11 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import photoSources from '../../src/i18n/locales/photoSources';
-import storyProducts from '../../src/i18n/locales/storyProducts';
 import { expectLabeledComposerTool } from '../support/addAction';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
-import { expectMediaIntakeAction } from '../support/mediaIntake';
 import {
   closeComposerDate,
   closeContextTags,
@@ -296,12 +294,6 @@ async function expectFocusedMemoryCapture(page: Page): Promise<void> {
   // #1614 explicitly retires the redundant fixed-audience block. Keep its
   // absence covered instead of requiring the removed heart and caption.
   await expect(page.locator('.immersive-sharing-note')).toHaveCount(0);
-  await expect(
-    page.getByText(de.memory.sharedTitle, { exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByText(de.memory.sharedBody, { exact: true }),
-  ).toHaveCount(0);
   await expect(page.getByLabel(de.memory.titleLabelOptional)).toBeVisible();
   await expect(
     page.locator('.immersive-create-narrative textarea'),
@@ -320,7 +312,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await page.goto('/story/memories/new');
     await expect(
-      page.getByRole('heading', { name: de.memory.heading }),
+      page.getByRole('heading', { name: momentEditor.heading }),
     ).toBeVisible();
 
     await expectFocusedMemoryCapture(page);
@@ -468,7 +460,7 @@ for (const width of [390, 320] as const) {
 
       await page.goto('/story/memories/new');
       await expect(
-        page.getByRole('heading', { name: de.memory.heading }),
+        page.getByRole('heading', { name: momentEditor.heading }),
       ).toBeVisible();
 
       await expectFocusedMemoryCapture(page);
@@ -478,15 +470,12 @@ for (const width of [390, 320] as const) {
       const title = page.getByLabel(de.memory.titleLabelOptional);
       const media = page.locator('.immersive-create-media');
       const mediaGroup = media.locator('.media-action-group');
-      const picker = media.locator('.media-intake-device');
-      await expectMediaIntakeAction(picker, 'foto');
-      const fileInputs = media.locator('input[type="file"]');
-      await expect(fileInputs).toHaveCount(2);
-      expect(
-        await fileInputs.evaluateAll(
-          (inputs) => new Set(inputs.map((input) => input.id)).size,
-        ),
-      ).toBe(2);
+      // The moment editor's photo entry is its Foto tool, beside voice.
+      const picker = page
+        .locator('.composer-tool-row button')
+        .filter({ has: page.locator('.eimir-icon-foto') });
+      await expectLabeledComposerTool(picker, 'foto');
+      await expect(picker).toHaveAttribute('aria-haspopup', 'dialog');
       const narrative = page.locator('.immersive-create-narrative');
       const titleField = page.locator('.immersive-create-title-field');
       const dateTrigger = page.locator('.composer-date-trigger');
@@ -494,12 +483,12 @@ for (const width of [390, 320] as const) {
         .locator('.composer-tool-row button')
         .filter({ has: page.locator('.eimir-icon-orte') });
       await expectLabeledComposerTool(places, 'orte');
-      // #1790 D1: Place and Tag remain; the on-page intake is the photo entry.
-      await expect(page.locator('.composer-tool-row button')).toHaveCount(2);
-      await expect(
-        page.locator('.composer-tool-row .eimir-icon-foto'),
-      ).toHaveCount(0);
-      const saveButton = page.getByRole('button', { name: de.memory.save });
+      // Unfolded: photo, place, people and tag (#1918); no voice here.
+      await expect(page.locator('.composer-tool-row button')).toHaveCount(4);
+      const saveButton = page.getByRole('button', {
+        name: de.common.save,
+        exact: true,
+      });
       const form = page.locator('.immersive-create-form');
       await expect(page.locator('[data-floating-create]')).toHaveCount(0);
       await expect(saveButton).toHaveCount(1);
@@ -512,7 +501,6 @@ for (const width of [390, 320] as const) {
       await expect(saveButton).toBeInViewport();
       const [
         placesBox,
-        mediaBox,
         pickerBox,
         narrativeBox,
         titleFieldBox,
@@ -520,7 +508,6 @@ for (const width of [390, 320] as const) {
         saveBox,
       ] = await Promise.all([
         places.boundingBox(),
-        media.boundingBox(),
         picker.boundingBox(),
         narrative.boundingBox(),
         titleField.boundingBox(),
@@ -529,7 +516,6 @@ for (const width of [390, 320] as const) {
       ]);
       if (
         !placesBox ||
-        !mediaBox ||
         !pickerBox ||
         !narrativeBox ||
         !titleFieldBox ||
@@ -538,10 +524,10 @@ for (const width of [390, 320] as const) {
       )
         throw new Error('The compact capture composition did not render.');
 
-      // #1730 keeps native completion in the header and media before writing.
+      // #1730 keeps native completion in the header; the empty media stage
+      // takes no room, so the day leads into the writing and its tools.
       expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(dateBox.y);
-      expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(mediaBox.y);
-      expect(mediaBox.y + mediaBox.height).toBeLessThanOrEqual(titleFieldBox.y);
+      expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(titleFieldBox.y);
       expect(titleFieldBox.y + titleFieldBox.height).toBeLessThanOrEqual(
         narrativeBox.y,
       );
@@ -555,8 +541,7 @@ for (const width of [390, 320] as const) {
       if (!addPlaceBox) throw new Error('Add Place did not render.');
       expect(addPlaceBox.height + 0.001).toBeGreaterThanOrEqual(44);
 
-      // #1790 D1: the intake is the one diary entry. Without an external
-      // source it opens the device picker directly; no separate source link.
+      // The Foto tool is the one photo entry; no separate source link.
       await expect(mediaGroup).toHaveCSS('border-top-width', '0px');
       await expect(
         page.locator('.composer-content .media-action-group'),
@@ -567,7 +552,7 @@ for (const width of [390, 320] as const) {
       ).toHaveCount(0);
       await expect(
         media.getByRole('button', { name: composer.addPhotos, exact: true }),
-      ).not.toHaveAttribute('aria-haspopup', 'dialog');
+      ).toHaveCount(0);
       await expect(mediaGroup.locator('.media-action-group-label')).toHaveCount(
         0,
       );
@@ -575,7 +560,6 @@ for (const width of [390, 320] as const) {
         'background-color',
         'rgba(0, 0, 0, 0)',
       );
-      expect(mediaBox.height).toBeGreaterThanOrEqual(pickerBox.height);
       expect(pickerBox.height).toBeGreaterThanOrEqual(44);
       await expect(dateTrigger).toHaveAttribute('aria-haspopup', 'dialog');
       const dateInput = await showComposerDate(page);
@@ -629,7 +613,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       );
       await date.fill('2025-12-24');
       await closeComposerDate(page);
-      await page.getByLabel(de.memory.bodyLabel, { exact: true }).tap();
+      await page.getByLabel(momentEditor.bodyLabel, { exact: true }).tap();
       await showComposerDate(page);
       await expect(date).toHaveValue('2025-12-24');
       expect(
@@ -703,45 +687,29 @@ test('Memory Create native date keeps desktop keyboard focus and calendar semant
   await expectNoHorizontalOverflow(page);
 });
 
-test('HeartMoment Create defaults the date to local today and stays typeable', async ({
-  page,
-}) => {
-  await installApiMocks(page);
-  await page.goto('/today');
-  await signIn(page);
-
-  await page.goto('/story/heart-moments/new');
-  const dateInput = await showComposerDate(
+for (const [kind, preset] of [
+  ['heart-moments', 'feeling'],
+  ['milestones', 'milestone'],
+] as const)
+  test(`the old ${kind} create link opens the moment editor with today's date and stays typeable`, async ({
     page,
-    storyProducts.heartMomentProduct.happenedOnLabel,
-  );
-  await expect(dateInput).toHaveValue(localToday());
-  await dateInput.fill('2025-12-24');
-  await expect(dateInput).toHaveValue('2025-12-24');
-  await closeComposerDate(
-    page,
-    storyProducts.heartMomentProduct.happenedOnLabel,
-  );
-});
+  }) => {
+    await installApiMocks(page);
+    await page.goto('/today');
+    await signIn(page);
 
-test('Milestone Create defaults the date to local today and stays typeable', async ({
-  page,
-}) => {
-  await installApiMocks(page);
-  await page.goto('/today');
-  await signIn(page);
-
-  await page.goto('/story/milestones/new');
-  const dateInput = await showComposerDate(
-    page,
-    storyProducts.milestoneProduct.happenedOnLabel,
-  );
-  await expect(dateInput).toHaveValue(localToday());
-
-  await dateInput.fill('2025-12-24');
-  await expect(dateInput).toHaveValue('2025-12-24');
-  await closeComposerDate(page, storyProducts.milestoneProduct.happenedOnLabel);
-});
+    await page.goto(`/story/${kind}/new`);
+    await expect(page).toHaveURL(`/story/memories/new?kind=${preset}`);
+    await expect(
+      page.getByRole('heading', { name: momentEditor.heading }),
+    ).toBeVisible();
+    // A preset opens the editor unfolded: the day is visible at once.
+    const dateInput = await showComposerDate(page);
+    await expect(dateInput).toHaveValue(localToday());
+    await dateInput.fill('2025-12-24');
+    await expect(dateInput).toHaveValue('2025-12-24');
+    await closeComposerDate(page);
+  });
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`Memory Detail keeps authored prose readable with the restored initial (${colorScheme})`, async ({
@@ -803,7 +771,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       element.style.zoom = '';
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    await editViaMenu(page, memoryProduct.edit);
+    await editViaMenu(page, de.common.edit);
     await showContextTags(page);
     await showContextSuggestions(page);
     await expect(

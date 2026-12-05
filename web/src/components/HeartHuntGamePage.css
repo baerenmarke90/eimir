@@ -3,10 +3,6 @@
   margin-inline: auto;
 }
 
-.heart-hunt-heading {
-  margin-bottom: var(--space-4);
-}
-
 .heart-hunt-hide,
 .heart-hunt-seek,
 .heart-hunt-found,
@@ -99,6 +95,8 @@
 
 /* A 4:5 photo; positions are shares of this frame. */
 .heart-hunt-frame {
+  /* Half the found heart's size: overlays keep this far from every edge. */
+  --heart-hunt-heart-edge: 1.15rem;
   display: block;
   min-height: 0;
   border: 0;
@@ -247,6 +245,108 @@
     animation: none;
     transform: translate(-50%, -50%) scale(1.3);
   }
+}
+
+/* #2485: the search as one line through the taps, for both partners after
+   the find. The line is the hero: drawn once along its length (`pathLength` 1),
+   over a soft halo so it reads on any photo, with faint points where the taps
+   landed. Order reads from the drawing itself, never from colour alone. */
+.heart-hunt-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  /* Once the heart rests, the line fades out softly: photo and heart remain. */
+  animation: eimir-motion-heart-hunt-trail-fade var(--duration-gesture-moment)
+    var(--easing-exit) 1 both;
+  animation-delay: var(--heart-hunt-trail-fade-delay);
+}
+
+.heart-hunt-trail-line,
+.heart-hunt-trail-halo {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: eimir-motion-heart-hunt-trail-draw var(--heart-hunt-trail-draw)
+    var(--easing-travel) 1 both;
+}
+
+.heart-hunt-trail-line {
+  stroke: var(--person-accent);
+  stroke-width: 9;
+}
+
+.heart-hunt-trail-halo {
+  stroke: var(--color-surface-raised);
+  stroke-width: 19;
+  opacity: 0.7;
+}
+
+.heart-hunt-trail-point {
+  fill: var(--color-surface-raised);
+  stroke: var(--person-accent);
+  stroke-width: 4;
+  opacity: 0.75;
+  animation: eimir-motion-heart-hunt-trail-point var(--duration-transition)
+    var(--easing-enter) 1 both;
+  animation-delay: var(--heart-hunt-trail-delay);
+}
+
+/* The heart pops in where the line arrives, then beats gently and rests:
+   the pop is the first beat, followed by `--heart-hunt-heart-beats` more. A
+   bounded count, never a loop (Motion Contract: no looping for attention). */
+.heart-hunt-heart.is-trail-end {
+  --heart-hunt-heart-beats: 2;
+  animation:
+    eimir-motion-heart-hunt-trail-heart var(--duration-gesture-moment)
+    var(--easing-enter) 1 both,
+    eimir-motion-heart-hunt-heart-beat var(--duration-connection-beat)
+    var(--easing-standard) var(--heart-hunt-heart-beats) forwards;
+  animation-delay: var(--heart-hunt-trail-delay), var(--heart-hunt-beat-delay);
+}
+
+/* Reduced motion: the line is complete and still, the heart rests at its
+   found size; nothing draws, beats or fades. After the trail rules, so it wins. */
+@media (prefers-reduced-motion: reduce) {
+  .heart-hunt-heart.is-trail-end {
+    animation: none;
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.3);
+  }
+
+  .heart-hunt-trail,
+  .heart-hunt-trail-line,
+  .heart-hunt-trail-halo,
+  .heart-hunt-trail-point {
+    animation: none;
+  }
+}
+
+.heart-hunt-replay {
+  justify-self: center;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-4);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.heart-hunt-replay:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.heart-hunt-trail-summary {
+  font-weight: 600;
 }
 
 /* #2048: keeping the photo asks for the Moment's name first. */

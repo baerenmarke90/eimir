@@ -74,6 +74,8 @@ def test_the_contract_carries_exactly_the_decided_wish_surface() -> None:
         PLAN,
         REPEAT,
         REMINDER,
+        f"{DETAIL}/resting-plan",
+        f"{DETAIL}/resting-plan/restore",
         DATE_PROPOSAL,
         *(f"{DATE_PROPOSAL}/{{proposalId}}/{command}" for command in DATE_PROPOSAL_COMMANDS),
     }
@@ -147,7 +149,7 @@ def test_direct_completion_has_no_request_body() -> None:
 
 def test_create_requires_only_a_title() -> None:
     schema = _components()["WishCreate"]
-    assert set(schema["properties"]) == {"title", "description", "tags"}
+    assert set(schema["properties"]) == {"title", "description", "tags", "facts"}
     assert schema["properties"]["description"]["type"] == "string"
     assert schema["required"] == ["title"]
 
@@ -155,8 +157,21 @@ def test_create_requires_only_a_title() -> None:
 def test_update_offers_authored_content_only() -> None:
     """There is no field through which PATCH could set the status."""
     properties = _components()["WishUpdate"]["properties"]
-    assert set(properties) == {"title", "description", "tags"}
+    assert set(properties) == {"title", "description", "tags", "facts"}
     assert {item["type"] for item in properties["description"]["anyOf"]} == {"string", "null"}
+
+
+def test_quick_facts_are_three_optional_closed_choices() -> None:
+    """#2593: duration, place and cost; absent or null means "not known yet"."""
+    components = _components()
+    facts = components["WishQuickFacts"]
+    assert set(facts["properties"]) == {"duration", "place", "cost"}
+    assert "required" not in facts
+    assert facts["additionalProperties"] is False
+    assert components["WishDuration"]["enum"] == ["UP_TO_30_MIN", "UP_TO_60_MIN", "LONGER"]
+    assert components["WishPlace"]["enum"] == ["HOME", "OUT"]
+    assert components["WishCost"]["enum"] == ["FREE", "UP_TO_10_EUR", "UP_TO_20_EUR", "MORE"]
+    assert "facts" not in components["WishDetail"].get("required", [])
 
 
 def test_detail_exposes_status_and_attribution_read_only() -> None:

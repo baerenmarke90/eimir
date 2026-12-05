@@ -241,8 +241,10 @@
   text-decoration: none;
 }
 
-.story-memory-link:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .story-memory-link:hover {
+    text-decoration: underline;
+  }
 }
 
 /* Typographic memory */
@@ -362,6 +364,13 @@
     box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
+/* iOS Safari zooms the page when a field under 16px takes focus. */
+@media (pointer: coarse) {
+  .story-filter-group select {
+    font-size: 1rem;
+  }
+}
+
 .story-filter-group select:focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 1px;
@@ -383,8 +392,10 @@
   transition: color var(--duration-feedback) var(--easing-standard);
 }
 
-.story-filter-reset-header-action:hover {
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .story-filter-reset-header-action:hover {
+    color: var(--color-text);
+  }
 }
 
 .story-filter-reset-header-action:focus-visible {
@@ -417,13 +428,15 @@
     border-color var(--duration-feedback) var(--easing-standard);
 }
 
-.active-chip:hover {
-  background: var(--color-surface-raised);
-  border-color: var(--color-brand);
+@media (hover: hover) and (pointer: fine) {
+  .active-chip:hover {
+    background: var(--color-surface-raised);
+    border-color: var(--color-brand);
+  }
 }
 
 .active-chip:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -432,8 +445,10 @@
   opacity: 0.7;
 }
 
-.active-chip:hover .chip-remove {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .active-chip:hover .chip-remove {
+    opacity: 1;
+  }
 }
 
 .story-filter-empty-state {
@@ -493,8 +508,10 @@
     font-size: 0.88rem;
   }
 
-  .story-filter-toggle:hover {
-    border-color: var(--color-brand);
+  @media (hover: hover) and (pointer: fine) {
+    .story-filter-toggle:hover {
+      border-color: var(--color-brand);
+    }
   }
 
   .story-filter-toggle:focus-visible {
@@ -582,8 +599,10 @@
     box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
-.momente-tab-btn:hover {
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .momente-tab-btn:hover {
+    color: var(--color-text);
+  }
 }
 
 .momente-tab-btn.active {
@@ -619,8 +638,10 @@
   transition: transform var(--duration-feedback) var(--easing-standard);
 }
 
-.momente-hero-highlight:hover {
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  .momente-hero-highlight:hover {
+    transform: translateY(-2px);
+  }
 }
 
 .momente-hero-link {
@@ -763,8 +784,10 @@
   padding: 0;
 }
 
-.momente-stream-all-link:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .momente-stream-all-link:hover {
+    text-decoration: underline;
+  }
 }
 
 /* Asymmetric tapestry: columns are pre-balanced in JS by an estimated content
@@ -845,9 +868,11 @@
   box-shadow: var(--shadow-soft);
 }
 
-.momente-tapestry-media:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-card);
+@media (hover: hover) and (pointer: fine) {
+  .momente-tapestry-media:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 .momente-tapestry-media-frame {
@@ -881,9 +906,11 @@
   box-shadow: var(--shadow-soft);
 }
 
-.momente-tapestry-text:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-card);
+@media (hover: hover) and (pointer: fine) {
+  .momente-tapestry-text:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 /* Heart Moment: a tactile letter/note, sized to its own text */
@@ -897,9 +924,11 @@
   box-shadow: var(--shadow-soft);
 }
 
-.momente-tapestry-note:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-card);
+@media (hover: hover) and (pointer: fine) {
+  .momente-tapestry-note:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 .momente-tapestry-body {
@@ -966,8 +995,10 @@
   box-shadow: var(--shadow-soft);
 }
 
-.momente-tapestry-milestone:hover {
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  .momente-tapestry-milestone:hover {
+    transform: translateY(-2px);
+  }
 }
 
 .momente-tapestry-milestone-icon {

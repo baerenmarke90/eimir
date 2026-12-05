@@ -41,11 +41,32 @@ function family(path) {
 }
 
 const declarations = [];
+// A value list too long for one line wraps between its comma-separated
+// parts, filling each line up to 80 columns, as the repository formatter does.
+function wrapValue(entry) {
+  const lines = [];
+  for (const part of entry.split(', ')) {
+    const last = lines.length - 1;
+    if (last >= 0 && `    ${lines[last]} ${part},`.length <= 80) {
+      lines[last] += ` ${part},`;
+    } else {
+      lines.push(`${part},`);
+    }
+  }
+  return lines
+    .map((line) => `    ${line}`)
+    .join('\n')
+    .replace(/,$/, ';');
+}
 function declare(name, entry) {
   const declaration = `  --${name}: ${entry};`;
-  declarations.push(
-    declaration.length > 80 ? `  --${name}:\n    ${entry};` : declaration,
-  );
+  if (declaration.length <= 80) {
+    declarations.push(declaration);
+  } else if (`    ${entry};`.length <= 80) {
+    declarations.push(`  --${name}:\n    ${entry};`);
+  } else {
+    declarations.push(`  --${name}:\n${wrapValue(entry)}`);
+  }
 }
 
 function typography(name, source, familyName = 'ui', weight) {
@@ -63,7 +84,10 @@ typography('story-summary', 'storySummary', 'display');
 typography('story-total', 'storyTotal', 'display');
 typography('story-category', 'storyCategory');
 for (const [name, role] of [
+  ['subpage-description-gap', 'subpageDescriptionGap'],
+  ['subpage-control-gap', 'subpageControlGap'],
   ['subpage-content-gap', 'subpageContentGap'],
+  ['subpage-section-gap', 'subpageSectionGap'],
   ['media-mosaic-gap', 'mediaMosaicGap'],
   ['story-summary-inset', 'storySummaryInset'],
   ['story-category-gap', 'storyCategoryGap'],
@@ -111,6 +135,12 @@ typography(
   value('font.weight.semibold'),
 );
 typography('subpage-title', 'heading2', 'display', value('font.weight.bold'));
+// One line of the title, for controls that share its row (PageHeader.css).
+const subpageTitle = value('typography.heading2');
+declare(
+  'line-subpage-title',
+  `calc(${Number.parseFloat(subpageTitle.fontSize) / 16}rem * ${subpageTitle.lineHeight})`,
+);
 typography('content-heading', 'heading3', 'display');
 typography('utility-heading', 'heading2', 'ui', value('font.weight.semibold'));
 typography('memory-detail-heading', 'memoryDetailHeading');
@@ -151,6 +181,22 @@ for (const role of [
 
 for (const mark of ['white', 'black', 'rose', 'blue', 'yellow'])
   declare(`photo-mark-${mark}`, value(`photoMark.${mark}`).toLowerCase());
+
+// The page behind the Album diary, one role set per scheme.
+const diaryRoles = Object.keys(tokens.diaryPage.light);
+function diaryPageName(role) {
+  return `diary-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+}
+function diaryPageDeclarations(indent = '  ') {
+  return diaryRoles
+    .map(
+      (role) =>
+        `${indent}--${diaryPageName(role)}: ${value(`diaryPage.dark.${role}`).toLowerCase()};`,
+    )
+    .join('\n');
+}
+for (const role of diaryRoles)
+  declare(diaryPageName(role), value(`diaryPage.light.${role}`).toLowerCase());
 
 declare(
   'navigation-surface-opacity',
@@ -204,20 +250,36 @@ declare(
   'control-pressed-brightness',
   value('motion.feedback.pressedBrightness'),
 );
+declare('feedback-success-scale', value('motion.feedback.successScale'));
+declare(
+  'feedback-success-scale-card',
+  value('motion.feedback.successScaleCard'),
+);
 declare('duration-transition', value('motion.duration.standard'));
 declare('duration-context', value('motion.duration.emphasized'));
 declare('duration-map-camera', value('motion.duration.mapCamera'));
 declare('duration-map-stack', value('motion.duration.mapStack'));
 declare('duration-controls-return', value('motion.duration.controlsReturn'));
 declare('duration-sequence-beat', value('motion.duration.sequenceBeat'));
+// Motion Contract 4.1, Enter module: the one entrance of a page module.
+declare('duration-module-enter', value('motion.duration.moduleEnter'));
+declare('motion-module-rise', value('motion.module.rise'));
 declare('duration-send-flight', value('motion.duration.sendFlight'));
+declare('duration-card-arrival', value('motion.duration.cardArrival'));
+declare(
+  'duration-card-arrival-sweep',
+  value('motion.duration.cardArrivalSweep'),
+);
 declare('duration-gesture-moment', value('motion.duration.gestureMoment'));
 // Motion Contract 5.3: Enter stagger steps and their cap (#2073).
 declare('duration-stagger-item', value('motion.stagger.item'));
 declare('duration-stagger-module', value('motion.stagger.module'));
 declare('motion-stagger-max-items', value('motion.stagger.maxItems'));
 declare('duration-gesture-sequence', value('motion.duration.gestureSequence'));
+declare('duration-garden-flight', value('motion.duration.gardenFlight'));
 declare('duration-connection-draw', value('motion.duration.connectionDraw'));
+declare('duration-handwriting', value('motion.duration.handwriting'));
+declare('duration-marker-sweep', value('motion.duration.markerSweep'));
 declare('duration-connection-beat', value('motion.duration.connectionBeat'));
 declare(
   'duration-connection-travel',
@@ -235,6 +297,33 @@ declare('duration-story-develop', value('motion.duration.storyDevelop'));
 declare('duration-story-ken-burns', value('motion.duration.storyKenBurns'));
 // Loading domain: one turn of a pending-status spinner (pull to refresh).
 declare('duration-loading-cycle', value('motion.duration.loadingCycle'));
+declare(
+  'duration-loading-show-delay',
+  value('motion.duration.loadingShowDelay'),
+);
+// Motion Contract M1 (#2548): named roles instead of a factor on another role.
+declare('duration-reveal', value('motion.duration.reveal'));
+declare('duration-reveal-unfold', value('motion.duration.revealUnfold'));
+declare('duration-wir-content-rise', value('motion.duration.wirContentRise'));
+declare('duration-value-arrive', value('motion.duration.valueArrive'));
+declare('duration-card-arrival-wait', value('motion.duration.cardArrivalWait'));
+declare('duration-garden-glow', value('motion.duration.gardenGlow'));
+declare('duration-garden-pop-in', value('motion.duration.gardenPopIn'));
+declare('duration-remote-game-pulse', value('motion.duration.remoteGamePulse'));
+declare(
+  'duration-memory-stack-develop',
+  value('motion.duration.memoryStackDevelop'),
+);
+declare('duration-loading-sweep', value('motion.duration.loadingSweep'));
+declare('duration-loading-pulse', value('motion.duration.loadingPulse'));
+declare('duration-flight-landing', value('motion.duration.flightLanding'));
+declare(
+  'duration-flight-landing-double',
+  value('motion.duration.flightLandingDouble'),
+);
+declare('duration-flight-tail', value('motion.duration.flightTail'));
+declare('duration-value-settle', value('motion.duration.valueSettle'));
+declare('duration-trail-draw-max', value('motion.duration.trailDrawMax'));
 // Ambient idle motion (ring breath, hanging sway) settles after this many
 // cycles instead of looping forever, so an idle page stops rendering frames.
 declare('motion-ambient-repeat', value('motion.repeat.ambient'));
@@ -248,6 +337,7 @@ for (const role of [
   'playback',
   'travel',
   'settle',
+  'sheet',
 ]) {
   declare(
     `easing-${role}`,
@@ -296,6 +386,7 @@ ${declarations.join('\n')}
 
 :root[data-theme="dark"] {
 ${storyColorDeclarations('dark')}
+${diaryPageDeclarations()}
   --color-link-text: ${darkLink};
   --color-action-primary: ${value('color.scheme.dark.brandStrong').toLowerCase()};
   --color-on-action-primary: ${value('color.scheme.dark.onAccent').toLowerCase()};
@@ -307,6 +398,7 @@ ${storyColorDeclarations('dark')}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
 ${storyColorDeclarations('dark', '    ')}
+${diaryPageDeclarations('    ')}
     --color-link-text: ${darkLink};
     --color-action-primary: ${value('color.scheme.dark.brandStrong').toLowerCase()};
     --color-on-action-primary: ${value('color.scheme.dark.onAccent').toLowerCase()};
@@ -346,18 +438,41 @@ ${storyColorDeclarations('dark', '    ')}
     --duration-map-stack: ${value('motion.duration.instant')};
     --duration-controls-return: ${value('motion.duration.instant')};
     --duration-sequence-beat: ${value('motion.duration.instant')};
+    --duration-module-enter: ${value('motion.duration.instant')};
     --duration-send-flight: ${value('motion.duration.instant')};
+    --duration-card-arrival: ${value('motion.duration.instant')};
+    --duration-card-arrival-sweep: ${value('motion.duration.instant')};
     --duration-gesture-moment: ${value('motion.duration.instant')};
     --duration-stagger-item: ${value('motion.duration.instant')};
     --duration-stagger-module: ${value('motion.duration.instant')};
     --duration-gesture-sequence: ${value('motion.duration.instant')};
+    --duration-garden-flight: ${value('motion.duration.instant')};
     --duration-connection-draw: ${value('motion.duration.instant')};
+    --duration-handwriting: ${value('motion.duration.instant')};
+    --duration-marker-sweep: ${value('motion.duration.instant')};
     --duration-connection-beat: ${value('motion.duration.instant')};
     --duration-connection-travel: ${value('motion.duration.instant')};
     --duration-connection-travel-far: ${value('motion.duration.instant')};
     --duration-story-develop: ${value('motion.duration.instant')};
     --duration-story-ken-burns: ${value('motion.duration.instant')};
     --duration-loading-cycle: ${value('motion.duration.instant')};
+    --duration-loading-show-delay: ${value('motion.duration.instant')};
+    --duration-reveal: ${value('motion.duration.instant')};
+    --duration-reveal-unfold: ${value('motion.duration.instant')};
+    --duration-wir-content-rise: ${value('motion.duration.instant')};
+    --duration-value-arrive: ${value('motion.duration.instant')};
+    --duration-card-arrival-wait: ${value('motion.duration.instant')};
+    --duration-garden-glow: ${value('motion.duration.instant')};
+    --duration-garden-pop-in: ${value('motion.duration.instant')};
+    --duration-remote-game-pulse: ${value('motion.duration.instant')};
+    --duration-memory-stack-develop: ${value('motion.duration.instant')};
+    --duration-loading-sweep: ${value('motion.duration.instant')};
+    --duration-loading-pulse: ${value('motion.duration.instant')};
+    --duration-flight-landing: ${value('motion.duration.instant')};
+    --duration-flight-landing-double: ${value('motion.duration.instant')};
+    --duration-flight-tail: ${value('motion.duration.instant')};
+    --duration-value-settle: ${value('motion.duration.instant')};
+    --duration-trail-draw-max: ${value('motion.duration.instant')};
   }
 }
 

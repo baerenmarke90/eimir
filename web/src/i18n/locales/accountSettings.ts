@@ -3,7 +3,6 @@ export default {
   signInMethodsIntro:
     'So kommst du in dein Konto. Du brauchst immer mindestens eine.',
   signInMethodsLoadFailed: 'Die Anmeldemethoden konnten nicht geladen werden.',
-  signInMethodsRetry: 'Erneut versuchen',
   emailLinkTitle: 'E-Mail-Link',
   emailLinkVerified: 'Bestätigt',
   emailLinkNote: 'Link per E-Mail',
@@ -22,7 +21,6 @@ export default {
   passkeyAddedOn: 'Hinzugefügt am {{date}}',
   passkeyRemove: 'Entfernen',
   passkeyRemoveConfirm: 'Wirklich entfernen',
-  passkeyRemoveCancel: 'Abbrechen',
   passkeyAdd: 'Passkey hinzufügen',
   passkeyAdding: 'Passkey wird eingerichtet …',
   passkeyDefaultName: 'Dieses Gerät',
@@ -38,9 +36,6 @@ export default {
   lastMethod:
     'Das ist deine einzige Anmeldemethode. Richte zuerst eine andere ein.',
   methodFailed: 'Das hat nicht geklappt. Bitte versuche es noch einmal.',
-  title: 'Konto',
-  intro:
-    'Hier verwaltest du Aktionen, die dein persönliches eimir.-Konto betreffen. Beziehung und gemeinsamer Bereich bleiben davon getrennt.',
   dangerEyebrow: 'Sensible Aktion',
   dangerTitle: 'Konto löschen',
   dangerIntro:
@@ -57,11 +52,26 @@ export default {
   consequencePrivate:
     'Daten, die nur deinem Konto gehören, werden nach dem verbindlichen Lösch-Lifecycle entfernt.',
   consequenceShared:
-    'Gemeinsame Historie folgt den bestehenden Aufbewahrungsregeln. Der gemeinsame Bereich oder die Beziehung wird dadurch nicht automatisch gelöscht.',
+    'Bist du die letzte Person in eurem Space, wird er sofort mit allen Inhalten gelöscht. Sonst entscheidest du hier, was mit euren gemeinsamen Inhalten passiert.',
   consequenceIrreversible:
     'Sobald der Server die Löschung angenommen hat, ist sie nicht mehr rückgängig zu machen. Die App muss für die weitere Bereinigung nicht geöffnet bleiben.',
-  continueAction: 'Weiter',
-  cancelAction: 'Abbrechen',
+  sharedContentLegend: 'Was passiert mit euren gemeinsamen Inhalten?',
+  sharedContentKeep: 'Alles Gemeinsame behalten',
+  sharedContentKeepHelp:
+    'Alles bleibt bei deinem Partner. Bei deinen Inhalten steht nur noch „Ehemaliges Mitglied“.',
+  sharedContentKeepHelpNamed:
+    'Alles bleibt bei {{partner}}. Bei deinen Inhalten steht nur noch „Ehemaliges Mitglied“.',
+  sharedContentOwn: 'Meine Erinnerungen und Fotos löschen',
+  sharedContentOwnHelp:
+    'Deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge werden gelöscht. Dein Partner verliert auch die eigenen Kommentare und Fotos daran und Rückblicke, in denen sie vorkommen. Listen, Pläne, Orte und Wünsche bleiben.',
+  sharedContentOwnHelpNamed:
+    'Deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge werden gelöscht. {{partner}} verliert auch die eigenen Kommentare und Fotos daran und Rückblicke, in denen sie vorkommen. Listen, Pläne, Orte und Wünsche bleiben.',
+  sharedContentAll: 'Alles löschen, was ich angelegt habe',
+  sharedContentAllHelp:
+    'Zusätzlich werden alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise gelöscht, die du angelegt hast. Dein Partner verliert auch alles, was er oder sie darin ergänzt hat.',
+  sharedContentAllHelpNamed:
+    'Zusätzlich werden alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise gelöscht, die du angelegt hast. Auch alles, was {{partner}} darin ergänzt hat, geht verloren.',
+  sharedContentChosen: 'Deine Wahl für gemeinsame Inhalte:',
   reauthEyebrow: 'Sicherheitsprüfung',
   reauthTitle: 'Identität bestätigen',
   reauthIntro:
@@ -84,7 +94,6 @@ export default {
   confirmPhrase: 'KONTO LÖSCHEN',
   confirmHelp:
     'Die Eingabe muss genau mit dem angezeigten Text übereinstimmen.',
-  backAction: 'Zurück',
   submitAction: 'Konto endgültig löschen',
   submitting: 'Kontolöschung wird gestartet …',
 } as const;

@@ -22,25 +22,7 @@ import serverAdmin from '../i18n/locales/serverAdmin';
 
 const reports = serverAdmin.reports;
 import { ServerAdminSupportReportDetail } from './ServerAdminSupportReportDetail';
-
-vi.mock('./ServerAdminRecentAuthModal', () => ({
-  ServerAdminRecentAuthModal: ({
-    onSuccess,
-    onCancel,
-  }: {
-    onSuccess: () => void;
-    onCancel: () => void;
-  }) => (
-    <div role="dialog" aria-label="ServerAdmin step-up">
-      <button type="button" onClick={onSuccess}>
-        Complete step-up
-      </button>
-      <button type="button" onClick={onCancel}>
-        Cancel step-up
-      </button>
-    </div>
-  ),
-}));
+import germanUi from '../i18n/locales/de';
 
 const NOTE = 'Our private words about the bug';
 const reportId = '00000000-0000-4000-8000-0000000000aa';
@@ -49,6 +31,8 @@ function report(
   overrides: Partial<SupportReportDetailView> = {},
 ): SupportReportDetailView {
   return {
+    os: 'Android 16',
+    platform: 'app',
     accountId: '00000000-0000-4000-8000-0000000000ff',
     appVersion: '1.4.0',
     build: '412',
@@ -93,22 +77,16 @@ function ticket(
   };
 }
 
-function stepUpRequired() {
-  return new ClientProblemError(
-    'permission',
-    403,
-    'RECENT_AUTHENTICATION_REQUIRED',
-  );
-}
-
 function renderDetail(
   initial: SupportReportDetailView,
   calls: Partial<Record<keyof ServerAdminSupportReportsApi, unknown>> = {},
   onClose: () => void = vi.fn(),
+  onEditTemplates?: () => void,
 ) {
   const getSupportReport = vi.fn().mockResolvedValue(initial);
   const api = {
     getSupportReport,
+    listSupportReplyTemplates: vi.fn().mockResolvedValue({ items: [] }),
     ...calls,
   } as unknown as ServerAdminSupportReportsApi;
   const queryClient = new QueryClient({
@@ -119,13 +97,26 @@ function renderDetail(
       <ServerAdminSupportReportDetail
         api={api}
         reportId={initial.id}
-        apiBaseUrl="https://api.example.test"
-        accessToken="admin-token"
         onClose={onClose}
+        onEditTemplates={onEditTemplates}
       />
     </QueryClientProvider>,
   );
   return { getSupportReport };
+}
+
+const templates = serverAdmin.templates;
+
+function templateList(...entries: Array<[string, string]>) {
+  return vi.fn().mockResolvedValue({
+    items: entries.map(([name, text], index) => ({
+      id: `00000000-0000-4000-8000-00000000020${index}`,
+      name,
+      text,
+      createdAt: new Date('2026-11-26T09:00:00Z'),
+      updatedAt: new Date('2026-11-26T09:00:00Z'),
+    })),
+  });
 }
 
 beforeEach(() => {
@@ -170,23 +161,6 @@ describe('ServerAdminSupportReportDetail archive and delete', () => {
     expect(await screen.findByText(reports.manage.unarchived)).toBeTruthy();
   });
 
-  it('retries archiving after step-up', async () => {
-    const setSupportReportArchived = vi
-      .fn()
-      .mockRejectedValueOnce(stepUpRequired())
-      .mockResolvedValueOnce(report({ archivedAt: new Date() }));
-    renderDetail(report(), { setSupportReportArchived });
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: reports.manage.archive }),
-    );
-    await screen.findByRole('dialog', { name: 'ServerAdmin step-up' });
-    fireEvent.click(screen.getByRole('button', { name: 'Complete step-up' }));
-
-    expect(await screen.findByText(reports.manage.archived)).toBeTruthy();
-    expect(setSupportReportArchived).toHaveBeenCalledTimes(2);
-  });
-
   it('names the consequence and deletes nothing until confirmed', async () => {
     const deleteSupportReport = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
@@ -207,10 +181,10 @@ describe('ServerAdminSupportReportDetail archive and delete', () => {
     ).toBeNull();
     // Cancel holds the focus, so Enter cannot delete by accident.
     expect(document.activeElement).toBe(
-      within(dialog).getByRole('button', { name: reports.deleteDialog.cancel }),
+      within(dialog).getByRole('button', { name: germanUi.common.cancel }),
     );
     fireEvent.click(
-      within(dialog).getByRole('button', { name: reports.deleteDialog.cancel }),
+      within(dialog).getByRole('button', { name: germanUi.common.cancel }),
     );
     expect(
       screen.queryByRole('dialog', { name: reports.deleteDialog.title }),
@@ -247,27 +221,6 @@ describe('ServerAdminSupportReportDetail archive and delete', () => {
     expect(
       await screen.findByText(reports.deleteDialog.ticketStays),
     ).toBeTruthy();
-  });
-
-  it('retries the deletion after step-up', async () => {
-    const deleteSupportReport = vi
-      .fn()
-      .mockRejectedValueOnce(stepUpRequired())
-      .mockResolvedValueOnce(undefined);
-    const onClose = vi.fn();
-    renderDetail(report(), { deleteSupportReport }, onClose);
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: reports.manage.delete }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: reports.deleteDialog.confirm }),
-    );
-    await screen.findByRole('dialog', { name: 'ServerAdmin step-up' });
-    fireEvent.click(screen.getByRole('button', { name: 'Complete step-up' }));
-
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith('deleted'));
-    expect(deleteSupportReport).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a failed deletion in the dialog and the report open', async () => {
@@ -403,8 +356,6 @@ describe('ServerAdminSupportReportDetail', () => {
         <ServerAdminSupportReportDetail
           api={{ getSupportReport } as unknown as ServerAdminSupportReportsApi}
           reportId={reportId}
-          apiBaseUrl="https://api.example.test"
-          accessToken="admin-token"
           onClose={vi.fn()}
           onDraftChange={onDraftChange}
         />
@@ -477,36 +428,6 @@ describe('ServerAdminSupportReportDetail', () => {
     expect(screen.queryByLabelText(reports.reply.label)).toBeNull();
   });
 
-  it('stale authentication opens the recent-authentication modal and retries', async () => {
-    const replyToSupportReport = vi
-      .fn()
-      .mockRejectedValueOnce(stepUpRequired())
-      .mockResolvedValueOnce(
-        report({
-          hasReply: true,
-          reply: { repliedAt: new Date(), text: 'Hallo' },
-        }),
-      );
-    renderDetail(report(), { replyToSupportReport });
-
-    fireEvent.change(await screen.findByLabelText(reports.reply.label), {
-      target: { value: 'Hallo' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: reports.reply.send }));
-
-    await screen.findByRole('dialog', { name: 'ServerAdmin step-up' });
-    expect(replyToSupportReport).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('alert')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Complete step-up' }));
-
-    await waitFor(() => expect(replyToSupportReport).toHaveBeenCalledTimes(2));
-    expect(replyToSupportReport.mock.calls[1]?.[0]).toEqual(
-      replyToSupportReport.mock.calls[0]?.[0],
-    );
-    expect(await screen.findByText(reports.reply.sentTitle)).toBeTruthy();
-  });
-
   it('ticket dialog sends only the typed title and body', async () => {
     const createSupportReportTicket = vi
       .fn()
@@ -521,7 +442,7 @@ describe('ServerAdminSupportReportDetail', () => {
     });
     expect(within(dialog).getByText(reports.ticketDialog.intro)).toBeTruthy();
     const title = within(dialog).getByLabelText(
-      reports.ticketDialog.titleLabel,
+      germanUi.common.title,
     ) as HTMLInputElement;
     const body = within(dialog).getByLabelText(
       reports.ticketDialog.bodyLabel,
@@ -693,10 +614,9 @@ async function openTicketDialog() {
 }
 
 function typeTicket(dialog: HTMLElement, title: string, body: string) {
-  fireEvent.change(
-    within(dialog).getByLabelText(reports.ticketDialog.titleLabel),
-    { target: { value: title } },
-  );
+  fireEvent.change(within(dialog).getByLabelText(germanUi.common.title), {
+    target: { value: title },
+  });
   fireEvent.change(
     within(dialog).getByLabelText(reports.ticketDialog.bodyLabel),
     { target: { value: body } },
@@ -752,7 +672,7 @@ describe('ServerAdminSupportReportDetail ticket and write failures', () => {
       expect(
         (
           within(dialog).getByLabelText(
-            reports.ticketDialog.titleLabel,
+            germanUi.common.title,
           ) as HTMLInputElement
         ).value,
       ).toBe('My title');
@@ -805,105 +725,25 @@ describe('ServerAdminSupportReportDetail ticket and write failures', () => {
       await within(dialog).findByText(reports.errors.ticketTooLong),
     ).toBeTruthy();
     expect(
-      (
-        within(dialog).getByLabelText(
-          reports.ticketDialog.titleLabel,
-        ) as HTMLInputElement
-      ).value,
+      (within(dialog).getByLabelText(germanUi.common.title) as HTMLInputElement)
+        .value,
     ).toBe('Long one');
   });
 
-  it('retries ticket creation after step-up and focuses the new link', async () => {
+  it('creates a ticket and focuses the new link', async () => {
     const createSupportReportTicket = vi
       .fn()
-      .mockRejectedValueOnce(stepUpRequired())
       .mockResolvedValueOnce(ticket({ number: 5 }));
     renderDetail(report(), { createSupportReportTicket });
 
     const dialog = await openTicketDialog();
     typeTicket(dialog, 'Crash', 'Steps');
-    await screen.findByRole('dialog', { name: 'ServerAdmin step-up' });
-    fireEvent.click(screen.getByRole('button', { name: 'Complete step-up' }));
 
     await waitFor(() =>
-      expect(createSupportReportTicket).toHaveBeenCalledTimes(2),
-    );
-    expect(createSupportReportTicket.mock.calls[1]?.[0]).toEqual(
-      createSupportReportTicket.mock.calls[0]?.[0],
+      expect(createSupportReportTicket).toHaveBeenCalledTimes(1),
     );
     const link = await screen.findByRole('link', { name: /Ticket #5/ });
     await waitFor(() => expect(document.activeElement).toBe(link));
-  });
-
-  it('returns focus into the ticket dialog when step-up is cancelled', async () => {
-    const createSupportReportTicket = vi
-      .fn()
-      .mockRejectedValueOnce(stepUpRequired());
-    renderDetail(report(), { createSupportReportTicket });
-
-    const dialog = await openTicketDialog();
-    typeTicket(dialog, 'Crash', '');
-    await screen.findByRole('dialog', { name: 'ServerAdmin step-up' });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel step-up' }));
-
-    const heading = within(dialog).getByRole('heading', {
-      name: reports.ticketDialog.title,
-    });
-    await waitFor(() => expect(document.activeElement).toBe(heading));
-  });
-
-  it('retries a state change and a clear after step-up', async () => {
-    const setSupportReportState = vi
-      .fn()
-      .mockRejectedValueOnce(stepUpRequired())
-      .mockResolvedValueOnce(
-        report({
-          state: 'CLOSED',
-          ticket: ticket({
-            state: 'PENDING',
-            url: null,
-            number: null,
-            createdAt: new Date(Date.now() - 10 * 60 * 1000),
-          }),
-        }),
-      );
-    const clearSupportReportTicket = vi
-      .fn()
-      .mockRejectedValueOnce(stepUpRequired())
-      .mockResolvedValueOnce(undefined);
-    renderDetail(
-      report({
-        ticket: ticket({
-          state: 'PENDING',
-          url: null,
-          number: null,
-          createdAt: new Date(Date.now() - 10 * 60 * 1000),
-        }),
-      }),
-      { setSupportReportState, clearSupportReportTicket },
-    );
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: reports.states.CLOSED }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Complete step-up' }),
-    );
-    await waitFor(() => expect(setSupportReportState).toHaveBeenCalledTimes(2));
-    expect(setSupportReportState.mock.calls[1]?.[0]).toEqual(
-      setSupportReportState.mock.calls[0]?.[0],
-    );
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: reports.ticket.clear }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Complete step-up' }),
-    );
-    await waitFor(() =>
-      expect(clearSupportReportTicket).toHaveBeenCalledTimes(2),
-    );
-    expect(await screen.findByText(reports.ticket.cleared)).toBeTruthy();
   });
 
   it('shows the stored reply after a 409 and leaves without a draft prompt', async () => {
@@ -1013,5 +853,125 @@ describe('ServerAdminSupportReportDetail ticket and write failures', () => {
     const error = screen.getByText(reports.reply.tooLong);
     expect(error.getAttribute('role')).toBe('alert');
     expect(field.getAttribute('aria-describedby')).toContain(error.id);
+  });
+});
+
+describe('ServerAdminSupportReportDetail reply templates', () => {
+  it('puts the note and the reply before the state and the facts', async () => {
+    renderDetail(report());
+    await screen.findByLabelText(reports.reply.label);
+
+    const headings = screen
+      .getAllByRole('heading', { level: 4 })
+      .map((heading) => heading.textContent);
+
+    expect(headings).toEqual([
+      reports.detail.noteTitle,
+      reports.reply.title,
+      reports.detail.stateTitle,
+      reports.ticket.title,
+      reports.detail.factsTitle,
+      reports.manage.title,
+    ]);
+  });
+
+  it('inserts a template at the caret and keeps the focus in the reply', async () => {
+    renderDetail(report(), {
+      listSupportReplyTemplates: templateList(['Thanks', 'thank you ']),
+    });
+    const field = (await screen.findByLabelText(
+      reports.reply.label,
+    )) as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: 'Hello, for the report.' } });
+    // A tap into the field places the caret.
+    fireEvent.focus(field);
+    field.setSelectionRange(7, 7);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thanks' }));
+
+    await waitFor(() =>
+      expect(field.value).toBe('Hello, thank you for the report.'),
+    );
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionStart).toBe(17);
+  });
+
+  it('keeps an over-long result and blocks sending', async () => {
+    renderDetail(report(), {
+      listSupportReplyTemplates: templateList(['Long', 'b'.repeat(40)]),
+    });
+    const field = (await screen.findByLabelText(
+      reports.reply.label,
+    )) as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: 'a'.repeat(480) } });
+    field.blur();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Long' }));
+
+    await waitFor(() => expect(field.value.length).toBe(521));
+    expect(screen.getByText(reports.reply.tooLong)).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: reports.reply.send,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it('hides the templates once the reply was sent', async () => {
+    renderDetail(
+      report({
+        hasReply: true,
+        reply: { repliedAt: new Date('2026-11-24T11:00:00Z'), text: 'Done' },
+      }),
+      { listSupportReplyTemplates: templateList(['Thanks', 'Thanks!']) },
+    );
+
+    await screen.findByText(reports.reply.sentTitle);
+
+    expect(screen.queryByText(templates.chipsTitle)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thanks' })).toBeNull();
+  });
+
+  it('asks before leaving a draft for the templates page', async () => {
+    const onEditTemplates = vi.fn();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    renderDetail(
+      report(),
+      { listSupportReplyTemplates: templateList(['Thanks', 'Thanks!']) },
+      vi.fn(),
+      onEditTemplates,
+    );
+    fireEvent.change(await screen.findByLabelText(reports.reply.label), {
+      target: { value: 'Half done' },
+    });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: germanUi.common.edit }),
+    );
+    expect(confirm).toHaveBeenCalledWith(reports.reply.discardConfirm);
+    expect(onEditTemplates).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.edit }));
+    expect(onEditTemplates).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the ticket next to the reply button, once', async () => {
+    renderDetail(report());
+    const send = await screen.findByRole('button', {
+      name: reports.reply.send,
+    });
+
+    const create = screen.getAllByRole('button', {
+      name: reports.ticket.create,
+    });
+
+    expect(create).toHaveLength(1);
+    expect(send.parentElement).toBe(create[0]?.parentElement);
+    fireEvent.click(create[0] as HTMLElement);
+    expect(
+      await screen.findByRole('dialog', { name: reports.ticketDialog.title }),
+    ).toBeTruthy();
   });
 });

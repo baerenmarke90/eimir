@@ -27,10 +27,14 @@ from eimir.authorization import AuthorizationContext
 
 SCHEMA_VERSION = 1
 MIN_CURATED_ASSETS = 12
-MAX_CURATED_ASSETS = 20
+MAX_CURATED_ASSETS = 32
 # ``eimir`` marks an image supplied by the project owner, not a stock photo.
 ORIGINAL_PROVIDER = "eimir"
-ALLOWED_PROVIDERS = frozenset({"pexels", "pixabay", ORIGINAL_PROVIDER})
+COMMONS_PROVIDER = "wikimedia-commons"
+ALLOWED_PROVIDERS = frozenset({"pexels", "pixabay", COMMONS_PROVIDER, ORIGINAL_PROVIDER})
+# Wikimedia Commons files are accepted only when their author waived every
+# right: no attribution or share-alike duty may travel with a demo fixture.
+COMMONS_LICENSES = frozenset({"CC0 1.0 Universal", "Public domain"})
 ORIGINAL_SOURCE_PATH_PREFIX = "/baerenmarke90/eimir/"
 PIXABAY_CC0_CUTOFF = date(2019, 1, 9)
 PIXABAY_TERMS_URL = "https://pixabay.com/service/terms/"
@@ -44,6 +48,7 @@ MIME_BY_FORMAT = {
 SOURCE_HOSTS = {
     "pexels": frozenset({"pexels.com", "www.pexels.com"}),
     "pixabay": frozenset({"pixabay.com", "www.pixabay.com"}),
+    COMMONS_PROVIDER: frozenset({"commons.wikimedia.org"}),
     ORIGINAL_PROVIDER: frozenset({"github.com"}),
 }
 
@@ -247,6 +252,14 @@ def _parse_asset(record: object, *, images_dir: Path) -> DemoAsset:
             raise DemoAssetError(
                 f"Demo asset {asset_id!r} must document the Pixabay terms as its CC0 basis."
             )
+
+    if provider == COMMONS_PROVIDER and (
+        license_name not in COMMONS_LICENSES or attribution_required
+    ):
+        raise DemoAssetError(
+            f"Demo asset {asset_id!r} from Wikimedia Commons must be CC0 or public domain "
+            "without an attribution requirement."
+        )
 
     return DemoAsset(
         id=asset_id,

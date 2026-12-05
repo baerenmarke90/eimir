@@ -27,6 +27,13 @@ import {
     AuthorSummaryToJSON,
     AuthorSummaryToJSONTyped,
 } from './AuthorSummary';
+import type { MemoryAttachmentSummary } from './MemoryAttachmentSummary';
+import {
+    MemoryAttachmentSummaryFromJSON,
+    MemoryAttachmentSummaryFromJSONTyped,
+    MemoryAttachmentSummaryToJSON,
+    MemoryAttachmentSummaryToJSONTyped,
+} from './MemoryAttachmentSummary';
 
 /**
  * 
@@ -34,6 +41,24 @@ import {
  * @interface MilestoneDetail
  */
 export interface MilestoneDetail {
+    /**
+     * 
+     * @type {Array<MemoryAttachmentSummary>}
+     * @memberof MilestoneDetail
+     */
+    attachments?: Array<MemoryAttachmentSummary>;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneDetail
+     */
+    audioSpeakerName?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneDetail
+     */
+    audioTitle?: string;
     /**
      * 
      * @type {AuthorSummary}
@@ -72,16 +97,46 @@ export interface MilestoneDetail {
     happenedOn: Date;
     /**
      * 
+     * @type {Date}
+     * @memberof MilestoneDetail
+     */
+    happenedUntil?: Date | null;
+    /**
+     * 
      * @type {string}
      * @memberof MilestoneDetail
      */
     id: string;
     /**
      * 
+     * @type {Array<string>}
+     * @memberof MilestoneDetail
+     */
+    personIds?: Array<string>;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneDetail
+     */
+    placeIds?: Array<string>;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneDetail
+     */
+    selectedCoverAttachmentId?: string | null;
+    /**
+     * 
      * @type {string}
      * @memberof MilestoneDetail
      */
     spaceId: string;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneDetail
+     */
+    tags?: Array<string>;
     /**
      * 
      * @type {string}
@@ -130,14 +185,22 @@ export function MilestoneDetailFromJSONTyped(json: any, ignoreDiscriminator: boo
     }
     return {
         
+        'attachments': json['attachments'] == null ? undefined : ((json['attachments'] as Array<any>).map(MemoryAttachmentSummaryFromJSON)),
+        'audioSpeakerName': json['audioSpeakerName'] == null ? undefined : json['audioSpeakerName'],
+        'audioTitle': json['audioTitle'] == null ? undefined : json['audioTitle'],
         'author': AuthorSummaryFromJSON(json['author']),
         'authorId': json['authorId'],
         'body': json['body'],
         'capabilities': ResourceCapabilitiesFromJSON(json['capabilities']),
         'createdAt': (new Date(json['createdAt'])),
         'happenedOn': (new Date(json['happenedOn'])),
+        'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
         'id': json['id'],
+        'personIds': json['personIds'] == null ? undefined : json['personIds'],
+        'placeIds': json['placeIds'] == null ? undefined : json['placeIds'],
+        'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'spaceId': json['spaceId'],
+        'tags': json['tags'] == null ? undefined : json['tags'],
         'title': json['title'],
         'updatedAt': (new Date(json['updatedAt'])),
         'version': json['version'],
@@ -155,14 +218,22 @@ export function MilestoneDetailToJSONTyped(value?: MilestoneDetail | null, ignor
 
     return {
         
+        'attachments': value['attachments'] == null ? undefined : ((value['attachments'] as Array<any>).map(MemoryAttachmentSummaryToJSON)),
+        'audioSpeakerName': value['audioSpeakerName'],
+        'audioTitle': value['audioTitle'],
         'author': AuthorSummaryToJSON(value['author']),
         'authorId': value['authorId'],
         'body': value['body'],
         'capabilities': ResourceCapabilitiesToJSON(value['capabilities']),
         'createdAt': value['createdAt'].toISOString(),
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
+        'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
         'id': value['id'],
+        'personIds': value['personIds'],
+        'placeIds': value['placeIds'],
+        'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
         'spaceId': value['spaceId'],
+        'tags': value['tags'],
         'title': value['title'],
         'updatedAt': value['updatedAt'].toISOString(),
         'version': value['version'],

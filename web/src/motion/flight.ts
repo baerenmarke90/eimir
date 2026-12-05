@@ -16,6 +16,7 @@
 import './FlightLayer.css';
 import { prefersReducedMotion } from './reducedMotion';
 import { durationMs, easing } from './tokens';
+import { observeViewSettled, viewSettled } from './visibility';
 
 export interface Point {
   x: number;
@@ -90,6 +91,16 @@ export interface MotionRoles {
   moment: number;
   /** Offset between neighbouring items. */
   stagger: number;
+  /** A short Feedback beat, e.g. a second piece fading in. */
+  feedback: number;
+  /** The landing beat of a Flight: badge or portrait pulse, ring, dots. */
+  landing: number;
+  /** The two-beat landing hop of "thinking of you". */
+  landingDouble: number;
+  /** The short tail of a Flight: an old value leaving, a piece fading out. */
+  tail: number;
+  /** A single partner value settling in its badge slot. */
+  valueSettle: number;
   enter: string;
   standard: string;
 }
@@ -103,12 +114,29 @@ export function readMotionRoles(): MotionRoles | null {
   const enter = easing('enter');
   const standard = easing('standard');
   if (context <= 0 || flight <= 0 || !enter || !standard) return null;
-  return { context, flight, moment, stagger: feedback / 2, enter, standard };
+  return {
+    context,
+    flight,
+    moment,
+    stagger: feedback / 2,
+    feedback,
+    landing: durationMs('flight-landing'),
+    landingDouble: durationMs('flight-landing-double'),
+    tail: durationMs('flight-tail'),
+    valueSettle: durationMs('value-settle'),
+    enter,
+    standard,
+  };
 }
 
 export interface FlightLayer {
   layer: HTMLElement;
   roles: MotionRoles;
+  /**
+   * Ties an animation of an element that stays in the page (a portrait, a
+   * badge slot) to the layer: it ends when the view is left.
+   */
+  track: (animation: Animation | null) => Animation | null;
   /** Remove the layer and everything in it. */
   dispose: () => void;
 }
@@ -116,11 +144,22 @@ export interface FlightLayer {
 /**
  * Open a decorative layer in the top layer, above any modal sheet. Returns
  * null when a flight is not possible or not wanted (reduced motion, missing
- * roles, no animation or top-layer support): the caller then keeps the calm
- * state change instead.
+ * roles, no animation or top-layer support, a view that is not shown): the
+ * caller then keeps the calm state change instead.
+ *
+ * `view` is an element of the page the flight belongs to. A kept page is only
+ * hidden, never unmounted, and the top layer does not hide with it, so the
+ * layer watches that view itself: when it is left (another tab, a task, Back,
+ * or a swipe that moves it), the layer and its tracked animations go at once
+ * and `onLeave` lets the owner settle its own state. Nothing resumes when the
+ * view returns.
  */
-export function openFlightLayer(): FlightLayer | null {
+export function openFlightLayer(
+  view: Element,
+  onLeave?: () => void,
+): FlightLayer | null {
   if (typeof document === 'undefined') return null;
+  if (!viewSettled(view)) return null;
   if (prefersReducedMotion()) return null;
   const roles = readMotionRoles();
   if (!roles) return null;
@@ -141,17 +180,45 @@ export function openFlightLayer(): FlightLayer | null {
     layer.remove();
     return null;
   }
+  // A tracked animation may outlast the layer by a beat (a portrait's hop),
+  // so the watch ends only when everything of the flight did.
+  const tracked = new Set<Animation>();
+  let disposed = false;
+  const release = () => {
+    if (disposed && tracked.size === 0) stopWatching();
+  };
+  const dispose = () => {
+    disposed = true;
+    try {
+      layer.hidePopover();
+    } catch {
+      // The layer may already be gone.
+    }
+    layer.remove();
+    release();
+  };
+  const stopWatching = observeViewSettled(view, () => {
+    const ended = disposed;
+    stopWatching();
+    for (const animation of tracked) animation.cancel();
+    if (ended) return;
+    dispose();
+    onLeave?.();
+  });
   return {
     layer,
     roles,
-    dispose: () => {
-      try {
-        layer.hidePopover();
-      } catch {
-        // The layer may already be gone.
+    track: (animation) => {
+      if (animation) {
+        tracked.add(animation);
+        void flightEnded(animation).then(() => {
+          tracked.delete(animation);
+          release();
+        });
       }
-      layer.remove();
+      return animation;
     },
+    dispose,
   };
 }
 
@@ -175,7 +242,7 @@ export function pulseRing(
         { opacity: 0.4, transform: 'scale(1)' },
         { opacity: 0, transform: `scale(${growth})` },
       ],
-      { duration: roles.context * 2, easing: roles.enter },
+      { duration: roles.landing, easing: roles.enter },
     )
     .finished.then(
       () => ring.remove(),
@@ -207,7 +274,7 @@ export function scatterDots(
             opacity: 0,
           },
         ],
-        { duration: roles.context * 2, easing: roles.standard },
+        { duration: roles.landing, easing: roles.standard },
       )
       .finished.then(
         () => dot.remove(),

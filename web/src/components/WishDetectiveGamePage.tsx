@@ -3,6 +3,7 @@ import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { GamesApi } from '../api/generated/apis/GamesApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
+import { usePartnerNickname, usePartnerText } from '../client/partnerNickname';
 import { orderParticipants } from '../client/gameParticipants';
 import { Configuration } from '../client/apiConfiguration';
 import { normalizeClientError } from '../client/problemDetails';
@@ -307,6 +308,8 @@ function WishDetectiveSessionView({
   hiddenRoundStorageKey: string;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
+  const { relationshipLabel } = usePartnerNickname();
   const clueGroupId = useId();
   const [guess, setGuess] = useState('');
   const [validationAttempted, setValidationAttempted] = useState(false);
@@ -325,7 +328,9 @@ function WishDetectiveSessionView({
   useEffect(() => {
     setWishDetectiveHiddenRoundMarker(
       hiddenRoundStorageKey,
-      snapshot.phase === 'handoff' || snapshot.phase === 'guess',
+      snapshot.phase === 'handoff' ||
+        snapshot.phase === 'guess' ||
+        snapshot.phase === 'judge',
     );
   }, [hiddenRoundStorageKey, snapshot.phase]);
 
@@ -342,7 +347,7 @@ function WishDetectiveSessionView({
   if (snapshot.phase === 'finished') {
     return (
       <section
-        className="wish-detective-finish eimir-motion-success"
+        className="wish-detective-finish eimir-motion-success eimir-motion-success-card"
         aria-labelledby="wish-detective-finish-title"
       >
         <p className="eyebrow">{t('games.wishDetective.finishEyebrow')}</p>
@@ -401,7 +406,13 @@ function WishDetectiveSessionView({
           </p>
           <h2 id="wish-detective-clue-title">{snapshot.currentWish.title}</h2>
           <p className="wish-detective-private-note">
-            {t('games.wishDetective.cluePrivate')}
+            {partnerText('games.wishDetective.cluePrivate', {
+              partner: relationshipLabel(
+                guesser.id,
+                guesser.displayName,
+                guesser.displayName,
+              ),
+            })}
           </p>
 
           <fieldset
@@ -541,6 +552,44 @@ function WishDetectiveSessionView({
         </section>
       ) : null}
 
+      {snapshot.phase === 'judge' && snapshot.pendingGuess !== null ? (
+        <section
+          className="wish-detective-card wish-detective-judge eimir-motion-disclosure"
+          aria-live="polite"
+          aria-labelledby="wish-detective-judge-title"
+        >
+          <p className="eyebrow">
+            {t('games.wishDetective.judgeEyebrow', {
+              name: giver.displayName,
+            })}
+          </p>
+          <h2 id="wish-detective-judge-title">
+            {t('games.wishDetective.judgeTitle', {
+              name: guesser.displayName,
+            })}
+          </h2>
+          <p className="wish-detective-judge-guess">{snapshot.pendingGuess}</p>
+          <p>
+            {t('games.wishDetective.judgeBody', { name: giver.displayName })}
+          </p>
+          <div className="wish-detective-actions">
+            <button
+              type="button"
+              onClick={() => session.dispatch({ type: 'JUDGE', counts: true })}
+            >
+              {t('games.wishDetective.judgeCounts')}
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => session.dispatch({ type: 'JUDGE', counts: false })}
+            >
+              {t('games.wishDetective.judgeMiss')}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       {snapshot.phase === 'reveal' &&
       snapshot.currentWish &&
       snapshot.reveal ? (
@@ -571,7 +620,7 @@ function WishDetectiveSessionView({
               session.dispatch({ type: 'CONTINUE' });
             }}
           >
-            {t('games.wishDetective.continue')}
+            {t('common.continue')}
           </button>
         </section>
       ) : null}

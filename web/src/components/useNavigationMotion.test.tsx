@@ -12,9 +12,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePrimaryTabPeek } from '../client/primaryTabPeek';
 import { useDocumentLeaveGuard } from '../client/useDocumentLeaveGuard';
 import {
+  type FakeAnimation,
+  installFakeAnimate,
+} from '../motion/__fixtures__/fakeAnimation';
+import {
   configureHapticsForTests,
   registerHapticsBackend,
 } from '../motion/haptics';
+import { TASK_EXIT_LAYER } from '../motion/taskEntry';
 import { invalidateMotionTokens } from '../motion/tokens';
 import { useNavigationMotion } from './useNavigationMotion';
 
@@ -131,27 +136,37 @@ function PageMotionHarness({
     onNavigate,
   });
   return (
-    <main ref={ref} data-testid="motion-surface">
-      <div className="primary-tab-panel" data-primary-tab-prewarm="true" inert>
-        <section className="page">
-          <div className="ui-state-loading">Preparing the map</div>
-        </section>
-      </div>
-      {peek ? (
-        <div className="primary-tab-panel" data-primary-tab-peek="true">
-          <section className="page" data-testid="peek-page" data-peek={peek} />
+    <div className="product-shell" data-testid="shell">
+      <main ref={ref} data-testid="motion-surface">
+        <div
+          className="primary-tab-panel"
+          data-primary-tab-prewarm="true"
+          inert
+        >
+          <section className="page">
+            <div className="ui-state-loading">Preparing the map</div>
+          </section>
         </div>
-      ) : null}
-      <section className="page" data-testid="motion-page">
-        {loading ? (
-          <div className="ui-state-loading" role="status">
-            Loading destination
+        {peek ? (
+          <div className="primary-tab-panel" data-primary-tab-peek="true">
+            <section
+              className="page"
+              data-testid="peek-page"
+              data-peek={peek}
+            />
           </div>
-        ) : (
-          <p data-testid="motion-reading">Shared content</p>
-        )}
-      </section>
-    </main>
+        ) : null}
+        <section className="page" data-testid="motion-page">
+          {loading ? (
+            <div className="ui-state-loading" role="status">
+              Loading destination
+            </div>
+          ) : (
+            <p data-testid="motion-reading">Shared content</p>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }
 
@@ -252,6 +267,10 @@ describe('primary tab slide feedback', () => {
     });
     // The page follows the finger one to one and the next tab travels beside it.
     expect(surface.getAttribute('data-primary-tab-dragging')).toBe('true');
+    // The shell carries the moving state itself (no `:has()` on the surface).
+    expect(screen.getByTestId('shell').hasAttribute('data-pages-moving')).toBe(
+      true,
+    );
     expect(surface.style.getPropertyValue('--primary-tab-offset')).toBe(
       '-190px',
     );
@@ -309,6 +328,9 @@ describe('primary tab slide feedback', () => {
     expect(currentAnimate).toHaveBeenCalledTimes(1);
     expect(surface.hasAttribute('data-primary-tab-dragging')).toBe(false);
     expect(surface.hasAttribute('data-navigation-slide')).toBe(false);
+    expect(screen.getByTestId('shell').hasAttribute('data-pages-moving')).toBe(
+      false,
+    );
     expect(screen.queryByTestId('peek-page')).toBeNull();
     expect(currentSettle.cancel).toHaveBeenCalled();
     view.unmount();
@@ -1210,5 +1232,108 @@ describe('primary tab swipe ownership', () => {
     expect(
       screen.getByTestId('surface').hasAttribute('data-navigation-motion'),
     ).toBe(false);
+  });
+});
+
+/** A create task route and the list it was opened from. */
+function TaskHarness({
+  pathname,
+  createEntry,
+  returning = false,
+}: {
+  pathname: string;
+  createEntry: boolean;
+  returning?: boolean;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useNavigationMotion({
+    surfaceRef: ref,
+    pathname,
+    routeKey: pathname,
+    createEntry,
+    returning,
+    onNavigate: vi.fn(),
+  });
+  return (
+    <main ref={ref} data-testid="task-surface">
+      {pathname.endsWith('/new') ? (
+        <section key="editor" className="page" data-testid="editor">
+          <textarea aria-label="Wish" />
+        </section>
+      ) : (
+        <section key="list" className="page" data-testid="list">
+          A list of wishes
+        </section>
+      )}
+    </main>
+  );
+}
+
+describe('create task entry and exit (Motion Contract 4.2)', () => {
+  let fake: ReturnType<typeof installFakeAnimate>;
+  beforeEach(() => {
+    fake = installFakeAnimate();
+    document.documentElement.style.setProperty('--duration-context', '280ms');
+    document.documentElement.style.setProperty(
+      '--easing-sheet',
+      'cubic-bezier(0.32, 0.72, 0, 1)',
+    );
+    invalidateMotionTokens();
+  });
+  afterEach(() => {
+    fake.restore();
+    document.documentElement.style.removeProperty('--duration-context');
+    document.documentElement.style.removeProperty('--easing-sheet');
+    document.querySelector(`.${TASK_EXIT_LAYER}`)?.remove();
+  });
+
+  it('raises the editor on open, keeps it editable, and lets it sink away on Back', async () => {
+    const view = render(<TaskHarness pathname="/plan" createEntry={false} />);
+    view.rerender(<TaskHarness pathname="/plan/wishes/new" createEntry />);
+    const editor = screen.getByTestId('editor');
+    const surface = screen.getByTestId('task-surface');
+    const rise = fake.animations.find((item) => item.element === editor);
+    expect(rise?.keyframes).toEqual([{ top: '32px' }, { top: '0px' }]);
+    expect(surface.dataset.navigationMotion).toBe('create');
+    // Typing never waits for the entrance.
+    const field = screen.getByLabelText('Wish') as HTMLTextAreaElement;
+    field.focus();
+    fireEvent.change(field, { target: { value: 'A picnic by the lake' } });
+    expect(document.activeElement).toBe(field);
+
+    fake.animations.length = 0;
+    view.rerender(
+      <TaskHarness pathname="/plan" createEntry={false} returning />,
+    );
+    const layer = document.querySelector<HTMLElement>(`.${TASK_EXIT_LAYER}`);
+    expect(layer).not.toBeNull();
+    expect(layer?.querySelector('textarea')?.value).toBe(
+      'A picnic by the lake',
+    );
+    // No sideways Back slide on top of the sinking editor.
+    expect(
+      fake.animations.some((item) =>
+        JSON.stringify(item.keyframes).includes('left'),
+      ),
+    ).toBe(false);
+    const sink = fake.animations.find(
+      (item) => item.element === layer,
+    ) as FakeAnimation;
+    sink.finish();
+    await waitFor(() =>
+      expect(document.querySelector(`.${TASK_EXIT_LAYER}`)).toBeNull(),
+    );
+  });
+
+  it('removes a running exit when the next route change arrives', async () => {
+    const view = render(
+      <TaskHarness pathname="/plan/wishes/new" createEntry />,
+    );
+    view.rerender(<TaskHarness pathname="/plan" createEntry={false} />);
+    view.rerender(<TaskHarness pathname="/plan/plans/new" createEntry />);
+    // The rerender to /plan already showed the exit; the open replaced it.
+    await waitFor(() =>
+      expect(document.querySelector(`.${TASK_EXIT_LAYER}`)).toBeNull(),
+    );
   });
 });

@@ -456,6 +456,19 @@ it("reports only the viewer's own gestures and settles after they rest", () => {
   }
 });
 
+it('tells its page once, when the map is complete', async () => {
+  const onComplete = vi.fn();
+  render(<PlaceMapCanvas revealWhenComplete onComplete={onComplete} />);
+  expect(onComplete).not.toHaveBeenCalled();
+  act(() => {
+    for (const callback of state.once.idle ?? []) callback();
+  });
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(onComplete).toHaveBeenCalledOnce();
+});
+
 it('shows the map in one piece once its view has drawn and photos loaded', () => {
   const { container } = render(<PlaceMapCanvas revealWhenComplete />);
   const canvas = container.querySelector('.place-map-canvas');
@@ -903,4 +916,207 @@ it('clears a focused person back to everyone who is on the map now', () => {
     duration: 1100,
     essential: true,
   });
+});
+
+const chapterPadding = { top: 144, right: 76, bottom: 196, left: 52 };
+const chapterFrame = (key: string, request = 0) => ({
+  key,
+  request,
+  padding: chapterPadding,
+  points: [
+    { latitude: 54, longitude: 8 },
+    { latitude: 55, longitude: 9 },
+  ],
+});
+const pin = (id: string, extra = {}) => ({
+  id,
+  label: id,
+  latitude: 49,
+  longitude: 7,
+  count: 1,
+  ...extra,
+});
+
+it('opens on the whole chapter without a journey and flies only when asked', () => {
+  state.width = 390;
+  state.height = 740;
+  state.camera.mockReturnValue({ center: [8.5, 54.5], zoom: 9 });
+  const view = render(
+    <PlaceMapCanvas
+      locations={[pin('a')]}
+      frame={chapterFrame('c1')}
+      initialViewport={{ latitude: 1, longitude: 2, zoom: 10 }}
+    />,
+  );
+  expect(state.fly).not.toHaveBeenCalled();
+  expect(state.fit).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      points: [
+        [8, 54],
+        [9, 55],
+      ],
+    }),
+    expect.objectContaining({ padding: chapterPadding, animate: false }),
+  );
+  // A refetch of the same Chapter never moves the camera.
+  state.fit.mockClear();
+  view.rerender(
+    <PlaceMapCanvas locations={[pin('a')]} frame={chapterFrame('c1')} />,
+  );
+  expect(state.fit).not.toHaveBeenCalled();
+  expect(state.fly).not.toHaveBeenCalled();
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  view.rerender(
+    <PlaceMapCanvas
+      locations={[pin('a')]}
+      frame={chapterFrame('c1', 1)}
+      frameJourney
+    />,
+  );
+  expect(state.fly.mock.calls.length + state.fit.mock.calls.length).toBe(1);
+});
+
+it('steps other pins back and leaves them without an operation', () => {
+  const select = vi.fn();
+  const view = render(
+    <PlaceMapCanvas
+      onLocationSelect={select}
+      locations={[
+        pin('other', { dimmed: true }),
+        pin('own', { tone: 'rose', selected: true }),
+        pin('stack', { tone: 'rose', count: 3 }),
+      ]}
+    />,
+  );
+  const [other, own, stack] = state.marker.mock.calls.map(
+    ([{ element }]) => element as HTMLElement,
+  );
+  expect(other.getAttribute('role')).toBeNull();
+  expect(other.getAttribute('tabindex')).toBeNull();
+  expect(other.getAttribute('aria-hidden')).toBe('true');
+  fireEvent.click(other);
+  expect(select).not.toHaveBeenCalled();
+  expect(own.getAttribute('role')).toBe('button');
+  expect(own.classList.contains('is-selected')).toBe(true);
+  expect(own.dataset.chapterTone).toBe('rose');
+  // One moment needs no number; several keep it.
+  const count = (element: HTMLElement) =>
+    element.querySelector<HTMLElement>('.memory-map-marker-count');
+  expect(count(own)?.hidden).toBe(true);
+  expect(count(stack)?.hidden).toBe(false);
+  // Leaving the Chapter makes the same pin operable again.
+  view.rerender(
+    <PlaceMapCanvas onLocationSelect={select} locations={[pin('other')]} />,
+  );
+  expect(other.getAttribute('role')).toBe('button');
+  expect(other.getAttribute('aria-hidden')).toBeNull();
+  fireEvent.click(other);
+  expect(select).toHaveBeenCalledWith('other');
+});
+
+it('is a still picture without gestures, controls or operable pins', () => {
+  const failed = vi.fn();
+  const view = render(
+    <PlaceMapCanvas
+      interactive={false}
+      onTileError={failed}
+      locations={[pin('a', { tone: 'rose' })]}
+    />,
+  );
+  expect(state.options.interactive).toBe(false);
+  expect(state.controls).toHaveLength(0);
+  expect(state.dragPan).not.toHaveBeenCalled();
+  expect(view.queryByRole('application')).toBeNull();
+  const [{ element }] = state.marker.mock.calls[0];
+  expect((element as HTMLElement).getAttribute('role')).toBeNull();
+  act(() => state.events.error({ error: new Error('offline') }));
+  expect(failed).toHaveBeenCalled();
+  expect(view.queryByRole('status')).toBeNull();
+});
+
+it('caps the canvas pixel ratio on touch devices (#2548 P3)', () => {
+  vi.stubGlobal('devicePixelRatio', 3);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(pointer: coarse)',
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  render(<PlaceMapCanvas />);
+  expect(state.options.pixelRatio).toBe(2);
+});
+
+it('keeps the device pixel ratio for fine pointers', () => {
+  vi.stubGlobal('devicePixelRatio', 3);
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  render(<PlaceMapCanvas />);
+  expect('pixelRatio' in state.options).toBe(false);
+});
+
+it('neither resizes nor reframes a map whose kept tab is parked, and catches up when shown (#2548 P3)', async () => {
+  state.width = 390;
+  state.height = 740;
+  const panel = document.createElement('div');
+  panel.setAttribute('data-primary-tab', '/story/map');
+  document.body.append(panel);
+  onTestFinished(() => panel.remove());
+  render(
+    <PlaceMapCanvas
+      locations={[
+        { id: 'south', label: 'South', latitude: 49, longitude: 7, count: 1 },
+      ]}
+    />,
+    { container: panel },
+  );
+  const map = state.map as { _trackResize?: boolean };
+  expect(map._trackResize).toBe(true);
+  const resizes = state.mapResize.mock.calls.length;
+  panel.setAttribute('hidden', '');
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(map._trackResize).toBe(false);
+  state.width = 740;
+  act(() => state.resize());
+  expect(state.mapResize).toHaveBeenCalledTimes(resizes);
+  panel.removeAttribute('hidden');
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(map._trackResize).toBe(true);
+  expect(state.mapResize).toHaveBeenCalledTimes(resizes + 1);
+});
+
+it('keeps a prepared map resting until its first visit (#2548 P3)', async () => {
+  state.width = 390;
+  state.height = 740;
+  const panel = document.createElement('div');
+  panel.setAttribute('data-primary-tab', '/story/map');
+  panel.setAttribute('data-primary-tab-prewarm', 'true');
+  document.body.append(panel);
+  onTestFinished(() => panel.remove());
+  render(<PlaceMapCanvas />, { container: panel });
+  const map = state.map as { _trackResize?: boolean };
+  // Preparing draws the map at its real size.
+  expect(map._trackResize).toBe(true);
+  panel.setAttribute('data-primary-tab-prewarm', 'rested');
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(map._trackResize).toBe(false);
+  const resizes = state.mapResize.mock.calls.length;
+  act(() => state.resize());
+  expect(state.mapResize).toHaveBeenCalledTimes(resizes);
+  panel.removeAttribute('data-primary-tab-prewarm');
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(state.mapResize).toHaveBeenCalledTimes(resizes + 1);
 });

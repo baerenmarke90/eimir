@@ -16,6 +16,16 @@ import m5s5 from '../i18n/locales/m5s5';
 import storyProducts from '../i18n/locales/storyProducts';
 import { StoryProductPage } from './StoryProductPage';
 
+const diaryChoice = vi.hoisted(() => ({
+  current: null as null | { background: string; pending: boolean },
+}));
+vi.mock('../client/diaryBackgroundContext', () => ({
+  useDiaryBackgroundId: () => diaryChoice.current,
+}));
+afterEach(() => {
+  diaryChoice.current = null;
+});
+
 const loadMemoryImage = async () => 'blob:test-image';
 
 function renderStoryPage(
@@ -406,7 +416,7 @@ describe('StoryProductPage', () => {
       const open = /<a [^>]*momente-story-open[^>]*>/.exec(html)?.[0] ?? '';
       expect(open).toContain('href="/story/memories/mem-1"');
       expect(open).toContain(
-        `aria-label="${storyProducts.discoverStory.open}: ${de.story.featuredHighlight} „Summer Lake Vacation“"`,
+        `aria-label="${de.common.open}: ${de.story.featuredHighlight} „Summer Lake Vacation“"`,
       );
       expect(html).toContain('data-story-slide="heart" data-state="upcoming"');
     });
@@ -604,9 +614,6 @@ describe('StoryProductPage', () => {
       nextCursor: null,
     });
 
-    expect(html).not.toContain(
-      de.story.byAuthor.replace('{{author}}', de.story.authorSelf),
-    );
     expect(html).not.toContain('class="sr-only">von Alex</span>');
     expect(html).not.toContain('role="img" aria-label="Alex Winter"');
   });
@@ -807,6 +814,74 @@ describe('StoryProductPage', () => {
       expect(
         storyHtml.match(/class="momente-story-segment"/g) ?? [],
       ).toHaveLength(1);
+    });
+  });
+
+  describe('the diary page', () => {
+    const memory = (month: string) => ({
+      kind: 'MEMORY',
+      effectiveDate: new Date(`${month}-10T00:00:00Z`),
+      memory: {
+        id: `mem-${month}`,
+        title: month,
+        occurredOn: new Date(`${month}-10T00:00:00Z`),
+        createdAt: new Date(`${month}-10T00:00:00Z`),
+        attachments: [],
+        author: { id: 'author-1', displayName: 'Alex' },
+        creator: { id: 'author-1', displayName: 'Alex' },
+        capabilities: { canComment: true, canDelete: true, canEdit: true },
+      },
+    });
+    const diary = (months: string[], route = '/story?tab=timeline') => {
+      const html = renderStoryPage(route, {
+        items: months.map(memory),
+        hasMore: false,
+        nextCursor: null,
+      });
+      return html.slice(html.indexOf('id="momente-diary"'));
+    };
+    const seasons = (html: string) =>
+      [...html.matchAll(/data-season="(\w+)" data-season-before="(\w+)"/g)].map(
+        ([, season, before]) => [season, before],
+      );
+
+    it('draws the chosen page behind the entries', () => {
+      diaryChoice.current = { background: 'flowers', pending: false };
+      const html = diary(['2026-08']);
+      expect(html).toContain('data-diary-background="flowers"');
+      expect(html).toContain('diary-page-flowers');
+    });
+
+    it('keeps the flat page until the choice is known', () => {
+      diaryChoice.current = { background: 'paper', pending: true };
+      expect(diary(['2026-08'])).not.toContain('diary-page');
+    });
+
+    it('draws no page without entries', () => {
+      diaryChoice.current = { background: 'paper', pending: false };
+      expect(diary([])).not.toContain('diary-page');
+    });
+
+    it('follows months with gaps and across the year, newest first', () => {
+      diaryChoice.current = { background: 'seasons', pending: false };
+      expect(
+        seasons(diary(['2026-04', '2026-01', '2025-12', '2025-07'])),
+      ).toEqual([
+        ['spring', 'none'],
+        ['winter', 'spring'],
+        ['winter', 'winter'],
+        ['summer', 'winter'],
+      ]);
+    });
+
+    it('follows the months oldest first, too', () => {
+      diaryChoice.current = { background: 'seasons', pending: false };
+      expect(
+        seasons(diary(['2025-12', '2026-10'], '/story?tab=timeline&order=asc')),
+      ).toEqual([
+        ['winter', 'none'],
+        ['autumn', 'winter'],
+      ]);
     });
   });
 

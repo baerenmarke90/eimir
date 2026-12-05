@@ -23,6 +23,12 @@
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
 }
+/* Two columns like pinned paper; one when the text is so large that words would
+   break. The thresholds are in rem, so they follow the reader's text size. */
+.shared-note-columns {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
 .shared-note-list {
   display: grid;
   gap: var(--space-3);
@@ -30,19 +36,52 @@
   padding: 0;
   list-style: none;
 }
+.shared-note-list > li {
+  min-inline-size: 0;
+}
+@container (min-width: 17rem) {
+  .shared-note-list {
+    --note-columns: 2;
+    grid-template-columns: repeat(var(--note-columns), minmax(0, 1fr));
+    align-items: start;
+  }
+  .shared-note-list[data-measured] {
+    grid-auto-rows: 1px;
+    row-gap: 0;
+    grid-auto-flow: row dense;
+  }
+  .shared-note-list[data-measured] > li {
+    grid-row-end: span calc(var(--card-rows, 1) + 12);
+    grid-column: 1;
+  }
+  .shared-note-list[data-measured] > li:nth-child(2n) {
+    grid-column: 2;
+  }
+}
+@container (min-width: 44rem) {
+  .shared-note-list {
+    --note-columns: 3;
+  }
+  .shared-note-list[data-measured] > li:nth-child(n) {
+    grid-column: 1;
+  }
+  .shared-note-list[data-measured] > li:nth-child(3n + 2) {
+    grid-column: 2;
+  }
+  .shared-note-list[data-measured] > li:nth-child(3n) {
+    grid-column: 3;
+  }
+}
 .shared-note-card {
   display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
-  padding: var(--space-5);
+  padding: var(--space-4);
   border-radius: var(--radius-large);
-  background: var(--color-surface);
+  background: var(--note-paper, var(--color-surface-raised));
   color: var(--color-text);
   text-decoration: none;
   transition: transform var(--duration-feedback) var(--easing-standard);
-}
-.shared-note-card[data-pinned] {
-  background: var(--color-shared-surface);
 }
 .shared-note-card:active {
   transform: scale(0.98);
@@ -54,13 +93,15 @@
 .shared-note-card h3 {
   margin: 0;
   font: var(--font-content-heading);
+  font-size: 1.1875rem;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 .shared-note-excerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
   margin: 0;
   overflow: hidden;
   font: var(--font-reading-body);
@@ -87,10 +128,98 @@
   border-radius: var(--radius-large);
 }
 
+.shared-note-boxes {
+  display: grid;
+  gap: var(--space-1);
+}
+.shared-note-box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  font: var(--font-reading-body);
+  overflow-wrap: anywhere;
+}
+.shared-note-box::before {
+  content: "";
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  margin-block-start: 0.3em;
+  border: 2px solid var(--color-text-secondary);
+  border-radius: 0.25em;
+}
+.shared-note-box[data-checked="true"] {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+.shared-note-box[data-checked="true"]::before {
+  border-color: var(--color-action-primary);
+  background: var(--color-action-primary);
+}
+/* ---------- trash ---------- */
+.shared-note-trash {
+  max-inline-size: var(--reading-max);
+}
+.shared-note-trash-hint {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-secondary);
+}
+.shared-note-trash-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shared-note-trash-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-surface-raised);
+}
+.shared-note-trash-list > li > div {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+.shared-note-trash-list h2 {
+  margin: 0;
+  font: var(--font-content-heading);
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+.page.shared-note-trash .shared-note-trash-list > li > button.secondary {
+  max-inline-size: 100%;
+  padding-inline: var(--space-4);
+  background: var(--color-surface-subtle);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shared-note-trash .page-heading h1 {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.shared-note-trash-list p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
 /* ---------- reading ---------- */
+/* The note's paper fills the screen behind the page, not only its column. */
+.shared-note-read[data-note-color]:not([data-note-color="WHITE"])::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--note-paper);
+  pointer-events: none;
+}
 .shared-note-read {
   display: grid;
-  gap: var(--space-4);
+  --page-stack-gap: var(--space-4);
+  gap: var(--page-stack-gap);
   max-inline-size: var(--reading-max);
   min-inline-size: 0;
   padding-block-end: var(--space-12);
@@ -106,27 +235,6 @@
   padding-block-start: var(--space-3);
   border-block-start: var(--border-divider-width) solid
     var(--color-border-subtle);
-}
-.shared-note-body {
-  display: grid;
-  gap: var(--space-3);
-  max-inline-size: 70ch;
-  font: var(--font-reading-body);
-}
-.shared-note-body p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.shared-note-body ul {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding-inline-start: var(--space-5);
-}
-.shared-note-body a {
-  color: var(--color-link-text);
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
 }
 .shared-note-authors {
   display: grid;
@@ -146,6 +254,36 @@
 }
 
 /* ---------- editor ---------- */
+.shared-note-editor[data-note-color]:not([data-note-color="WHITE"]) {
+  --composer-ground: var(--note-paper);
+}
+.shared-note-editor[data-note-color]:not([data-note-color="WHITE"])::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--note-paper);
+  pointer-events: none;
+}
+/* Route stylesheets load in any order; the composer's blocks keep one spacing. */
+.page-composer.page-composer.shared-note-editor {
+  --page-stack-gap: 0px;
+  display: block;
+}
+/* Stronger than the authored surface of every composer, whatever the order the
+   stylesheets load in. */
+.page-composer.page-composer.shared-note-editor:not([data-note-color="WHITE"])
+  .page-composer-writing.composer-authored-surface {
+  padding: 0;
+  background: transparent;
+}
+.shared-note-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
 /* At 320 px with 200% text the shared composer header grid (auto columns) is
    wider than the screen. Let the columns shrink below their content instead,
    so the save action wraps its label and nothing overflows; at normal sizes the
@@ -160,16 +298,6 @@
   min-inline-size: 0;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.shared-note-editor .shared-note-audience {
-  max-inline-size: 100%;
-}
-.shared-note-editor .shared-note-audience .visibility-badge-label {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.shared-note-editor .shared-note-audience {
-  margin-block-end: var(--space-3);
 }
 .shared-note-notice {
   display: grid;
@@ -199,17 +327,12 @@
   border-radius: var(--radius-medium);
   background: var(--color-surface);
   font: var(--font-supporting-copy);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .shared-note-theirs-label {
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
   font-weight: 600;
-}
-.shared-note-editor textarea.page-composer-prose {
-  min-block-size: 12rem;
-  resize: none;
 }
 .shared-note-editor .page-composer-writing {
   padding: var(--space-4);
@@ -236,4 +359,21 @@
   gap: var(--space-2);
   justify-content: space-between;
   align-items: center;
+}
+
+/* A tag keeps its words whole; only one wider than the page may break. */
+.shared-note-read .memory-tag-link {
+  overflow-wrap: break-word;
+}
+/* Tags on tinted paper sit on a veil of the text colour, whatever the tint. */
+.shared-note-read .memory-tag-summary li,
+.shared-note-tags .composer-chip {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  color: var(--color-text);
+}
+
+/* A row of its own below the heading, at every text size. */
+.shared-note-editor > .visibility-badge {
+  display: flex;
+  margin-block-end: var(--space-3);
 }

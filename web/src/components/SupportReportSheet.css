@@ -163,6 +163,45 @@
   overflow-wrap: anywhere;
 }
 
+/* The account line: its item text, then the full ID with a small copy
+   button. The ID is plain selectable text that may break anywhere; the button
+   wraps below it when both do not fit. */
+.support-report-account {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.support-report-account-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.support-report-account-token {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* The shared secondary button, sized down to a quiet inline action that
+   keeps its touch target. */
+button.support-report-copy {
+  flex: none;
+  min-height: var(--touch-target-web);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font: var(--font-supporting-copy);
+  font-weight: 600;
+}
+
 .support-report-never {
   margin: var(--space-3) 0 0;
   color: var(--color-text-secondary);

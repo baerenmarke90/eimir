@@ -481,7 +481,9 @@ def _require_readable_parent(
     """
     from eimir.heart_moments.models import HeartMoment
     from eimir.memories.models import Memory
+    from eimir.milestones.models import Milestone
     from eimir.people.models import RelatedPerson
+    from eimir.plans import resting
     from eimir.plans.models import Plan
     from eimir.plugins.loader import loaded_plugins
 
@@ -493,9 +495,13 @@ def _require_readable_parent(
             raise Attachment.privacy_absence.error()
         return
     if parent_type == "MEMORY":
-        model: type[Memory] | type[HeartMoment] | type[RelatedPerson] | type[Plan] = Memory
+        model: (
+            type[Memory] | type[HeartMoment] | type[Milestone] | type[RelatedPerson] | type[Plan]
+        ) = Memory
     elif parent_type == "HEART_MOMENT":
         model = HeartMoment
+    elif parent_type == "MILESTONE":
+        model = Milestone
     elif parent_type == "RELATED_PERSON":
         model = RelatedPerson
     elif parent_type == "PLAN":
@@ -503,7 +509,11 @@ def _require_readable_parent(
     else:
         raise Attachment.privacy_absence.error()
     try:
-        require_readable(session, model, context, parent_id)
+        if model is Plan:
+            # The read-only view of a resting Plan shows its photos and files.
+            resting.require_readable_plan(session, context, parent_id)
+        else:
+            require_readable(session, model, context, parent_id)
     except NotFoundError as error:
         raise Attachment.privacy_absence.error() from error
 

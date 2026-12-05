@@ -18,7 +18,7 @@ export interface VideoSource {
 export async function loadVideoSource(
   apis: ReferenceApis,
   spaceId: string,
-  parentType: 'MEMORY' | 'HEART_MOMENT',
+  parentType: 'MEMORY' | 'HEART_MOMENT' | 'MILESTONE',
   parentId: string,
   attachmentId: string,
   signal?: AbortSignal,

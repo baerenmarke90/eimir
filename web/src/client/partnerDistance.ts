@@ -1,8 +1,11 @@
-import { demoDistanceInputs } from './demoLocation';
-import { isDemoModeConfigured } from './demoMode';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
 import type { DistanceBandView } from '../api/generated/models/DistanceBandView';
+import type { PartnerDistanceView } from '../api/generated/models/PartnerDistanceView';
 import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import type { PartnerMapView } from '../api/generated/models/PartnerMapView';
 import {
@@ -13,10 +16,14 @@ import {
   locationPermission,
   roundToGrid,
 } from './approximateLocation';
+import { demoDistanceInputs } from './demoLocation';
+import { isDemoModeConfigured } from './demoMode';
 import {
   isEntitlementRequired,
+  onlyDisplays,
   PARTNER_LOCATION_CAPABILITY,
   partnerLocationSettingsQueryKey,
+  readPartnerLocationSettings,
 } from './partnerLocation';
 import { normalizeClientError } from './problemDetails';
 import { withdrawSpaceCapability } from './spaceEntitlement';
@@ -25,7 +32,9 @@ import { withdrawSpaceCapability } from './spaceEntitlement';
  * Viewer-side partner distance on Wir and the "where we are" map (#1792).
  *
  * The server computes the band; the viewer's own position is only a transient
- * request input and is never written to the query cache or any storage. Reads
+ * request input and is never written to the query cache or any storage. While
+ * another device of the viewer leads, this one sends no position at all and the
+ * server uses the viewer's own stored one (contract §2). Reads
  * happen on open and resume only (contract docs/m9/PARTNER-LOCATION.md §6).
  */
 
@@ -56,7 +65,8 @@ const HIDDEN: PartnerDistanceLine = { kind: 'hidden' };
 type DistanceApi = Pick<
   PartnerLocationApi,
   'getPartnerDistance' | 'getPartnerLocationMap'
->;
+> &
+  Partial<Pick<PartnerLocationApi, 'getPartnerLocationSettings'>>;
 
 /** Measures only when already allowed: Wir never opens the OS dialog. */
 async function ownPositionIfAllowed(
@@ -84,6 +94,9 @@ export async function readPartnerDistanceLine({
   spaceId,
   ownSharingActive,
   precision = 'APPROXIMATE',
+  displayOnly = false,
+  ownPositionStored = false,
+  refreshed,
   permission = locationPermission,
   measure = () => currentApproximatePosition(undefined, precision),
 }: {
@@ -92,25 +105,52 @@ export async function readPartnerDistanceLine({
   ownSharingActive: boolean;
   /** The viewer's own choice; a precise choice measures better and is rounded on the device. */
   precision?: LocationPrecision;
+  /** Another of the viewer's devices leads: nothing is measured or asked here. */
+  displayOnly?: boolean;
+  /** A display-only viewer's leading device has reported a position. */
+  ownPositionStored?: boolean;
+  /**
+   * The owner's settings as the server has them now. Asked before a
+   * measurement, so a device that lost the lead meanwhile does not measure.
+   */
+  refreshed?: () => Promise<PartnerLocationSettingsView>;
   permission?: () => Promise<LocationPermission>;
   measure?: () => Promise<ApproximatePosition>;
 }): Promise<PartnerDistanceLine> {
-  const position = await ownPositionIfAllowed(permission, measure);
-  if (!position) {
-    if (ownSharingActive) return { kind: 'ownMissing' };
-    const map = await api.getPartnerLocationMap({ spaceId });
-    return map.available ? { kind: 'ownMissing' } : HIDDEN;
+  let distance: PartnerDistanceView;
+  if (displayOnly) {
+    if (!ownPositionStored) return { kind: 'ownMissing' };
+    distance = await api.getPartnerDistance({ spaceId });
+  } else {
+    if (refreshed && (await permission().catch(() => null)) === 'granted') {
+      const latest = await refreshed();
+      if (onlyDisplays(latest)) {
+        return readPartnerDistanceLine({
+          api,
+          spaceId,
+          ownSharingActive: true,
+          displayOnly: true,
+          ownPositionStored: Boolean(latest.lastPublishedAt),
+        });
+      }
+    }
+    const position = await ownPositionIfAllowed(permission, measure);
+    if (!position) {
+      if (ownSharingActive) return { kind: 'ownMissing' };
+      const map = await api.getPartnerLocationMap({ spaceId });
+      return map.available ? { kind: 'ownMissing' } : HIDDEN;
+    }
+    const rounded = roundToGrid(position, precision);
+    distance = await api.getPartnerDistance({
+      spaceId,
+      presencePosition: {
+        latitude: rounded.latitude,
+        longitude: rounded.longitude,
+        accuracyMeters: position.accuracyMeters,
+        capturedAt: position.capturedAt,
+      },
+    });
   }
-  const rounded = roundToGrid(position, precision);
-  const distance = await api.getPartnerDistance({
-    spaceId,
-    presencePosition: {
-      latitude: rounded.latitude,
-      longitude: rounded.longitude,
-      accuracyMeters: position.accuracyMeters,
-      capturedAt: position.capturedAt,
-    },
-  });
   if (!distance.available || !distance.band || !distance.asOf) {
     return ownSharingActive ? { kind: 'sharing' } : HIDDEN;
   }
@@ -169,6 +209,31 @@ const RESUME_QUERY_OPTIONS = {
   refetchOnWindowFocus: true,
 } as const;
 
+/** A settings read this recent needs no second one before a measurement. */
+const SETTINGS_FRESH_MS = 5_000;
+
+/** The owner's settings from the server, shared with the app-level sync. */
+export function freshSettings(
+  queryClient: QueryClient,
+  api: Partial<Pick<PartnerLocationApi, 'getPartnerLocationSettings'>>,
+  accountId: string,
+  spaceId: string,
+): (() => Promise<PartnerLocationSettingsView>) | undefined {
+  const read = api.getPartnerLocationSettings?.bind(api);
+  if (!read) return undefined;
+  return () =>
+    queryClient.fetchQuery({
+      queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
+      queryFn: () =>
+        readPartnerLocationSettings(
+          { getPartnerLocationSettings: read },
+          spaceId,
+        ),
+      staleTime: SETTINGS_FRESH_MS,
+      retry: false,
+    });
+}
+
 /** The Wir line. Refreshes on open and resume only; never polls. */
 export function usePartnerDistanceLine({
   api,
@@ -196,8 +261,14 @@ export function usePartnerDistanceLine({
           spaceId,
           ownSharingActive: settings?.state === 'ACTIVE',
           precision: settings?.precision,
+          displayOnly: onlyDisplays(settings),
+          ownPositionStored: Boolean(settings?.lastPublishedAt),
           // The Demo has no device position; see demoLocation.ts.
-          ...(isDemoModeConfigured() ? demoDistanceInputs : {}),
+          ...(isDemoModeConfigured()
+            ? demoDistanceInputs
+            : {
+                refreshed: freshSettings(queryClient, api, accountId, spaceId),
+              }),
         });
       }),
     enabled: enabled && Boolean(api && accountId && spaceId),
@@ -260,21 +331,36 @@ function roundTo(value: number, step: number): number {
   return Math.max(step, Math.round(value / step) * step);
 }
 
-/** How a range band is put into words (#1907 H4). */
+/** How a close or range band is put into words (#1907 H4). */
 export type DistanceWords =
+  | 'near'
+  | 'fewSteps'
+  | 'shortWalk'
   | 'aroundCorner'
   | 'stonesThrow'
   | 'notFar'
   | 'shortTrip';
 
+/** Upper bounds of the fine `CLOSE` tiers the server sends (metres). */
+const CLOSE_NEAR_MAX_METRES = 300;
+const CLOSE_FEW_STEPS_MAX_METRES = 1000;
+
 /**
- * Range bands (2–50 km) are described in words instead of a numeric range,
- * which says little to a couple (Product Owner, 2026-11-15). The words follow
- * the server band only, so they are never more precise than the band.
+ * Close bands (below 2 km, both positions precise) and range bands (2–50 km)
+ * are described in words instead of numbers, which say little to a couple
+ * (Product Owner, 2026-11-15; close bands without any number, 2026-12-05).
+ * The words follow the server band only, so they are never more precise than
+ * the band; a close band without bounds gets the widest close words.
  */
 export function distanceBandWords(
   band: DistanceBandView,
 ): DistanceWords | null {
+  if (band.kind === 'CLOSE') {
+    if (band.maxMeters == null) return 'shortWalk';
+    if (band.maxMeters <= CLOSE_NEAR_MAX_METRES) return 'near';
+    if (band.maxMeters <= CLOSE_FEW_STEPS_MAX_METRES) return 'fewSteps';
+    return 'shortWalk';
+  }
   if (band.kind !== 'RANGE' || band.maxKm == null) return null;
   if (band.maxKm <= 5) return 'aroundCorner';
   if (band.maxKm <= 10) return 'stonesThrow';
@@ -302,71 +388,10 @@ export function distanceStage(band: DistanceBandView): number {
   return km != null && km < 500 ? 5 : DISTANCE_STAGE_MAX;
 }
 
-const FEET_PER_METRE = 3.28084;
-const METRES_PER_KM = 1000;
-/** From here on a converted distance reads better in miles than in feet. */
-const MILES_FROM_METRES = 800;
-
-function metresText(
-  metres: number,
-  locale: string,
-  unit: DistanceUnit,
-  withUnit: boolean,
-): string {
-  const plain = (value: number, digits: number) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(
-      value,
-    );
-  const withUnitText = (value: number, name: string, digits: number) =>
-    new Intl.NumberFormat(locale, {
-      style: 'unit',
-      unit: name,
-      unitDisplay: 'short',
-      maximumFractionDigits: digits,
-    }).format(value);
-  if (unit === 'kilometer') {
-    if (metres >= METRES_PER_KM) {
-      const km = metres / METRES_PER_KM;
-      return withUnit ? withUnitText(km, 'kilometer', 1) : plain(km, 1);
-    }
-    return withUnit ? withUnitText(metres, 'meter', 0) : plain(metres, 0);
-  }
-  if (metres >= MILES_FROM_METRES) {
-    const miles = metres / KM_PER_MILE / METRES_PER_KM;
-    return withUnit ? withUnitText(miles, 'mile', 1) : plain(miles, 1);
-  }
-  const feet = Math.round((metres * FEET_PER_METRE) / 100) * 100;
-  return withUnit ? withUnitText(feet, 'foot', 0) : plain(feet, 0);
-}
-
 /**
- * A fine band (both positions precise, below 2 km) as text: "300 m" with
- * `under` for the first tier ("less than 300 m"), otherwise a range such as
- * "300 m–1 km". Never finer than the server band.
- */
-export function formatCloseBand(
-  band: DistanceBandView,
-  locale: string,
-  unit: DistanceUnit,
-): { under: boolean; value: string } | null {
-  if (band.kind !== 'CLOSE' || band.minMeters == null || band.maxMeters == null)
-    return null;
-  if (band.minMeters <= 0) {
-    return {
-      under: true,
-      value: metresText(band.maxMeters, locale, unit, true),
-    };
-  }
-  const sameUnit =
-    band.minMeters >= METRES_PER_KM === band.maxMeters >= METRES_PER_KM;
-  const minText = metresText(band.minMeters, locale, unit, !sameUnit);
-  const maxText = metresText(band.maxMeters, locale, unit, true);
-  return { under: false, value: `${minText}–${maxText}` };
-}
-
-/**
- * The band as display text, or `null` for "nearby", which never shows a
- * number. Converted miles stay as coarse as the kilometre band.
+ * The band as display text, or `null` for "nearby" and close bands, which
+ * never show a number (Product Owner, 2026-12-05). Converted miles stay as
+ * coarse as the kilometre band.
  */
 export function formatDistanceBand(
   band: DistanceBandView,
@@ -380,9 +405,7 @@ export function formatDistanceBand(
     maximumFractionDigits: 0,
   });
   const convert = (km: number) => (unit === 'mile' ? km / KM_PER_MILE : km);
-  if (band.kind === 'NEARBY') return null;
-  if (band.kind === 'CLOSE')
-    return formatCloseBand(band, locale, unit)?.value ?? null;
+  if (band.kind === 'NEARBY' || band.kind === 'CLOSE') return null;
   if (band.kind === 'RANGE' && band.minKm != null && band.maxKm != null) {
     const min = Math.max(1, Math.round(convert(band.minKm)));
     const max = Math.max(min + 1, Math.round(convert(band.maxKm)));

@@ -35,7 +35,7 @@ public class VoiceNotesContractTest {
     }
 
     @Test public void selectedAudioHasIndependentReadersAndIsRevokedOnOwnerClose() throws Exception {
-        File file = new File(context.getCacheDir(), "voice-note-lease.wav");
+        File file = ProviderFixtures.file(context, "voice-note-lease.wav");
         byte[] bytes = {82, 73, 70, 70, 1, 2, 3, 4};
         Files.write(file.toPath(), bytes);
         Uri original = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
@@ -56,7 +56,7 @@ public class VoiceNotesContractTest {
     }
 
     @Test public void oversizedAudioIsNeverAdopted() throws Exception {
-        File file = new File(context.getCacheDir(), "oversized-voice.wav");
+        File file = ProviderFixtures.file(context, "oversized-voice.wav");
         try (RandomAccessFile output = new RandomAccessFile(file, "rw")) { output.setLength(20L * 1024 * 1024 + 1); }
         Uri original = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
         try (SelectedMediaProvider.Owner owner = new SelectedMediaProvider.Owner()) {
@@ -100,7 +100,7 @@ public class VoiceNotesContractTest {
     }
 
     @Test public void coldShareCrossesTheRealBridgeAndCannotReplayAfterRecreation() throws Exception {
-        File file = new File(context.getCacheDir(), "shared-voice.wav");
+        File file = ProviderFixtures.file(context, "shared-voice.wav");
         Files.write(file.toPath(), new byte[] {82, 73, 70, 70, 1, 2, 3, 4});
         Uri original = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
         Intent incoming = new Intent(context, LauncherActivity.class).setAction(Intent.ACTION_SEND)

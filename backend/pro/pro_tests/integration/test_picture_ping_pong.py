@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
-from eimir_pro.picture_ping_pong.models import PicturePingPong
+from eimir_pro.picture_ping_pong.models import (
+    SEED_TURN,
+    PicturePayload,
+    PicturePingPong,
+    PictureStroke,
+)
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -158,45 +163,55 @@ def test_no_picture_until_someone_starts_one(client, premium) -> None:  # type: 
     assert response.headers["cache-control"] == "private, no-store"
 
 
-def test_the_partner_who_opens_a_picture_draws_first_with_a_squiggle_to_start(
-    client, premium
-) -> None:  # type: ignore[no-untyped-def]
+def test_the_partner_who_opens_a_picture_draws_first_on_a_blank_page(client, premium) -> None:  # type: ignore[no-untyped-def]
     picture = _start(client, premium, "b").json()["picture"]
     assert picture["status"] == "DRAWING"
     assert picture["drawerId"] == str(premium["ben"].id)
     assert picture["startedBy"] == str(premium["ben"].id)
     assert picture["turnsDone"] == 0 and picture["maxTurns"] == 6
-    [seed] = picture["strokes"]
-    assert seed["turn"] == 0 and seed["authorId"] is None and seed["colour"] == "INK"
-    assert len(seed["points"]) % 2 == 0 and all(0 <= v <= 1000 for v in seed["points"])
+    # The seed squiggle is retired (PO 2026-12-02): every picture starts blank.
+    assert picture["strokes"] == []
     # The partner sees the same picture.
     seen = client.get(_url(premium), headers=_headers(premium, "a")).json()["picture"]
-    assert seen["id"] == picture["id"] and seen["strokes"] == picture["strokes"]
-
-
-def test_the_opener_may_start_on_a_blank_page_or_with_the_squiggle(client, premium) -> None:  # type: ignore[no-untyped-def]
-    blank = client.post(_url(premium), headers=_headers(premium, "a"), json={"starter": "BLANK"})
-    assert blank.status_code == 200, blank.text
-    picture = blank.json()["picture"]
-    assert picture["strokes"] == [] and picture["turnsDone"] == 0
-    assert picture["drawerId"] == str(premium["anna"].id)
-    # The partner sees the same blank page, and the first turn draws on it.
-    seen = client.get(_url(premium), headers=_headers(premium, "b")).json()["picture"]
     assert seen["id"] == picture["id"] and seen["strokes"] == []
+
+
+def test_older_clients_asking_for_the_squiggle_get_a_blank_page(client, premium) -> None:  # type: ignore[no-untyped-def]
+    for starter in ("SQUIGGLE", "BLANK"):
+        started = client.post(
+            _url(premium), headers=_headers(premium, "a"), json={"starter": starter}
+        )
+        assert started.status_code == 200, started.text
+        picture = started.json()["picture"]
+        assert picture["strokes"] == [] and picture["drawerId"] == str(premium["anna"].id)
+        first = _turn(client, premium, "a", 0)
+        assert [stroke["turn"] for stroke in first.json()["picture"]["strokes"]] == [1]
+        finished = client.post(
+            _url(premium, "/finish"), headers=_headers(premium, "b"), json={"turnsDone": 1}
+        )
+        assert finished.status_code == 200, finished.text
+
+
+def test_a_stored_picture_with_a_seed_turn_still_loads_and_continues(
+    client, session: Session, premium
+) -> None:  # type: ignore[no-untyped-def]
+    picture = _start(client, premium, "a").json()["picture"]
+    stored = session.scalar(
+        select(PicturePingPong).where(PicturePingPong.space_id == premium["space"].id)
+    )
+    assert stored is not None
+    seed = PictureStroke(
+        turn=SEED_TURN, author_id=None, colour="INK", points=[140, 500, 500, 420, 860, 520]
+    )
+    stored.payload = PicturePayload(strokes=[seed])
+    session.flush()
+    seen = client.get(_url(premium), headers=_headers(premium, "b")).json()["picture"]
+    assert seen["id"] == picture["id"]
+    [kept] = seen["strokes"]
+    assert kept["turn"] == SEED_TURN and kept["authorId"] is None
     first = _turn(client, premium, "a", 0)
     assert first.status_code == 200, first.text
-    assert [stroke["turn"] for stroke in first.json()["picture"]["strokes"]] == [1]
-
-    finished = client.post(
-        _url(premium, "/finish"), headers=_headers(premium, "b"), json={"turnsDone": 1}
-    )
-    assert finished.status_code == 200, finished.text
-    squiggle = client.post(
-        _url(premium), headers=_headers(premium, "b"), json={"starter": "SQUIGGLE"}
-    )
-    assert squiggle.status_code == 200, squiggle.text
-    [seed] = squiggle.json()["picture"]["strokes"]
-    assert seed["turn"] == 0 and seed["authorId"] is None
+    assert [stroke["turn"] for stroke in first.json()["picture"]["strokes"]] == [SEED_TURN, 1]
 
 
 def test_an_unknown_starter_is_rejected(client, premium) -> None:  # type: ignore[no-untyped-def]
@@ -295,7 +310,7 @@ def test_a_turn_may_use_three_strokes_and_all_three_colours(client, premium) -> 
     ]
     response = _turn(client, premium, "a", 0, strokes)
     assert response.status_code == 200
-    assert [s["colour"] for s in response.json()["picture"]["strokes"][1:]] == [
+    assert [s["colour"] for s in response.json()["picture"]["strokes"]] == [
         "PERSON",
         "INK",
         "SUN",
@@ -372,7 +387,7 @@ def test_a_finished_picture_is_replaced_by_a_new_one(client, premium) -> None:  
     picture = fresh.json()["picture"]
     assert picture["status"] == "DRAWING" and picture["turnsDone"] == 0
     assert picture["drawerId"] == str(premium["ben"].id)
-    assert picture["savedMemoryId"] is None and len(picture["strokes"]) == 1
+    assert picture["savedMemoryId"] is None and picture["strokes"] == []
 
 
 # --- notification ----------------------------------------------------------

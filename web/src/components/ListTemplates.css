@@ -1,0 +1,87 @@
+/* Templates for a new list: one calm card, the whole row is the target (#1808). */
+.list-templates {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  list-style: none;
+}
+.list-templates > li + li {
+  border-block-start: var(--border-divider-width) solid
+    var(--color-border-subtle);
+}
+.list-template {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--space-16);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .list-template:hover {
+    background: var(--color-surface-subtle);
+  }
+}
+.list-template:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.list-template > .eimir-icon {
+  flex: none;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  color: var(--color-link-text);
+}
+.list-template-copy {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.list-template-copy > strong {
+  font: var(--font-action-label);
+}
+.list-template-copy > span {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.list-starter {
+  display: grid;
+  gap: var(--space-3);
+}
+.list-starter > :is(h2, p) {
+  margin: 0;
+}
+.list-starter > h2 {
+  font: var(--font-section-heading);
+}
+.list-starter > h2 + p {
+  margin-block-start: calc(-1 * var(--space-2));
+  color: var(--color-text-secondary);
+}
+.shared-content-sheet .list-templates {
+  background: transparent;
+}
+.collection-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.collection-card-title > h2 {
+  min-inline-size: 0;
+}
+.collection-card-title > .eimir-icon {
+  flex: none;
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  color: var(--color-text-secondary);
+}

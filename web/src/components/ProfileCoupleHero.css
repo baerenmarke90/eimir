@@ -1,0 +1,50 @@
+.profile-couple {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  inline-size: 100%;
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--radius-large);
+  background: linear-gradient(
+    120deg,
+    var(--color-surface-subtle),
+    var(--color-brand-surface)
+  );
+}
+.profile-couple .partner-avatar {
+  width: min(5rem, 26vw);
+  height: min(5rem, 26vw);
+  font-size: min(1.4rem, 7vw);
+}
+.profile-couple .partner-avatar-waiting {
+  min-width: 0;
+  padding: 0;
+  /* The surface border is drawn without a width here; the ring is the place. */
+  border: 2px dashed var(--color-link-text);
+  box-shadow: none;
+  margin-inline-start: var(--space-2);
+  background: transparent;
+}
+.profile-couple-names {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+.profile-couple-line {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.profile-identity-hero.is-couple {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.profile-invite {
+  justify-self: center;
+}

@@ -107,8 +107,16 @@ and follow the project's source-code license. Companion browser evidence uses
 synthetic test identities and the existing approved product fixtures.
 
 Unless an individual entry states otherwise, these project assets have no
-separate public license grant. No font or audio assets are currently part of
-the repository.
+separate public license grant. No font assets are currently part of the
+repository.
+
+The garden's painted sprites and UI kit under `web/src/garden-world/art/` were
+generated for eimir. with OpenAI image generation (Codex CLI) on 2026-12-02 from
+written prompts and our own concept image only; prompts, sheets and processing
+are recorded in `docs/product/design/references/garden-cozy-rework/ART.md`.
+The garden's sounds under `web/src/garden-world/audio/` are CC0 1.0 recordings
+from Freesound, trimmed and encoded for the game; every source (title, author,
+ID) is listed in `docs/product/design/references/garden-cozy-rework/AUDIO.md`.
 
 The #1489 generated whole-screen navigation reference under
 `docs/product/design/references/1489/` was created with OpenAI's built-in
@@ -116,6 +124,16 @@ image-generation tool on 2026-10-28 from an actual eimir. browser render at
 `5e19e8b8f522be6b59737b15a40e6c8bbbceb806`. It is design guidance, not runtime
 evidence. Companion browser screenshots use synthetic test identities and the
 repository's existing authorized assets. No predecessor assets were consulted.
+
+The memory worlds' stage paintings under
+`web/src/components/memoryWorlds/stage/art/` were generated for eimir. with
+OpenAI image generation (Codex CLI) on 2026-12-02 from original prompts,
+without reference images; the prompts, sizes and encoding are recorded in
+`docs/product/design/references/memory-worlds-craft/ART.md`. The painted hero
+objects under `web/src/components/memoryWorlds/art/` were generated the same
+way from 2026-12-03, each over a guide image captured from eimir.'s own
+earlier drawing of that object (shape and position only); they are recorded
+in the same file.
 
 ## Date-idea catalog and images
 
@@ -133,16 +151,32 @@ are served only through the Pro-gated API.
 
 ## Daily Saying catalog
 
-`backend/pro/src/eimir_pro/quotes/daily_sayings.json` contains 1,000 sayings in ten
-categories (100 each), in German and English. All of them are AI-generated
-text without an individual author. The Product Owner supplied and selected the
-German originals for eimir. on 2026-11-18, and they are used under the
-repository license. The English versions are AI-assisted translations of the
-German originals, contributed under
+`backend/pro/src/eimir_pro/quotes/daily_sayings.json` contains 519 entries in ten
+categories, each in German and English: 474 sayings and 45 "Klassiker".
+
+The 474 sayings are text without an individual author. They are AI-generated
+drafts (the Product Owner's editorial AI and the earlier AI catalog of
+2026-11-18), edited and approved one by one by the Product Owner on 2026-11-26,
+and they are used under the repository license. They were also checked for
+repetition of an idea already in the catalog and, where practical, by web
+search for well-known quotations; looser echoes of familiar thoughts remain
+and were reported to the Product Owner. The English versions are AI-assisted
+translations of the German originals, contributed under
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The
 card shows the sayings without author credit or citation. They carry the rights
 classification `EDITORIAL_CURATED`, and each entry records its collection, work
 and rights basis in the same file.
+
+The 45 Klassiker are public-domain quotations from works published in 1930 or
+earlier by authors who died in 1955 or earlier: 29 German originals (Goethe,
+Marie von Ebner-Eschenbach, Novalis, Hebbel, Nietzsche, Schiller, Heine,
+Lichtenberg) and 16 English originals (Emerson, Tagore, Chesterton, Wilde,
+Austen, Brontë, Alcott, Eliot, Gibran, Montgomery, Cather). The card shows
+author and work. Spelling of the German originals is modernised. The translation
+into the other language is our own, contributed under CC0 1.0 Universal, and
+the card labels it as a translation. Their rights classification is
+`PUBLIC_DOMAIN` for the original wording and `EDITORIAL_CURATED` for the
+translation.
 
 The previous catalog is archived, not served. It held German and English
 public-domain quotations, traditional sayings, public remarks and the earlier
@@ -151,6 +185,13 @@ public-domain quotations, traditional sayings, public remarks and the earlier
 Its source editions, credits and licensing terms (including the TextGrid
 CC BY 3.0 DE credit and the CC0 1.0 translations) remain recorded in that file
 and in the git history. Restoring any of it requires the credits recorded there.
+
+## Home Screen quick-action symbols
+
+The three Android vector drawables `shortcut_moment.xml`, `shortcut_wish.xml`
+and `shortcut_plan.xml` are original geometric symbols authored with AI assistance
+for this project on 2026-11-26, under the repository license. No external icon
+artwork or source code was copied. iOS uses UIKit's system quick-action symbols.
 
 ## Contributors
 

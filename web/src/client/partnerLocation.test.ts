@@ -13,7 +13,10 @@ import {
   rememberPartnerLocationOnboardingAnswer,
   resetPartnerLocationOnboardingMemory,
   sharingDurationRequest,
+  storePartnerLocationSettings,
+  usePartnerLocationSettings,
   usePartnerLocationSettingsEntry,
+  usePartnerLocationWrites,
   wasPartnerLocationOnboardingAnswered,
 } from './partnerLocation';
 
@@ -149,5 +152,75 @@ describe('usePartnerLocationSettingsEntry', () => {
       errors.mockRestore();
       client.clear();
     }
+  });
+});
+
+describe('late answers', () => {
+  const view = (generation: number, state: 'OFF' | 'ACTIVE') => ({
+    available: true,
+    level: state === 'OFF' ? ('OFF' as const) : ('DISTANCE' as const),
+    precision: 'APPROXIMATE' as const,
+    state,
+    indefinite: state === 'ACTIVE',
+    expiresAt: null,
+    generation,
+    lastPublishedAt: null,
+    positionSource: 'THIS_DEVICE' as const,
+    positionDeviceName: null,
+  });
+  const key = partnerLocationSettingsQueryKey('a', 's');
+
+  it.each([
+    ['a share that was stopped', view(4, 'OFF'), view(3, 'ACTIVE')],
+    ['no share where one was started', view(4, 'ACTIVE'), view(3, 'OFF')],
+  ])('an older generation never claims %s', (_name, known, late) => {
+    const client = new QueryClient();
+    client.setQueryData(key, known);
+    storePartnerLocationSettings(client, 'a', 's', late);
+    expect(client.getQueryData(key)).toBe(known);
+  });
+
+  it('keeps an answer of the same or a newer generation', () => {
+    const client = new QueryClient();
+    for (const next of [view(4, 'OFF'), view(4, 'OFF'), view(5, 'ACTIVE')]) {
+      storePartnerLocationSettings(client, 'a', 's', next);
+      expect(client.getQueryData(key)).toEqual(next);
+    }
+  });
+
+  it('a read that started before a stop does not bring the share back', async () => {
+    const client = new QueryClient();
+    let answer: (value: ReturnType<typeof view>) => void = () => {};
+    const api = {
+      getPartnerLocationSettings: () =>
+        new Promise<ReturnType<typeof view>>((resolve) => {
+          answer = resolve;
+        }),
+      updatePartnerLocationSettings: async () => view(4, 'OFF'),
+    };
+    const owner = {
+      api,
+      apiBaseUrl: '',
+      accessToken: '',
+      accountId: 'a',
+      spaceId: 's',
+    };
+    const { result } = renderHook(
+      () => ({
+        writes: usePartnerLocationWrites(owner),
+        query: usePartnerLocationSettings(owner),
+      }),
+      {
+        wrapper: ({ children }) =>
+          createElement(QueryClientProvider, { client }, children),
+      },
+    );
+    await act(() => result.current.writes.stop());
+    await act(async () => answer(view(3, 'ACTIVE')));
+    // Observers are notified a tick later; the cache is what must hold.
+    expect(client.getQueryData(key)).toEqual(view(4, 'OFF'));
+    await waitFor(() =>
+      expect(result.current.query.data).toEqual(view(4, 'OFF')),
+    );
   });
 });

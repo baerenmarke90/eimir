@@ -30,8 +30,12 @@
   --memory-booth-type: "Courier Prime", "Courier New", monospace;
   --memory-booth-light: #ffffff;
   --memory-booth-dark: #000000;
+  /* The unexposed print while it develops (a warm, almost flat dark). */
+  --memory-booth-develop-veil: rgb(68 64 58);
+  /* A neutral grey that takes the colour out of the picture (saturation blend). */
+  --memory-booth-develop-grey: #808080;
   --memory-booth-shade: #120d08;
-  --memory-booth-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .25 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --memory-booth-grain: url("./art/paper-grain.svg");
   /* Handwritten headings on the page (line, tin). */
   --memory-booth-page-ink: color-mix(in srgb, var(--color-text) 78%, #5b3f2c);
   /* Modern: eimir-blue enamel, cream plates, chrome trim. */
@@ -54,7 +58,6 @@
   --memory-booth-strip-filter: none;
   /* Klassisch: teal enamel, cream signs, chrome, a tiled wall and a
      checkered floor; the strips print in faded colour. */
-  --memory-booth-cabin-teal: #2e7a74;
   --memory-booth-cabin-cream: #f1e8d2;
   --memory-booth-cabin-chrome: #d6d2ca;
   --memory-booth-cabin-wall: #e9e1cb;
@@ -64,7 +67,6 @@
   --memory-booth-cabin-paper: #f4eedf;
   --memory-booth-cabin-ink: #1f1d1b;
   --memory-booth-cabin-red: #a8321f;
-  --memory-booth-cabin-dial-face: #fcf8ec;
   --memory-booth-cabin-dial-ink: #2a2522;
   --memory-booth-cabin-hand: #b3261e;
   --memory-booth-cabin-steel: #8d8a84;
@@ -77,6 +79,8 @@
   --memory-booth-cabin-print-filter: sepia(0.32) contrast(1.06)
     hue-rotate(-8deg) brightness(1.02);
   --memory-booth-cabin-strip-filter: none;
+  /* Painted cabin (#2283): a shade laid over the paintings in the dim room. */
+  --memory-booth-art-shade: transparent;
   /* The contact sheet in the viewer. */
   --memory-booth-contact-paper: var(--memory-booth-paper);
 }
@@ -88,6 +92,7 @@
   --memory-booth-cabin-wall-line: #4a443c;
   --memory-booth-cabin-floor-b: #8a8476;
   --memory-booth-cabin-strip-filter: brightness(0.82) saturate(0.92);
+  --memory-booth-art-shade: color-mix(in srgb, #000000 18%, transparent);
   --memory-booth-contact-paper: #cfc9be;
 }
 @media (prefers-color-scheme: dark) {
@@ -97,6 +102,7 @@
     --memory-booth-cabin-wall-line: #4a443c;
     --memory-booth-cabin-floor-b: #8a8476;
     --memory-booth-cabin-strip-filter: brightness(0.82) saturate(0.92);
+    --memory-booth-art-shade: color-mix(in srgb, #000000 18%, transparent);
     --memory-booth-contact-paper: #cfc9be;
   }
 }
@@ -117,9 +123,14 @@
 }
 
 /* ---------- Style switch (Klassisch / Modern) ---------- */
-/* It may live in the "Welt wechseln" row, outside the world: tokens only. */
+/* Right below the booth's heading, before the booth itself. */
+:is(.memory-booth-modern, .memory-booth-classic)
+  > .memory-world-head:has(+ .memory-booth-style) {
+  margin-block-end: var(--space-3);
+}
 .memory-booth-style {
   justify-self: start;
+  margin-block-end: var(--space-4);
   display: inline-flex;
   padding: 2px;
   border-radius: var(--radius-pill);
@@ -206,24 +217,38 @@
     color-mix(in srgb, var(--memory-booth-brass-shadow) 18%, transparent),
     0 0 22px color-mix(in srgb, #ffe9a8 45%, transparent);
 }
-.memory-booth-sign::before,
-.memory-booth-sign::after {
+/* A bulb row: a clipped window over a track one half-period wider. The track
+   moves by `translate` only (M6); the dim dots repeat every 16 px, so the
+   shift moves only the bright bulbs. Physical sides, like the former
+   background-position. */
+.memory-booth-sign-bulbs {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  block-size: 12px;
+  overflow: clip;
+  pointer-events: none;
+}
+.memory-booth-sign-bulbs[data-row="top"] {
+  top: 1px;
+}
+.memory-booth-sign-bulbs[data-row="bottom"] {
+  bottom: 1px;
+}
+.memory-booth-sign-bulbs::before {
   content: "";
   position: absolute;
-  inset-inline: 10px;
-  block-size: 8px;
+  top: 0;
+  bottom: 0;
+  left: -16px;
+  right: 0;
   background:
     radial-gradient(circle, #fff7d2 0 2.6px, transparent 3.2px) 0 50% / 32px 8px
     repeat-x,
     radial-gradient(circle, #c9a26a 0 2.3px, transparent 2.9px) 0 50% / 16px 8px
     repeat-x;
   filter: drop-shadow(0 0 2px #ffd56a);
-}
-.memory-booth-sign::before {
-  inset-block-start: 3px;
-}
-.memory-booth-sign::after {
-  inset-block-end: 3px;
+  translate: 16px 0;
 }
 
 /* Camera behind glass on the left, display and shot lamps on the right. */
@@ -268,10 +293,16 @@
 .memory-booth-led {
   fill: var(--memory-booth-led-off);
 }
-/* Self-timer light: lit during the countdown and the shots. */
-.memory-booth:is([data-stage="count"], [data-stage="shot"]) .memory-booth-led {
+/* The lit LED lies over the dark one; only its opacity changes (M6). */
+.memory-booth-led-glow {
   fill: var(--memory-booth-led-on);
   filter: drop-shadow(0 0 3px var(--memory-booth-led-on));
+  opacity: 0;
+}
+/* Self-timer light: lit during the countdown and the shots. */
+.memory-booth:is([data-stage="count"], [data-stage="shot"])
+  .memory-booth-led-glow {
+  opacity: 1;
 }
 .memory-booth-shutter,
 .memory-booth-flash-burst,
@@ -559,6 +590,7 @@
   -webkit-touch-callout: none;
 }
 :is(.memory-booth-frame, .memory-booth-cabin-frame) .memory-world-photo {
+  position: relative;
   block-size: 100%;
   aspect-ratio: auto;
 }
@@ -931,11 +963,10 @@
   );
   background:
     linear-gradient(
-      var(--memory-booth-cabin-chrome),
-      var(--memory-booth-cabin-chrome)
-    )
-    0 100% / 100% 4px no-repeat,
-    radial-gradient(ellipse at 50% 60%, #2c3f3c, #111a19 78%);
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
+    ),
+    url("./art/booth-crown.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-booth-cabin-neon {
   font-family: var(--memory-booth-hand);
@@ -959,7 +990,9 @@
   text-shadow: 0 0 6px #3ee6c4;
 }
 
-/* Teal enamel body with chrome edge and rivets. */
+/* Teal enamel body with chrome edge and bulbs; every box inside it lays
+   its own piece of the same painting over this one, so each stays in
+   register when a narrow screen makes the body taller. */
 .memory-booth-cabin-body {
   position: relative;
   display: grid;
@@ -968,29 +1001,11 @@
   padding: 18px 10px 12px;
   border-radius: 6px 6px 0 0;
   background:
-    radial-gradient(
-      circle,
-      #f2efe8 0 1.4px,
-      var(--memory-booth-cabin-steel) 1.9px,
-      transparent 2.3px
-    )
-    9px 5px / 20px 8px repeat-x,
     linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--memory-booth-dark) 24%, transparent),
-      transparent 5%,
-      transparent 95%,
-      color-mix(in srgb, var(--memory-booth-dark) 24%, transparent)
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
     ),
-    linear-gradient(
-      color-mix(in srgb, var(--memory-booth-light) 12%, transparent),
-      transparent 30%
-    ),
-    var(--memory-booth-cabin-teal);
-  box-shadow:
-    inset 0 0 0 3px var(--memory-booth-cabin-chrome),
-    inset 0 0 0 4px
-    color-mix(in srgb, var(--memory-booth-dark) 25%, transparent);
+    url("./art/booth-body.webp") 0 0 / 100% 100% no-repeat;
 }
 
 /* The entrance: status light, interior, rod and curtain share one cell. */
@@ -1040,71 +1055,12 @@
   position: relative;
   overflow: hidden;
   border-radius: 3px 3px 0 0;
-  background: radial-gradient(ellipse at 50% 30%, #3b3531, #121010 75%);
-  box-shadow:
-    inset 0 0 0 3px var(--memory-booth-cabin-chrome),
-    inset 0 12px 22px var(--memory-booth-dark);
-}
-/* The camera behind its mirror glass, and the round stool. */
-.memory-booth-cabin-mirror {
-  position: absolute;
-  inset-block-start: 20%;
-  inset-inline-start: 58%;
-  translate: -50% 0;
-  inline-size: 46%;
-  aspect-ratio: 1.15;
-  border-radius: 6px;
-  background:
-    radial-gradient(
-      circle at 50% 50%,
-      #0a0a0c 0 9%,
-      #2b3340 10% 16%,
-      transparent 17%
-    ),
-    linear-gradient(135deg, #5c636d, #1b1e23 60%, #3d444d);
-  box-shadow:
-    0 0 0 3px #8f897e,
-    0 0 0 4px var(--memory-booth-dark);
-}
-.memory-booth-cabin-mirror::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    120deg,
-    transparent 30%,
-    color-mix(in srgb, var(--memory-booth-light) 22%, transparent) 40%,
-    transparent 50%
-  );
-}
-.memory-booth-cabin-stool {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-start: 58%;
-  translate: -50% 0;
-  inline-size: 40%;
-  block-size: 30%;
   background:
     linear-gradient(
-      90deg,
-      var(--memory-booth-cabin-steel),
-      #e6e2da,
-      var(--memory-booth-cabin-steel)
-    )
-    50% 16px / 12% 100% no-repeat;
-}
-.memory-booth-cabin-stool::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: 0;
-  block-size: 18px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 35%, #c2503f, #6c1f19);
-  box-shadow:
-    0 3px 0 var(--memory-booth-cabin-chrome),
-    0 6px 8px var(--memory-booth-dark);
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
+    ),
+    url("./art/booth-inside.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-booth-cabin-rod {
   z-index: 3;
@@ -1116,7 +1072,7 @@
   box-shadow: 0 2px 2px
     color-mix(in srgb, var(--memory-booth-dark) 45%, transparent);
 }
-/* Velvet curtain with folds, rings and a golden fringe. Drawn back it
+/* Painted velvet curtain with rings and a golden fringe. Drawn back it
    bunches at the left; closed it covers the whole entrance. */
 .memory-booth-cabin-curtain {
   position: relative;
@@ -1126,49 +1082,15 @@
   scale: 0.36 1;
   background:
     linear-gradient(
-      color-mix(in srgb, var(--memory-booth-light) 10%, transparent),
-      transparent 25%,
-      transparent 70%,
-      color-mix(in srgb, var(--memory-booth-dark) 35%, transparent)
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
     ),
-    repeating-linear-gradient(
-      90deg,
-      #7d2219 0 3px,
-      #a9382b 3px 8px,
-      #c95a46 8px 10px,
-      #9a3125 10px 15px
-    );
+    url("./art/booth-curtain.webp") 0 0 / 100% 100% no-repeat;
   box-shadow: 4px 0 8px
     color-mix(in srgb, var(--memory-booth-dark) 40%, transparent);
 }
 .memory-booth-cabin-curtain[data-closed="true"] {
   scale: 1 1;
-}
-.memory-booth-cabin-curtain::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: -4px;
-  block-size: 7px;
-  background:
-    radial-gradient(
-      circle,
-      transparent 0 1.6px,
-      #d9d5cc 1.8px 3px,
-      transparent 3.3px
-    )
-    0 0 / 15px 7px repeat-x;
-}
-.memory-booth-cabin-curtain::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  block-size: 9px;
-  background:
-    repeating-linear-gradient(90deg, #d9a83c 0 1.5px, transparent 1.5px 3px) 0
-    3px / 100% 6px no-repeat,
-    linear-gradient(#e7bf5a, #a87a22) 0 0 / 100% 3px no-repeat;
 }
 /* Each flash shines through the curtain and leaks out at its edges. */
 .memory-booth-cabin-flash {
@@ -1212,10 +1134,12 @@
   gap: 8px;
   padding: 18px 8px 8px;
   border-radius: 6px;
-  background: linear-gradient(#2c2623, #171312);
-  box-shadow:
-    inset 0 0 0 3px var(--memory-booth-cabin-chrome),
-    inset 0 6px 12px var(--memory-booth-dark);
+  background:
+    linear-gradient(
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
+    ),
+    url("./art/booth-showcase.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-booth-cabin-showcase-label {
   position: absolute;
@@ -1247,11 +1171,12 @@
   font-family: var(--font-display);
   line-height: 1.1;
   color: var(--memory-booth-cabin-red);
-  background: var(--memory-booth-cabin-cream);
-  box-shadow:
-    inset 0 0 0 2px
-    color-mix(in srgb, var(--memory-booth-cabin-red) 30%, transparent),
-    0 2px 0 color-mix(in srgb, var(--memory-booth-dark) 25%, transparent);
+  background:
+    linear-gradient(
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
+    ),
+    url("./art/booth-price.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-booth-cabin-price strong {
   font-size: 1.05rem;
@@ -1264,6 +1189,7 @@
 .memory-booth-cabin-coinplate {
   display: grid;
   justify-items: center;
+  text-align: center;
   gap: 5px;
   padding: 9px 6px 7px;
   border-radius: 10px;
@@ -1273,25 +1199,22 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #4a3212;
-  background: linear-gradient(135deg, #f3d995, #b8893a 55%, #e8c375);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--memory-booth-light) 45%, transparent),
-    0 2px 3px color-mix(in srgb, var(--memory-booth-dark) 35%, transparent);
+  background:
+    linear-gradient(
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
+    ),
+    url("./art/booth-coinplate.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-booth-cabin-coinplate[data-near="true"] {
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--memory-booth-light) 45%, transparent),
     0 0 0 3px color-mix(in srgb, var(--memory-booth-light) 35%, transparent),
     0 0 16px var(--memory-booth-cabin-gold);
 }
+/* The slot is painted on the plate; the box stays as the coin's target. */
 .memory-booth-cabin-slot {
   inline-size: 6px;
   block-size: 30px;
-  border-radius: 3px;
-  background: #1a1208;
-  box-shadow:
-    inset 0 2px 3px var(--memory-booth-dark),
-    0 0 0 2px #8a6326;
 }
 /* Development dial: 0 to 4 minutes, the hand runs while you wait. */
 .memory-booth-cabin-dial {
@@ -1300,9 +1223,12 @@
   margin-block-end: 14px;
   padding: 4px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #f6f4ee, var(--memory-booth-cabin-steel));
-  box-shadow: 0 2px 4px
-    color-mix(in srgb, var(--memory-booth-dark) 40%, transparent);
+  background:
+    linear-gradient(
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
+    ),
+    url("./art/booth-dial.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-booth-cabin-dial-face {
   position: relative;
@@ -1310,7 +1236,6 @@
   inline-size: 84px;
   block-size: 84px;
   border-radius: 50%;
-  background: radial-gradient(var(--memory-booth-cabin-dial-face), #e6dbc0);
 }
 .memory-booth-cabin-dial-face::before,
 .memory-booth-cabin-dial-face::after {
@@ -1331,19 +1256,31 @@
     transparent 38.5px
   );
 }
+/* Ticks only over the dial's 272 degree scale, on the painted face. */
 .memory-booth-cabin-dial-face::before {
-  background:
-    conic-gradient(
-      from -136deg,
-      transparent 0,
-      transparent 272deg,
-      var(--memory-booth-cabin-dial-face) 272deg
+  background: repeating-conic-gradient(
+    from -136deg,
+    var(--memory-booth-cabin-dial-ink) 0 1.4deg,
+    transparent 1.4deg 16.875deg
+  );
+  -webkit-mask:
+    radial-gradient(
+      circle,
+      transparent 0 32px,
+      #000 32.5px 38px,
+      transparent 38.5px
     ),
-    repeating-conic-gradient(
-      from -136deg,
-      var(--memory-booth-cabin-dial-ink) 0 1.4deg,
-      transparent 1.4deg 16.875deg
-    );
+    conic-gradient(from -136deg, #000 0 272deg, transparent 272deg);
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(
+      circle,
+      transparent 0 32px,
+      #000 32.5px 38px,
+      transparent 38.5px
+    ),
+    conic-gradient(from -136deg, #000 0 272deg, transparent 272deg);
+  mask-composite: intersect;
 }
 .memory-booth-cabin-dial-face::after {
   background: conic-gradient(
@@ -1432,15 +1369,12 @@
   position: relative;
   block-size: 36px;
   border-radius: 0 0 6px 6px;
-  background: linear-gradient(
-    #f6f4ee,
-    #aaa69e 40%,
-    #e6e2db 62%,
-    var(--memory-booth-cabin-steel)
-  );
-  box-shadow:
-    inset 0 1px 0 var(--memory-booth-light),
-    0 2px 0 color-mix(in srgb, var(--memory-booth-dark) 22%, transparent);
+  background:
+    linear-gradient(
+      var(--memory-booth-art-shade),
+      var(--memory-booth-art-shade)
+    ),
+    url("./art/booth-base.webp") 0 0 / 100% 100% no-repeat;
 }
 .memory-booth-cabin-chute {
   position: absolute;
@@ -1452,8 +1386,9 @@
   font-size: 0.5rem;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: #5d5a55;
-  text-shadow: 0 1px 0 var(--memory-booth-light);
+  color: var(--memory-booth-cabin-cream);
+  text-shadow: 0 1px 1px
+    color-mix(in srgb, var(--memory-booth-dark) 70%, transparent);
 }
 .memory-booth-cabin-chute::after {
   content: "";
@@ -1666,6 +1601,7 @@
   pointer-events: none;
   opacity: var(--wet, 0);
   mix-blend-mode: screen;
+  overflow: clip;
   background:
     radial-gradient(
       circle at 22% 31%,
@@ -1682,17 +1618,25 @@
       color-mix(in srgb, var(--memory-booth-light) 80%, transparent) 0 2.2px,
       transparent 3.2px
     ),
-    linear-gradient(
-      115deg,
-      transparent 25%,
-      color-mix(in srgb, var(--memory-booth-light) 55%, transparent) 38%,
-      transparent 50%,
-      transparent 62%,
-      color-mix(in srgb, var(--memory-booth-light) 25%, transparent) 70%,
-      transparent 78%
-    )
-    0 0 / 100% 200%,
     color-mix(in srgb, #8fa6b8 22%, transparent);
+}
+/* The sheen is a layer twice the gloss's height that moves by `translate`
+   (M6). */
+.memory-booth-cabin-wet::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  block-size: 200%;
+  background: linear-gradient(
+    115deg,
+    transparent 25%,
+    color-mix(in srgb, var(--memory-booth-light) 55%, transparent) 38%,
+    transparent 50%,
+    transparent 62%,
+    color-mix(in srgb, var(--memory-booth-light) 25%, transparent) 70%,
+    transparent 78%
+  );
 }
 .memory-booth-cabin-wet-hint {
   margin: calc(var(--space-2) * -1) 0 var(--space-5);
@@ -1819,9 +1763,17 @@
       eimir-motion-memory-booth-settle var(--memory-booth-settle-duration)
       var(--memory-world-easing-out) var(--memory-booth-print-duration) both;
   }
+  /* Each picture comes up out of the dark: a veil over it fades (M6). */
   .memory-booth-fresh[data-animate="true"]
     .memory-booth-frame
-    .memory-world-photo {
+    .memory-world-photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--memory-booth-develop-veil);
+    backdrop-filter: blur(1.6px);
+    opacity: 0;
     animation: eimir-motion-memory-booth-develop
       var(--memory-booth-develop-duration) var(--memory-world-easing-out)
       calc(
@@ -1901,16 +1853,11 @@
       var(--memory-booth-cabin-flash-duration) var(--memory-world-easing-out)
       both;
   }
-  /* The coin springs back when dropped, flies into the slot and drops in,
-     and comes back from the return when the strip is done. */
+  /* The coin lifts while held, flies into the slot and drops in, and comes
+     back from the return when the strip is done. Its drag and its spring
+     back to rest are written per frame (Gesture follow), so `translate`
+     only transitions for the flight and the return. */
   .memory-booth-cabin-coin {
-    transition:
-      translate var(--memory-booth-coin-duration)
-      var(--memory-booth-curve-spring),
-      scale var(--memory-booth-coin-lift-duration)
-      var(--memory-world-easing-out);
-  }
-  .memory-booth-cabin-coin[data-state="dragging"] {
     transition: scale var(--memory-booth-coin-lift-duration)
       var(--memory-world-easing-out);
   }
@@ -1921,34 +1868,54 @@
       var(--memory-booth-coin-in-duration) var(--memory-world-easing-in) both;
   }
   .memory-booth-cabin-coin[data-state="back"] {
+    transition:
+      translate var(--memory-booth-coin-duration)
+      var(--memory-booth-curve-spring),
+      scale var(--memory-booth-coin-lift-duration)
+      var(--memory-world-easing-out);
     animation: eimir-motion-memory-booth-coin-back
       var(--memory-booth-coin-back-duration) var(--memory-world-easing-out) both;
   }
-  /* The wet strip drops out of the chute and swings from the fingers. */
-  .memory-booth-cabin-fresh {
-    transition: rotate var(--memory-booth-swing-duration)
-      var(--memory-booth-curve-swing);
-  }
-  .memory-booth-cabin-fresh[data-waving="true"] {
-    transition: rotate var(--memory-booth-swing-follow-duration)
-      var(--memory-booth-curve-steady);
-  }
+  /* The wet strip drops out of the chute. Its swing follows the fingers and
+     springs back per frame (Gesture follow), without a transition. */
   .memory-booth-cabin-fresh[data-animate="true"] .memory-booth-cabin-strip {
     animation: eimir-motion-memory-booth-drop var(--memory-booth-drop-duration)
       var(--memory-booth-curve-soft) both;
   }
+  /* Out of the white, black and white first, then the colour: a grey
+     saturation layer and a white wash over the print fade (M6). */
   .memory-booth-cabin-fresh[data-animate="true"]
     .memory-booth-cabin-frame
-    .memory-world-photo {
-    animation: eimir-motion-memory-booth-cabin-develop
-      var(--memory-booth-cabin-develop-duration)
-      var(--memory-world-easing-in-out)
-      calc(
-        var(--memory-booth-cabin-develop-offset) +
-        var(--i, 0) *
-        var(--memory-booth-cabin-develop-stagger)
-      )
-      both;
+    .memory-world-photo::before,
+  .memory-booth-cabin-fresh[data-animate="true"]
+    .memory-booth-cabin-frame
+    .memory-world-photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    animation-duration: var(--memory-booth-cabin-develop-duration);
+    animation-timing-function: var(--memory-world-easing-in-out);
+    animation-delay: calc(
+      var(--memory-booth-cabin-develop-offset) +
+      var(--i, 0) *
+      var(--memory-booth-cabin-develop-stagger)
+    );
+    animation-fill-mode: both;
+  }
+  .memory-booth-cabin-fresh[data-animate="true"]
+    .memory-booth-cabin-frame
+    .memory-world-photo::before {
+    background: var(--memory-booth-develop-grey);
+    mix-blend-mode: saturation;
+    animation-name: eimir-motion-memory-booth-cabin-develop;
+  }
+  .memory-booth-cabin-fresh[data-animate="true"]
+    .memory-booth-cabin-frame
+    .memory-world-photo::after {
+    background: var(--memory-booth-light);
+    animation-name: eimir-motion-memory-booth-cabin-wash;
   }
   .memory-booth-cabin-fresh[data-animate="true"]
     .memory-booth-cabin-frame

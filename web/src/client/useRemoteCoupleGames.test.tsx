@@ -42,10 +42,11 @@ function services(
     skipWish: unexpected,
     submitClues: unexpected,
     guessWish: unexpected,
+    judgeGuess: unexpected,
     endWishDetective: unexpected,
     getOurMoments: unexpected,
     startOurMoments: unexpected,
-    flipCard: unexpected,
+    moveMoment: unexpected,
     endOurMoments: unexpected,
     ...overrides,
   };
@@ -241,80 +242,76 @@ describe('useRemoteWishDetectiveGame', () => {
 });
 
 describe('useRemoteOurMomentsGame', () => {
-  function board(
-    flipsDone: number,
-    matched: boolean | null,
-  ): OurMomentsRemoteState {
-    const moment = {
-      memoryId: 'memory-1',
-      imageAttachmentId: 'attachment-1',
-      title: 'Our first trip',
-      effectiveDate: new Date('2025-06-13'),
-    };
+  function board(movesDone: number, order: string[]): OurMomentsRemoteState {
     return {
       game: {
         id: 'moments-1',
         status: 'OPEN',
         startedBy: ME,
         endedBy: null,
-        turnAccountId: ME,
-        flipsDone,
-        totalPairs: 3,
-        matchedPairs: matched ? 1 : 0,
-        cards: Array.from({ length: 6 }, (_, position) => ({
-          position,
-          face: position % 2 === 0 ? ('PHOTO' as const) : ('CONTEXT' as const),
-          state:
-            matched && position < 2
-              ? ('MATCHED' as const)
-              : flipsDone === 1 && position === 0
-                ? ('REVEALED' as const)
-                : ('HIDDEN' as const),
-          moment:
-            (matched && position < 2) || (flipsDone === 1 && position === 0)
-              ? moment
-              : null,
+        turnAccountId: movesDone % 2 === 0 ? ME : PARTNER,
+        movesDone,
+        moments: ['memory-1', 'memory-2', 'memory-3'].map((memoryId) => ({
+          memoryId,
+          imageAttachmentId: `attachment-${memoryId}`,
+          title: memoryId,
+          effectiveDate: null,
         })),
-        lastTurn:
-          matched === null
-            ? null
-            : {
-                playerId: ME,
-                matched,
-                cards: [0, 1].map((position) => ({
-                  position,
-                  face: position === 0 ? 'PHOTO' : 'CONTEXT',
-                  state: matched ? 'MATCHED' : 'HIDDEN',
-                  moment,
-                })),
-              },
-        scores: [],
+        order,
+        agreedBy: null,
+        lastMove: null,
+        revealed: null,
+        rightCount: null,
         updatedAt: UPDATED,
       },
     };
   }
 
-  it('flips with the seen flip count and celebrates the reader’s own pair', async () => {
-    const flipCard = vi.fn(() => Promise.resolve(board(2, true)));
+  it('sends each move with the seen move count and hands over', async () => {
+    const moveMoment = vi.fn(() => Promise.resolve(board(1, ['memory-2'])));
     const api = services({
-      getOurMoments: () => Promise.resolve(board(1, null)),
-      flipCard,
+      getOurMoments: () => Promise.resolve(board(0, [])),
+      moveMoment,
     });
     const { result } = renderHook(() => useRemoteOurMomentsGame(options(api)), {
       wrapper: Wrapper,
     });
-    await waitFor(() =>
-      expect(result.current.view).toMatchObject({
-        phase: 'myTurn',
-        flipped: [{ position: 0 }],
-      }),
-    );
+    await waitFor(() => expect(result.current.view.phase).toBe('myTurn'));
     await act(async () => {
-      await result.current.flip(1);
+      await result.current.place('memory-2', 0);
     });
-    expect(flipCard).toHaveBeenCalledWith('moments-1', 1, 1);
-    expect(result.current.view.phase).toBe('matchReveal');
-    act(() => result.current.continue());
-    expect(result.current.view.phase).toBe('myTurn');
+    expect(moveMoment).toHaveBeenCalledWith(
+      'moments-1',
+      0,
+      'PLACE',
+      'memory-2',
+      0,
+    );
+    expect(result.current.view.phase).toBe('waitingForPartner');
+  });
+
+  it('agrees without a Moment or a place', async () => {
+    const moveMoment = vi.fn(() =>
+      Promise.resolve(board(3, ['memory-1', 'memory-2', 'memory-3'])),
+    );
+    const api = services({
+      getOurMoments: () =>
+        Promise.resolve(board(2, ['memory-1', 'memory-2', 'memory-3'])),
+      moveMoment,
+    });
+    const { result } = renderHook(() => useRemoteOurMomentsGame(options(api)), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.view.phase).toBe('myTurn'));
+    await act(async () => {
+      await result.current.agree();
+    });
+    expect(moveMoment).toHaveBeenCalledWith(
+      'moments-1',
+      2,
+      'AGREE',
+      undefined,
+      undefined,
+    );
   });
 });

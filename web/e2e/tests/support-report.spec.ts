@@ -10,7 +10,6 @@ import {
 import de from '../../src/i18n/locales/de';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import supportReport from '../../src/i18n/locales/supportReport';
-import taskSheets from '../../src/i18n/locales/taskSheets';
 import AxeBuilder from '../support/axe';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import {
@@ -106,6 +105,11 @@ async function install(page: Page, initial: Partial<Flags> = {}) {
         },
       });
     }
+    // News also lists the activity log; it stays empty here.
+    if (method === 'GET' && pathname === `/api/v1/spaces/${SPACE_ID}/activity`)
+      return route.fulfill({
+        json: { items: [], nextCursor: null, hasMore: false },
+      });
     if (pathname === `/api/v1/spaces/${SPACE_ID}/notifications/unread-count`)
       return route.fulfill({ json: { unreadCount: flags.withReply ? 1 : 0 } });
     if (
@@ -192,11 +196,11 @@ function sheetOf(page: Page) {
     dialog,
     send: dialog.getByRole('button', { name: copy.send, exact: true }),
     done: dialog.getByRole('button', {
-      name: copy.success.done,
+      name: de.common.done,
       exact: true,
     }),
     handle: dialog.getByRole('button', {
-      name: taskSheets.close,
+      name: de.common.close,
       exact: true,
     }),
     problemNote: dialog.getByLabel(copy.noteLabel.PROBLEM, { exact: true }),
@@ -401,7 +405,7 @@ test('report_a_problem_from_error_state_and_receive_reply', async ({
   // The literal characters show; nothing was parsed as markup.
   await expect(notice.locator('.support-reply-text')).toHaveText(REPLY_TEXT);
   await expect(page.getByText('<b>hi</b>', { exact: false })).toBeVisible();
-  await expect(page.locator('.m4-notification-copy b')).toHaveCount(0);
+  await expect(page.locator('.notification-copy b')).toHaveCount(0);
   await expect(notice.locator('a')).toHaveCount(0);
   expect(recorded.replyReads).toBe(1);
   expect(recorded.posts).toHaveLength(1);
@@ -435,7 +439,6 @@ test('feedback_from_more_requires_text', async ({ page }) => {
   await expect(sheet.feedbackKind).toBeChecked();
   await expect(sheet.send).toBeDisabled();
   await expect(sheet.dialog.locator('.support-report-failure')).toHaveCount(0);
-  await expect(sheet.dialog.getByText(copy.feedbackNoCode)).toBeVisible();
   await expect(sheet.dialog.getByText(copy.noteRequired)).toBeVisible();
   await expectAccessibleSheet(page);
   await setTheme(page, 'dark');
@@ -498,6 +501,53 @@ test('feedback_from_more_requires_text', async ({ page }) => {
   expect(recorded.posts).toHaveLength(1);
 });
 
+test('account_id_is_shown_in_the_sent_list_and_copied', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await install(page);
+  await openSignedIn(page, '/more');
+  // More itself carries no account ID control; the help form does.
+  await expect(page.locator('.more-page')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: copy.accountId.copyLabel }),
+  ).toHaveCount(0);
+  await expect(page.locator('.more-page')).not.toContainText(ACCOUNT_ID);
+
+  await page
+    .getByRole('button', { name: copy.entry.title, exact: true })
+    .click();
+  const sheet = sheetOf(page);
+  await expect(sheet.dialog).toBeVisible();
+  const line = sheet.dialog.locator('.support-report-account');
+  await expect(line).toContainText(copy.items.account);
+  // The full ID, once on the sheet, as selectable text.
+  const token = line.locator('.support-report-account-token');
+  await expect(token).toHaveText(ACCOUNT_ID);
+  await expect(sheet.dialog.getByText(ACCOUNT_ID)).toHaveCount(1);
+  await expect(token).toHaveCSS('user-select', 'all');
+  // Its accessible name says what is copied, and then that it was copied.
+  const button = line.locator('.support-report-copy');
+  await expect(button).toHaveAccessibleName(copy.accountId.copyLabel);
+  await expect(button).toHaveText(copy.accountId.copy);
+  expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+
+  await button.click();
+  await expect(button).toHaveText(copy.accountId.copied);
+  await expect(button).toHaveAccessibleName(copy.accountId.copiedAnnouncement);
+  await expect(sheet.dialog.locator('.support-report-status')).toHaveText(
+    copy.accountId.copiedAnnouncement,
+  );
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    ACCOUNT_ID,
+  );
+  // The confirmation is brief; the button returns to rest on its own.
+  await expect(button).toHaveText(copy.accountId.copy);
+  await expectAccessibleSheet(page);
+});
+
 test('sheet_survives_problem_state_replacement', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { flags, recorded } = await install(page, { notificationsFail: true });
@@ -546,6 +596,37 @@ test('sheet_survives_problem_state_replacement', async ({ page }) => {
 test.describe('states at 2x', () => {
   // Crisp captures: small glyphs and borders are unreadable at 1x.
   test.use({ deviceScaleFactor: 2 });
+
+  test('account line evidence: the full ID, its copy button and the copied state', async ({
+    page,
+    context,
+  }, info) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await install(page);
+    await openSignedIn(page, '/more');
+    // More ends with sign-out and the brand; no account ID line any more.
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    await captureThemes(page, info, '00-more-bottom-390');
+    await page
+      .getByRole('button', { name: copy.entry.title, exact: true })
+      .click();
+    const sheet = sheetOf(page);
+    await expect(sheet.dialog).toBeVisible();
+    const accountLine = sheet.dialog.locator('.support-report-account');
+    await accountLine.scrollIntoViewIfNeeded();
+    await captureThemes(page, info, '04-account-id-390', { axe: true });
+    await accountLine.locator('.support-report-copy').click();
+    await expect(accountLine.locator('.support-report-copy')).toHaveText(
+      copy.accountId.copied,
+    );
+    await capture(page, info, '04-account-id-copied-390-light.png');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectNoHorizontalOverflow(page);
+    await captureThemes(page, info, '04-account-id-1280');
+  });
 
   test('support report states reflow in Compact and Expanded, Light, Dark and reduced motion', async ({
     page,
@@ -838,18 +919,14 @@ test.describe('large text at 2x', () => {
     await expect(page.locator('.support-reply-text')).toHaveText(LONG_REPLY);
     await useLargeText(page);
     await expectReflow(page);
-    for (const name of [
-      m5s5.notifications.markAllRead,
-      m5s5.notifications.markRead,
-    ]) {
-      const box = await page
-        .getByRole('button', { name, exact: true })
-        .boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
-    }
+    for (const button of [
+      page.getByRole('button', { name: m5s5.news.menu, exact: true }),
+      page.locator('.news-notice-more'),
+    ])
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await capture(page, info, '12-large-text-reply-360-light.png');
     await page
-      .getByRole('button', { name: m5s5.notifications.markRead, exact: true })
+      .locator('.support-reply + .activity-meta')
       .evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await capture(page, info, '12-large-text-reply-end-360-light.png');
 

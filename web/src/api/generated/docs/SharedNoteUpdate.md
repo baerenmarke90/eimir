@@ -7,7 +7,10 @@ Partial text update. Pinning is a separate state, see ``SharedNotePresentation``
 
 Name | Type
 ------------ | -------------
+`blocks` | [Array&lt;NoteBlockWrite&gt;](NoteBlockWrite.md)
 `body` | string
+`color` | [NoteColor](NoteColor.md)
+`tags` | Array&lt;string&gt;
 `title` | string
 
 ## Example
@@ -17,7 +20,10 @@ import type { SharedNoteUpdate } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "blocks": null,
   "body": null,
+  "color": null,
+  "tags": null,
   "title": null,
 } satisfies SharedNoteUpdate
 

@@ -53,6 +53,10 @@
   overflow-wrap: anywhere;
   text-align: start;
 }
+.shared-list-suggestion-add[data-fixed] {
+  padding-inline-end: var(--space-4);
+  border-radius: var(--radius-pill);
+}
 .shared-list-suggestion-remove {
   inline-size: var(--touch-target-web);
   padding: 0;

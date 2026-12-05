@@ -234,11 +234,32 @@ export async function installMocks(
         body: JSON.stringify(body),
       });
 
+    // No chapter of these journeys has a place on the map.
+    if (method === 'GET' && pathname.includes('/memory-map/chapters')) {
+      await fulfillJson({ items: [], nextCursor: null });
+      return;
+    }
+
     if (method === 'GET' && pathname.endsWith('/partner-nickname')) {
       await fulfillJson({
         partnerId: options.asPartner ? ACCOUNT_ID : PARTNER_ID,
         nickname: null,
         version: 0,
+      });
+      return;
+    }
+    // More reads the owner's sharing for its where-we-are entry: nothing is
+    // shared and, on this Free Space, nothing can be started.
+    if (method === 'GET' && pathname.endsWith('/partner-location/settings')) {
+      await fulfillJson({
+        available: false,
+        level: 'OFF',
+        precision: 'APPROXIMATE',
+        state: 'OFF',
+        indefinite: false,
+        expiresAt: null,
+        generation: 0,
+        lastPublishedAt: null,
       });
       return;
     }
@@ -365,6 +386,16 @@ export async function installMocks(
       pathname === `/api/v1/spaces/${SPACE_ID}/notifications/unread-count`
     ) {
       await fulfillJson({ unreadCount: 0 });
+      return;
+    }
+
+    // A Place page asks what is planned there; journeys that care answer it.
+    if (
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/plans` &&
+      new URL(request.url()).searchParams.has('placeId')
+    ) {
+      await fulfillJson({ items: [], nextCursor: null, hasMore: false });
       return;
     }
 
@@ -576,7 +607,10 @@ export async function installMocks(
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      [
+        `/api/v1/spaces/${SPACE_ID}/chapters`,
+        `/api/v1/spaces/${SPACE_ID}/chapters/overview`,
+      ].includes(pathname)
     ) {
       await fulfillJson({
         items: [],

@@ -95,28 +95,34 @@
   color: var(--partner-distance-missing-accent);
 }
 
-a.partner-distance-line:hover {
-  background: color-mix(
-    in srgb,
-    var(--color-text) 6%,
-    var(--partner-distance-current-surface)
-  );
+@media (hover: hover) and (pointer: fine) {
+  a.partner-distance-line:hover {
+    background: color-mix(
+      in srgb,
+      var(--color-text) 6%,
+      var(--partner-distance-current-surface)
+    );
+  }
 }
 
-a.partner-distance-line.is-earlier:hover {
-  background: color-mix(
-    in srgb,
-    var(--color-text) 6%,
-    var(--partner-distance-earlier-surface)
-  );
+@media (hover: hover) and (pointer: fine) {
+  a.partner-distance-line.is-earlier:hover {
+    background: color-mix(
+      in srgb,
+      var(--color-text) 6%,
+      var(--partner-distance-earlier-surface)
+    );
+  }
 }
 
-a.partner-distance-line.is-own-missing:hover {
-  background: color-mix(
-    in srgb,
-    var(--color-text) 6%,
-    var(--partner-distance-missing-surface)
-  );
+@media (hover: hover) and (pointer: fine) {
+  a.partner-distance-line.is-own-missing:hover {
+    background: color-mix(
+      in srgb,
+      var(--color-text) 6%,
+      var(--partner-distance-missing-surface)
+    );
+  }
 }
 
 a.partner-distance-line:focus-visible {
@@ -134,7 +140,7 @@ a.partner-distance-line:focus-visible {
   }
 }
 
-/* Moved away from the hero in Settings › Wir: the same chip in its own place. */
+/* Moved away from the hero in Appearance › Wir: the same chip in its own place. */
 .today-partner-distance {
   display: flex;
   justify-content: center;

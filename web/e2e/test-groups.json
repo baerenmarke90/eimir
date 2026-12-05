@@ -20,7 +20,7 @@
     "moments-local-create.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 9,
-      "reason": "Feature-owned local Memory/HeartMoment/Milestone creation, actual save/result/filtered return, dirty exit, all Moments views, Core availability, dialog focus and responsive accessible composition."
+      "reason": "Feature-owned local creation through the direct Momente plus link into the one moment editor: saving a Memory, a Heart Moment (feeling) and a Milestone, actual save/result/filtered return, dirty exit, Back focus restore, all Moments views, Core availability and responsive accessible composition."
     },
     "app-continuity-polish.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -40,7 +40,7 @@
     "journal-surface-polish.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 4,
-      "reason": "Three memory modes and retained scope, resolved live map appearance, navigation transparency fallback, scoped Own activity pagination/return, photo/text comment task ownership and Pro destination compatibility."
+      "reason": "Three memory modes and retained scope, resolved live map appearance, navigation transparency fallback, News activity pagination for both partners and its detail return, photo/text comment task ownership and Pro destination compatibility."
     },
     "comments-delete-ownership.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -69,6 +69,11 @@
     "chapter-create-navigation.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 2
+    },
+    "partner-invitation.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 5,
+      "reason": "Joining a Space by link or code, the explicit accept of a signed-in person and the mailbox owner decision must keep secrets out of URLs, requests and storage."
     },
     "cloud-onboarding-entry.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -99,7 +104,8 @@
     },
     "heart-moment-create-product-reference.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 15
+      "baselineTests": 15,
+      "reason": "Heart Moment capture in the one moment editor with a feeling (old create link and Wir Moment entry): feeling and visibility composition, discard and origin return, audience change saved through the one moment editor with deliberate retry and no offline replay on the saved Heart Moment, tags, photo-only and private/shared Places, responsive and accessible."
     },
     "heart-moment-delete-ownership.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -148,19 +154,59 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 13
     },
+    "design-companions.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 2,
+      "reason": "Feature-owned acceptance for complete app designs (Product Owner 2026-11-29): a design change takes a following diary along at once without a reload; an own choice survives it and returns to the design on request. No always-run expansion."
+    },
+    "diary-sheet.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 48,
+      "reason": "Feature-owned acceptance for the page behind an entry (Product Owner 2026-12-01): Memory, Heart Moment and Milestone create and read on the chosen diary background with axe in Light/Dark, every background readable, the unchanged list layout, the short line for several places and people with complete counts, sheet links and Back, seasons by the entry day, more contrast, 360 with 200 percent text and 1280. Evidence screenshots. No always-run expansion."
+    },
+    "diary-backgrounds.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 34,
+      "reason": "Feature-owned acceptance for the personal diary backgrounds (Product Owner 2026-11-29): every background drawn behind the Album at 390 Light/Dark with axe, no overflow and entries that still take taps, representative 360/430/1280, 200 percent text, the list layout and more contrast keep the flat page, reduced motion shows no fade, saving shows the page in the diary without a reload, and a Free account is led to Pro without a write. Evidence screenshots. No always-run expansion."
+    },
     "momente-album.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 20,
       "reason": "Feature-owned Moments Album design (#1960): Album default, Compact and Expanded, Light and Dark, 320px and 200% text reflow, reduced motion, axe, and the setting that restores the compact list."
+    },
+    "wir-play-menu.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 9,
+      "reason": "Feature-owned acceptance for starting a game from the Wir plus menu (Product Owner 2026-12-03): the four create rows stay and a separate play section follows; its row swaps the same sheet to the five round-based games without the garden, with a 44 px Back that takes focus and returns it to the row; Escape and System Back return to the create view first; a game opens at its own address; the sheet follows its height with motion and swaps at once with reduced motion; a Free Space reaches the Games page with its Pro hint; outside Wir the menu offers no games. 360/390/430/1280, Light/Dark, axe and evidence screenshots. No always-run expansion."
+    },
+    "wir-guided-start.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 5,
+      "reason": "Feature-owned acceptance for the guided start on Wir (Product Owner 2026-12-03): alone the invitation is the one filled action and the other steps are quiet rows; together the start date is set in place, the step settles with its drawn check, the next step opens and the hero counter rolls up; reduced motion changes the steps at once; the last step ends in one closing card and the start is gone after leaving Wir and after a reload; the steps never end the start while other shared content does. 360/390/430/1280, Light/Dark, 200 percent text, axe, evidence screenshots and motion frames. No always-run expansion."
+    },
+    "app-tour.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 5,
+      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03); on the demo instance Wir offers the tour once per browser session, opened only on request, and Start or Later retires the offer across reload (Product Owner 2026-12-04): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
+    },
+    "first-visit-tip-spacing.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 8,
+      "reason": "Feature-owned acceptance for the first-visit tip slot (Product Owner 2026-12-03): one content gap below the tip in block flow (Spielen, Menschen), in a grid without row gap (Listen) and in a grid with its own row gap that is not doubled (Orte); the games tip folds away with its gap; after the third Got it the same slot asks once whether to stop the tips, No more tips hides the next screen's tip and the question across reload, Keep showing keeps the tips without asking again. 320 px with 200 percent text: no overflow or clipping, both offer answers reachable, the gap scales with the token. 390 Light/Dark evidence screenshots. No always-run expansion."
     },
     "quiet-hints.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 3,
       "reason": "Feature-owned #1907 I1 acceptance: Wir move-in with its one action and invitation link, the one-time connected moment and its same-day line after reload, one action in empty Momente, plans and wishes, and the personal wish-to-plan tip that retires after Got it across reload, with focus, axe, reflow and Compact/Expanded Light/Dark captures."
     },
+    "people-moments.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 16,
+      "reason": "Feature-owned #1918 acceptance: naming who was there on every shared moment, the private Heart Moment, the moment's own names, adding from the profile, adding by name, draft and conflict recovery, edit, shared moments and moment search on People, across widths, themes, large text, reflow and axe."
+    },
     "people-important-dates-mobile-first.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 6,
+      "baselineTests": 7,
       "reason": "Feature-owned People overview/profile/gallery/edit/save/result/return, shared-only capture, independent planning occasions, dirty Back, full retained 200%/400% zoom, keyboard, small-height, Expanded Light/Dark, reflow and axe acceptance."
     },
     "partner-nickname.spec.ts": {
@@ -182,8 +228,8 @@
     },
     "planning-focused-create.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "Focused Plan and Wish creation, draft safety, live route entry, and Back to the active Planning segment."
+      "baselineTests": 9,
+      "reason": "Focused Plan and Wish creation, draft safety, the rising create-task entry and its sinking exit, and Back to the active Planning segment."
     },
     "planning-reference.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -196,17 +242,28 @@
     },
     "planning-wish-completion-continuation.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 11
+      "baselineTests": 18,
+      "reason": "Wish next steps in the item menu: Planen opens the plan editor with the wish, Erlebt opens the moment editor with the wish linked; only the saved, linked moment completes the wish once (If-Match), a failed completion retries without another create, a wish fulfilled meanwhile is left alone, and fulfilled Wishes stay discoverable with restored scope."
     },
     "wish-repeat.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 9,
       "reason": "Feature-owned #1816 acceptance: a series is one row under Erfüllt with its times folded away, repeating a completed wish from an editable proposal with one idempotency key and no write on dismiss, the open repeat mark, and the Wish line on a Plan reminder, with 360/390/430 px, Light/Dark, 200% text, reduced motion and Expanded evidence."
     },
+    "resting-plan.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 21,
+      "reason": "Feature-owned acceptance of Plans that rest with their Wish: return and Undo, the read-only row and page, planning again, unlinking, deleting for good, linking another Plan, discreet Plans, conflict and offline, with 360/390/430 px, Expanded, Light/Dark, 200% text, reduced motion, keyboard and English evidence."
+    },
     "wish-journey.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 12,
       "reason": "Feature-owned Wish journey (#1790 F2), personal reminder (#812) and date proposal (#1910) acceptance, including confirmed save, reload, removal, focus return, Compact/Expanded, Light/Dark, large text and reduced motion."
+    },
+    "private-notes-format.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 7,
+      "reason": "Feature-owned private notes (notes rework, 2026-12-01): format, tick and colour a private note in both themes with clean excerpts, a plain note that stays plain text on the wire, and reflow with large text. Owner-only rules are proven by the backend. No always-run expansion."
     },
     "private-area-reference.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -298,8 +355,8 @@
     },
     "story-discover-tapestry.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 16,
-      "reason": "Wir-only retrospective placement, canonical order inside Fotostory themes, authorized and sensitive story media, motion-gated autoplay with pause and keyboard paging, Compact/Expanded reflow, explicit bounded renewal (pull gesture and Expanded button) with stable confirmed results, daily freshness, offline/rate/access denial and untitled Diary photo reading."
+      "baselineTests": 15,
+      "reason": "Wir-only retrospective placement, canonical order inside Fotostory themes, authorized and sensitive story media, motion-gated autoplay with pause and keyboard paging, Compact/Expanded reflow, explicit bounded renewal (pull gesture) with stable confirmed results, daily freshness, offline/rate/access denial and untitled Diary photo reading."
     },
     "story-featured-metadata.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -352,13 +409,19 @@
       "baselineTests": 28,
       "reason": "Feature-owned Today composition, monthly mosaic 1/2/3-photo reference states, concealed media, optional story summary, category navigation/return, reflow, keyboard and Light/Dark accessibility. PO #1736 supersedes the former monthly carousel presentation."
     },
-    "today-recent-trace.spec.ts": {
-      "disposition": "PR_CRITICAL",
-      "baselineTests": 5
-    },
     "wish-detective.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 1
+    },
+    "our-moments-concealment.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 1,
+      "reason": "Unsere Momente concealment (#2483): while a two-phone \"Was war zuerst?\" game is open, the Timeline note counts the Moments in play and links to the game, and a direct link to one opens the warm concealment state instead of the Moment; Compact 360/390/430, Light/Dark, reduced motion and axe."
+    },
+    "our-moments-order.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 2,
+      "reason": "Unsere Momente \"Was war zuerst?\" (#2483): ordering three Moments together on one phone with tap-to-place and arrows, the reveal with days and marks, and the two-phone confirmation after the partner agreed; Compact 360/390/430 and Expanded, Light/Dark, axe and reflow."
     },
     "picture-ping-pong.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -386,7 +449,7 @@
     },
     "memory-world-selection.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 13,
+      "baselineTests": 17,
       "reason": "Erinnerungswelten (#2283): per-person world choice with Free/Pro boundary, kept Pro world after downgrade, explicit save, reflow/accessibility of the world sheet, and the chosen world shown in Momente › Erinnerungen with its switch back to the setting."
     },
     "heart-hunt.spec.ts": {
@@ -403,6 +466,11 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 4,
       "reason": "The couple's story in the shared garden (#1907 H3 follow-up): Milestones grow as named plants with a card and a link to the Milestone, a failed Milestone read leaves the garden unchanged, a visitor leaves a find that the garden book lists without empty slots or counts, sounds stay off by default and vibration is absent outside the native app, the garden-year replay pauses, ends on today and returns focus (start and today side by side with reduced motion), and a rare owl comes on an evening without joining the visitor list, in Compact Light/Dark with reflow and axe."
+    },
+    "games-overview.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 10,
+      "reason": "Feature-owned Games overview acceptance (Product Owner 2026-11-30): where it is the reader's turn and why, at 390 Light/Dark, 430, 900 and 1280 with axe, long names inside the tile at 360 with 200 percent text, Who of us on its own address with its notices read, reload and the same scroll position after system and visible Back, the paywall from a Free tile, the invitation while nobody has joined, and a waiting read that never answers. No always-run expansion."
     },
     "perspective-game.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -476,28 +544,38 @@
     },
     "date-inspiration.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 12,
-      "reason": "Pro date inspiration and shared Pro paywall (#1892): Free hint without catalog read and deliberate context paywall with return, editorial catalog filters, adoption only through the existing Wish/Plan composers and Wish-to-Plan conversion, Account feature overview for Free and active Pro with keyboard and reduced-motion coverage, retry, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance."
+      "baselineTests": 17,
+      "reason": "Pro date inspiration and shared Pro paywall (#1892): Free hint without catalog read and deliberate context paywall with return, editorial catalog filters, adoption only through the existing Wish/Plan composers and Wish-to-Plan conversion, Account feature overview for Free and active Pro with keyboard and reduced-motion coverage, retry, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance; the guided three-question entry (`dateIdeas.guided`, #2582) with three answers, the three-idea result, adoption and return to the result, the hand-over to the ordinary filtered list, and 360/390/430/Expanded Light/Dark and reduced-motion reflow and axe acceptance."
     },
     "shared-wish-selection.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 16,
       "reason": "Explicit private favorites, authorized shared/zero-match/solo results, canonical Plan conversion and return, offline no-replay and Compact/Expanded theme/reflow acceptance for #1535; the one Wishes entry row, the composing hub with two sources, heart favourites and a manual choice among several common favourites (#1907 J1)."
     },
-    "wish-selection-date-ideas.spec.ts": {
+    "wishes-guided.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 8,
-      "reason": "Pro date ideas as typed candidates of the one shared selection (#465 within #1535): Free Wish-only round with the calm Pro hint and no catalog read, combined Wish/idea round, private choice and deliberate publication, common idea planned only through the existing composer with return, downgrade pause with a Wish-only replacement, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance."
+      "reason": "Wish quick facts and the guided three questions on Wishes (#2593): the filter symbol on Wishes with order and quick-fact filters, its count and reset through show all; own matching Wishes, the one-tap fill of a missing fact with If-Match, offline-disabled fill, the Free Pro line without catalog read, Pro idea previews opening the featured idea, inherited facts when an idea is saved, the quick facts tool on create and edit, return to the result and to all Wishes, and 390/1280 Light/Dark reflow and axe acceptance."
+    },
+    "wish-selection-date-ideas.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 13,
+      "reason": "Pro date ideas as typed candidates of the one shared selection (#465 within #1535): Free Wish-only round with the calm Pro hint and no catalog read, combined Wish/idea round, private choice and deliberate publication, common idea planned only through the existing composer with return, downgrade pause with a Wish-only replacement, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance; the guided three-question entry in pick mode (`dateIdeas.guided`, #2589) with the three-idea result, picking under the candidate limit, show others, the way back to the filtered list, and 390/Expanded Light/Dark and reduced-motion reflow and axe acceptance."
     },
     "automatic-recaps.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 23,
       "reason": "Automatic month/year discovery, focused source-return reader, selection conflict safety, private draft/share/save/withdraw and retained Free reads across Compact/Expanded themes; typed scenes, counted facts, touch paging and browser-only page arrows, the own-words and rhythm scenes, the Momente entry with its redirects from the former More addresses, the monthly film's scene layouts with caption/picture separation, reflow and axe at 390 Light, 430 Dark and 1280 Dark, and the year film's month chapters, firsts, climax, cover montage and chapter progress in the browser and the native container, and the film variety's frozen forms, accents caught mid-flight and year forms with caption/picture separation, reflow and axe for #1744."
     },
+    "recap-film-pictures.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 26,
+      "reason": "The recap films' one picture rule (#1744, PO 2026-11-30) measured in the real reader: every picture whole in every form, every camera move of the catalogue and every arrival, cover and closing, at rest and while the camera moves, at 360/390/430, a phone on its side, Expanded and 200 % text, with and without stored proportions; clips inside their frames, the scene clock that follows the clip, whole clips and excerpts, pause and background, failing and never starting clips, and reduced motion."
+    },
     "places-and-lists-design.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "Places and Lists create/result/return, dirty modal boundaries, read-first entry editing, failed-save recovery, checking, sorting, removal and theme/reflow acceptance."
+      "baselineTests": 15,
+      "reason": "Places city groups, search through linked moments with return continuity, address parts, Places and Lists create/result/return, dirty modal boundaries, read-first entry editing, failed-save recovery, checking, sorting, removal and theme/reflow acceptance."
     },
     "memory-map-and-couple-games.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -551,11 +629,11 @@
     },
     "subpage-navigation-context.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "reason": "Feature-owned secondary navigation and its header row (#1907 C4: title beside Back, large-text fallback, Expanded column), the title-only content gap across block, grid and composer pages, More origin/empty-year/nested-year return, moment context and Wir acceptance; selected for the actual utility destinations and shared navigation consumers."
+      "reason": "Feature-owned secondary navigation and its header row (#1907 C4: title beside Back, large-text fallback, Expanded column), the 16/24/32 px heading gaps and the 6 px description gap across block, grid and composer pages, More origin/empty-year/nested-year return, moment context and Wir acceptance; selected for the actual utility destinations and shared navigation consumers."
     },
     "activity-navigation-return.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "reason": "Feature-owned #1907 A2 Activity/More navigation: More highlight and Back target for Activity, scope switches without Back steps in Activity and Places, and Wir recent-trace return; selected through its entry roots, not added to the always-run core."
+      "reason": "Feature-owned #1907 A2 News/More navigation: More highlight and Back target for News, item return to News, the former Activity address redirect, and Places scope switches without Back steps; selected through its entry roots, not added to the always-run core."
     },
     "media-planning-corrections.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -627,20 +705,35 @@
       "baselineTests": 7,
       "reason": "Feature-owned shared notes (#1969): browse, read, edit and save with draft-safe return, first-use state, dark theme, expanded reading column, the pinned Wir tile that opens the note, and creating a Plan with notes chosen in the draft, linked after the save and retried after a failed link. Linking to an existing Plan, conflict and offline paths stay in component tests. No always-run expansion."
     },
+    "list-search.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 13,
+      "reason": "Feature-owned search of the shared lists overview: matching entries of every list with marked hits and announced counts, a hit ticked in place, the status filter with the way to what it hides, the query surviving a visit and staying out of URL, history and storage, folding by keyboard, creating a list from a search without any match, and reflow with axe at 360/390/430/1280 px Light/Dark and with text enlarged to 200% without motion. No always-run expansion."
+    },
     "lists-tab.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 2,
       "reason": "Feature-owned Listen destination, the fifth primary tab: entered from the bottom bar, Listen and Notizen as two views of one Gemeinsam heading with Listen staying the active destination, the list card unfolding its remaining entries, a ticked entry saved at once with its version and completed state, the card heading opening the list, the notes search resting as an icon with the shared prompt, and the note's single actions menu with Edit first, Delete last and no separate Edit button. No always-run expansion."
+    },
+    "chapter-map.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 10,
+      "reason": "Feature-owned chapters on the map (PO 2026-12-01): the small map without a tile request, stations, pins, swipe and Back to the same station, chapter filter, places without a journey and the remembered connections, no map without Pro, deep links, reduced motion, keyboard and failed tiles, pan without redraw, and 360/390/430/1280, Dark, 200 % text and axe evidence. No always-run expansion."
     },
     "map-place-stacks.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 5,
       "reason": "Feature-owned map photo stacks, real camera motion, finite touch/button browsing, protected/text previews and fullscreen/detail scope return. No always-run expansion."
     },
+    "partner-location-lead.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 7,
+      "reason": "Feature-owned #1792 leading device (PO 2026-11-30): the phone leads and Wir, the map and Settings in the browser show without one geolocation call or a position in the distance read, taking over after a confirmation with a rounded body-only position, a refused permission leaving the lead, no leading device, an earlier or missing report, Stop and starting again from the browser, plus 360/390/430/1280, Dark, 200 % text and axe evidence. No always-run expansion."
+    },
     "partner-location-settings.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 20,
-      "reason": "Feature-owned #1792 partner-distance acceptance: one-time start sheet after the push prompt (Not now remembered, OS permission only after Share distance), Settings › Relationship › Location & distance share/duration/Stop with body-only coordinates, calm Pro state with Stop for a stored share, Android prominent background disclosure before Allow all the time, and Compact/Expanded Light/Dark/large-text evidence. No always-run expansion."
+      "baselineTests": 18,
+      "reason": "Feature-owned #1792 partner-distance acceptance: one-time start sheet after the push prompt (Not now remembered, OS permission only after Share distance), Settings › Relationship › Location & distance share/duration/Stop with body-only coordinates, calm Pro state with Stop for a stored share, Android prominent background disclosure before Allow all the time, the More entry to the where-we-are map right after Places (setup while nothing is shared, the map once shared; PO 2026-12-05), and Compact/Expanded Light/Dark/large-text evidence. No always-run expansion."
     },
     "wir-opening-timeline.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -651,6 +744,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 12,
       "reason": "Feature-owned #1792 partner-distance Wir slice: distance line inside the couple hero (far/nearby/range/earlier/own-location-missing/unavailable, no placeholder), map link only when the partner shares the map level, body-only coordinates and no polling, viewer-only Settings › Wir display toggle without sharing writes, the dedicated where-we-are map task with an approximate area, show-us, tapping a person's avatar or sheet row to bring them into view (#2158), text alternative and neutral unavailable state, plus Compact/Expanded Light/Dark/large-text evidence. No always-run expansion."
+    },
+    "wir-lists.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 14,
+      "reason": "Usable list cards on Wir (#1808): equal height for 7 and 100 entries, checking with Undo, the entry field with its draft and focus, the reel, offline, partner changes, finishing a trip, 200 % text, keyboard and axe."
     },
     "shopping-list-offline.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -672,6 +770,11 @@
       "baselineTests": 6,
       "reason": "Feature-owned #1907 F2 acceptance: the occasion line on Timeline cards and the Memory detail for the anniversary and a partner birthday, its accessible description, exclusion of private and person-linked dates, open/return, the one-shot reveal and its reduced-motion variant, and readability at 390 Dark, 360 with 200 % text and Expanded 1280."
     },
+    "wir-new-for-you.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 6,
+      "reason": "Feature-owned acceptance for the Wir new-for-you reel and the waiting-games tiles (#2345 B, Product Owner 2026-11-27): today's plan first, then unread notices newest first with real previews, games as tiles, at 360/390 Light and 390/430 Dark with axe and no page overflow; a card arrives once per device (after the opening, or at once while Wir is open), opening a tile reads it and a return replays nothing; reduced motion shows cards at once. The \"All news\" link leads to News and Back returns to Wir (replaces the retired Wir recent-trace journey). Evidence screenshots. No always-run expansion."
+    },
     "wir-garden.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 7,
@@ -692,10 +795,100 @@
       "baselineTests": 4,
       "reason": "Support reports (#2189): from the error state a person opens the sheet, sends once with exactly the allowed fields and the failure shown there, sees a calm success, returns to the same screen and later reads the operator's reply as plain text in the notification list (HTML-looking text stays literal); from More the Help & feedback row exists only while the instance accepts reports, feedback needs text and attaches no failure, and an offline note is kept and delivered once after reconnect; the sheet lives in the shell, so a reconnect refetch that replaces the error state keeps it open with the typed note; the sheet states in Compact 360/390/430, Expanded 1280, Light/Dark and reduced motion with axe on the open sheet."
     },
-    "server-admin-support-reports.spec.ts": {
+    "server-admin-monitoring.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 3,
+      "reason": "ServerAdmin monitoring (#2317): System > Monitoring opens with a calm empty history on a fresh installation, the range switch asks the server for 30 days and marks itself pressed, the alert mail switch and the separate alert push switch (#2314) each write exactly one settings change and keep it when another range is read; the Situation's no-backup item on Cloud leads to Monitoring; with history the error-rate, response-time and storage lines render in Compact 360/390/430 and Expanded 1280, Light/Dark with axe, reduced motion and 200 % text without horizontal overflow."
+    },
+    "server-admin-people.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 2,
+      "reason": "ServerAdmin People and the Space file (#2324): People opens at one search and marks itself current, an email part finds the Space without showing any name, the Space file shows members by email, plan, storage by media type and history; the storage sheet warns below the current usage, saves an individual 80 GB quota once and the file shows it, and removing it brings the plan's storage back; the Space file and the storage sheet in Compact 360/390/430 and Expanded 1280, Light/Dark with axe, reduced motion and 200 % text without horizontal overflow, and the search results at 200 % text."
+    },
+    "server-admin-pro.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 4,
-      "reason": "ServerAdmin support reports (#2189): the operator opens Reports from the ServerAdmin navigation only while the admin plugin is installed, opens a report from the new-report queue (the list never shows the note), changes its state through the stale-authentication step-up that retries the same write, sends the one reply and sees it read-only, creates a ticket from the dialog that sends only the typed title and body and sees the tracker link, and returns to the list with focus restored; the operator archives a report (step-up retried), finds it only in the Archived view with its state kept, brings it back, and permanently deletes one only through the confirmation dialog (cancel holds focus and deletes nothing; a linked ticket is named as staying in the tracker); an uncertain PENDING ticket is cleared only after the duplicate warning is confirmed; the list, detail, archive/delete actions, delete dialog, archived view, ticket dialog and uncertain state in Compact 360/390/430 and Expanded 1440, Light/Dark, reduced motion and 200 % text with axe on the section and the dialog."
+      "reason": "ServerAdmin Pro and eimir. gift codes (#2328): on eimir. Cloud the Pro area is current, a fresh instance shows calm empty Google Play and code states, the operator creates three 3-month codes with a private note in exactly one write, the new batch opens in its sheet with the codes, copying one confirms it in the shared snackbar, and the batch waits in the list and reopens; figures, Google Play chips, batches and running gifts in Compact 360/390/430 and Expanded 1280, Light/Dark with axe, every icon at most 32 px and the area title, tile labels, create button and Pro navigation label not squeezed, the batch sheet in Light/Dark with axe, reduced motion and 200 % text without horizontal overflow; on the web Pro page the quiet entry opens the redeem sheet, a code is sent in capitals once, the confirmation takes focus and closing shows Pro active; an already redeemed code is explained next to the field (described by it, focused, aria-invalid) and the typed code stays."
+    },
+    "server-admin-situation.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 4,
+      "reason": "ServerAdmin Situation and areas (#2315): the operator sees the summary and the Needs you queue (new reports with the plugin, failed jobs, a Space near its Cloud quota), opens failed jobs into System > Jobs with the area and page marked current and returns with Back; an old ?section=activity link lands in System > Activity; without the operator plugin there is no Help area and a calm empty queue; a missing worker signal never reads as available; Compact 360/390/430 bottom bar and Expanded 1280 side list in Light/Dark with axe, reduced motion and 200 % text without horizontal overflow."
+    },
+    "server-admin-support-reports.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 5,
+      "reason": "ServerAdmin support reports (#2189) and Help reply templates (#2327): the operator opens Help from the ServerAdmin area navigation only while the admin plugin is installed, opens a report from the new-report queue (cards quote a note preview of at most 160 characters and the state segments carry their counts), changes its state directly with exactly one write, sends the one reply and sees it read-only, creates a ticket from the dialog that sends only the typed title and body and sees the tracker link, and returns to the list with focus restored; the operator archives a report (no dialog, one write), finds it only in the Archived view with its state kept, brings it back, and permanently deletes one only through the confirmation dialog (cancel holds focus and deletes nothing; a linked ticket is named as staying in the tracker); an uncertain PENDING ticket is cleared only after the duplicate warning is confirmed; the list, detail, archive/delete actions, delete dialog, archived view, ticket dialog and uncertain state in Compact 360/390/430 and Expanded 1440, Light/Dark, reduced motion and 200 % text with axe on the section and the dialog; Help > Reply templates: the operator creates a template in the sheet (one write), inserts it into a report reply with a chip and sends it once, follows the Edit link from another report, changes and then deletes the template after a confirmation, with the empty page, the sheet, the list at 360/390/430 and the page at 1280 in Light/Dark with axe."
+    },
+    "app-shortcuts.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 8,
+      "reason": "Feature-owned native app-icon ingress: queued cold actions wait for login and authorized Space, all three composers save explicitly, warm reselect preserves drafts and deferred entry waits for existing Save; Android/iOS bridge simulation, Compact/Expanded and Light/Dark/reduced motion. Actual OS packaging and callbacks are separate native gates."
+    },
+    "wir-arrangement.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 12,
+      "reason": "Feature-owned arrangement of the own Wir page: old addresses, areas changed at once with preview and undo, failed and offline changes, quote categories, style, kept Pro choices, designs, reflow and accessibility in Light and Dark."
+    },
+    "appearance-pages.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 17,
+      "reason": "Feature-owned appearance overview and subpages: a design brings its parts along in one write and keeps own choices, reset with undo or question, Pro try-out, one leave question for every way out, failed save, keyboard, reflow and accessibility in Light and Dark."
+    },
+    "wishes-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 13,
+      "reason": "Feature-owned Wishes list acceptance: newest first with origin and age, tag filter with search and order restored on return, date in front of planned wishes, completed wishes by year with the memory's photo, nothing given away by a wish an open game hides, reflow, large text and accessibility in Light and Dark."
+    },
+    "activity-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 8,
+      "reason": "Feature-owned News activity-log acceptance: periods, bundles, sentences with the item title, one large picture a day, both partners without a filter, the former Activity address redirect, alone and empty states, reflow, large text and accessibility in Light and Dark."
+    },
+    "notifications-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 6,
+      "reason": "Feature-owned News for-you acceptance: unread notices in the activity-row look with first names and item titles, the section hidden when nothing waits, removing with Undo, reading all, failed removal, reflow, large text and accessibility in Light and Dark."
+    },
+    "notification-settings.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 15,
+      "reason": "Feature-owned notification settings acceptance: one answer about push that is checked again without turning it on, topics as a whole and kind by kind by keyboard, impossible channels absent, failed saves, unsaved quiet hours, the way from the notification list and back, reflow, large text and accessibility in Light and Dark."
+    },
+    "profile-couple.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 13,
+      "reason": "Feature-owned profile acceptance: the shared date with Undo and clean history, inviting and revoking from the profile without keeping the secret, old settings links, the way to the couple's story for Free and Pro, reflow, large text and accessibility in Light and Dark."
+    },
+    "shared-features.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 19,
+      "reason": "Feature-owned Shared features settings acceptance: whole-row switches, Undo that never overwrites a later change, one visibility choice for feeling and battery together, offline and conflict, read-only states, suggesting, answering and withdrawing a change, reflow, large text and accessibility in Light and Dark."
+    },
+    "garden-cozy.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 12,
+      "reason": "The painted garden world (cozy rework): the PixiJS world goes live, plants, visitors and features are named buttons over the canvas, planting and watering play through the world, night with lanterns, the couple resting and playing a scene only where the garden has room for it, reflow at 360/390 px and phone landscape in Light/Dark without console errors, a frame-time budget on a simulated phone (DPR 3, 4x CPU), and the garden story on the painted paper at 390 and 1280 px in Light/Dark with WCAG contrast from computed colours, axe and 200% text reflow at 390 px."
+    },
+    "garden-world-rules.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 7,
+      "reason": "Feature-owned acceptance for the garden following the memory worlds' rules (Product Owner 2026-12-03): the app's own header with Back and a ⋮ menu holding the sound toggle and full screen instead of painted controls, the loading card cross-fading into the painted scene (instant with reduced motion), the evening light and dimmed painted panels in the dark theme, seed names that hyphenate instead of breaking mid-word, full screen closing back to the menu button, and Back returning to Games; 360/390/430 and Expanded 1280 in Light/Dark with reduced motion, axe and evidence screenshots. No always-run expansion."
+    },
+    "garden-meadow.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 9,
+      "reason": "Feature-owned acceptance for the garden meadow (Product Owner report 2026-12-04): the snowy winter garden with more plants than the meadow holds shows exactly its newest MEADOW_CAPACITY plants as buttons and the couple standing in their own place in the front of the meadow, looking into the garden (painted from behind; the garden has no bench); the garden book keeps the plants the meadow made room for as pressed flowers, newest first, a dozen at a time, and lists no bench; a called visitor's name hangs centred above the visitor and follows it while it moves; reflow and evidence at 360/390/430 and Expanded 1280 in Light/Dark with reduced motion. Placement bounds are covered by layout unit tests. No always-run expansion."
+    },
+    "diary-month-picker.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 11,
+      "reason": "Feature-owned diary chapter bands and month picker: one band at a chapter start and a quiet end marker, the Jump to month sheet with counts, current month, chapters, Escape and focus, a jump that loads an older page, reduced motion, axe, and evidence at 360/390/430/1280 in Light and Dark."
+    },
+    "moment-editor.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 28,
+      "reason": "Feature-owned acceptance for the one moment editor (Product Owner 2026-12-02): plus on Momente and the Wir menu open it, Save writes a memory without asking, a feeling saves a Heart Moment and a milestone a Milestone (each replacing the other), a private feeling hides people and links and asks before it becomes shared, old create links preset the kind, a wish's Plan and We did it open the plan editor and this editor with the wish linked, a tool row keeps five places, ⋮ → Edit opens the same editor with the kind fixed (memory, feeling incl. the share question, milestone), axe in Light/Dark, 360/430/1280 and the list layout. Evidence screenshots. No always-run expansion; moments-local-create.spec.ts keeps the critical create path."
     }
   }
 }

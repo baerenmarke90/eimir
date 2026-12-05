@@ -9,11 +9,11 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NotificationItem } from '../api/generated/models/NotificationItem';
 import { NotificationsApi } from '../api/generated/apis/NotificationsApi';
+import type { NotificationItem } from '../api/generated/models/NotificationItem';
 import {
-  notificationUnreadCountQueryKey,
   notificationsListQueryKey,
+  notificationUnreadCountQueryKey,
 } from '../client/notificationQueries';
 import m5s5 from '../i18n/locales/m5s5';
 import navigation from '../i18n/locales/navigation';
@@ -216,7 +216,7 @@ describe('HeaderNotificationsMenu', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText(m5s5.notifications.previewTitle)).toBeDefined();
     // Verify preview contains the notification item
-    expect(screen.getByText(/Alex Partner/)).toBeDefined();
+    expect(screen.getByText(/Alex/)).toBeDefined();
   });
 
   it('clicking a target notification triggers optimistic read, updates count, navigates, and closes popover', async () => {
@@ -237,7 +237,7 @@ describe('HeaderNotificationsMenu', () => {
       fireEvent.click(trigger);
     });
 
-    const notifButton = screen.getByRole('button', { name: /Alex Partner/i });
+    const notifButton = screen.getByRole('button', { name: /Alex/i });
     act(() => {
       fireEvent.click(notifButton);
     });
@@ -278,7 +278,7 @@ describe('HeaderNotificationsMenu', () => {
     try {
       const { queryClient } = renderNotificationMenu({ unreadCount: 1 });
       fireEvent.click(screen.getByRole('button', { name: /1 ungelesen/i }));
-      fireEvent.click(screen.getByRole('button', { name: /Alex Partner/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Alex/i }));
       expect(
         queryClient.getQueryData<{ unreadCount: number }>(
           notificationUnreadCountQueryKey('space-1'),
@@ -408,6 +408,56 @@ describe('HeaderNotificationsMenu', () => {
     expect(
       document.body.querySelector('.header-notifications-portal'),
     ).toBeNull();
+  });
+
+  describe('expanded popover presence (Motion Contract 4.1, 4.2)', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    function openPopover() {
+      renderNotificationMenu({ unreadCount: 0 });
+      const trigger = screen.getByRole('button', {
+        name: navigation.notifications,
+      });
+      act(() => {
+        fireEvent.click(trigger);
+      });
+      const popover = trigger
+        .closest('.header-notifications-menu')
+        ?.querySelector<HTMLElement>('.header-notifications-popover');
+      if (!popover) throw new Error('popover not found');
+      return { trigger, popover };
+    }
+
+    it('keeps the closed popover inert until its exit ends', () => {
+      mockMatchMedia({ compact: false, reducedMotion: false });
+      const { trigger, popover } = openPopover();
+      expect(popover.hidden).toBe(false);
+
+      act(() => {
+        fireEvent.pointerDown(screen.getByTestId('outside-target'));
+      });
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(popover.hidden).toBe(false);
+      expect(popover.getAttribute('data-presence')).toBe('exiting');
+      expect(popover.hasAttribute('inert')).toBe(true);
+
+      fireReactAnimationEnd(popover);
+      expect(popover.hidden).toBe(true);
+    });
+
+    it('hides the closed popover at once with reduced motion', () => {
+      mockMatchMedia({ compact: false, reducedMotion: true });
+      const { popover } = openPopover();
+
+      act(() => {
+        fireEvent.pointerDown(screen.getByTestId('outside-target'));
+      });
+      expect(popover.hidden).toBe(true);
+    });
   });
 
   describe('compact / mobile viewport bottom sheet', () => {
@@ -623,7 +673,7 @@ describe('HeaderNotificationsMenu', () => {
         name: m5s5.notifications.previewTitle,
       });
       const notification = screen.getByRole('button', {
-        name: /Alex Partner/i,
+        name: /Alex/i,
       });
       const allLink = screen.getByRole('link', {
         name: m5s5.notifications.showAll,
@@ -690,7 +740,7 @@ describe('HeaderNotificationsMenu', () => {
 
       expect(document.body.style.overflow).toBe('hidden');
 
-      const notifItem = screen.getByRole('button', { name: /Alex Partner/i });
+      const notifItem = screen.getByRole('button', { name: /Alex/i });
       act(() => {
         fireEvent.click(notifItem);
       });
@@ -733,7 +783,7 @@ describe('HeaderNotificationsMenu', () => {
         '.header-notifications-bottom-sheet',
       ) as HTMLElement;
 
-      const notifItem = screen.getByRole('button', { name: /Alex Partner/i });
+      const notifItem = screen.getByRole('button', { name: /Alex/i });
       act(() => {
         fireEvent.click(notifItem);
       });

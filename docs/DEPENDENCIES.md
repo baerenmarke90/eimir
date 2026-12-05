@@ -271,6 +271,15 @@ beyond Core (`eimir`, from the same uv workspace). It adds no third-party packag
 | react-router-dom | 7.18.2 | npm | MIT |
 | maplibre-gl | 6.18.0 | npm / MapLibre | BSD-3-Clause |
 | mediabunny | 1.65.2 | npm / [upstream](https://github.com/Vanilagy/mediabunny/tree/v1.65.2) | MPL-2.0 |
+| pixi.js | 8.23.0 | npm / [upstream](https://github.com/pixijs/pixijs/tree/v8.23.0) | MIT |
+
+PixiJS renders the shared garden's painted world (WebGL 2D: batched sprite
+atlases, tinting, particles). It loads only in the garden's lazy chunk, never
+with the app entry. Its runtime dependencies (earcut ISC, eventemitter3,
+gifuct-js, ismobilejs, parse-svg-path, colord and @xmldom/xmldom MIT, tiny-lru
+BSD-3-Clause) are used unmodified; all notices ship in
+`web/public/licenses/pixijs-NOTICE.txt`. Cloud and Self-Hosted bundle the same
+code; no provider, network service or user setup is involved.
 
 Mediabunny is used unmodified in a lazy, same-origin Web Worker for active
 on-device SDR MP4/MOV preparation (#1713, replacing #1647's optional optimization). It supplies container handling around
@@ -436,6 +445,10 @@ setting (#2158); provider payloads stay content-free. Capacitor plugin versions 
 exactly in `web/package.json` and locked in `web/package-lock.json`; the Gradle
 modules below are resolved from `web/node_modules` by `npx cap sync android`.
 
+`@capacitor/share` is the official Capacitor share plugin. It opens the system
+share sheet for an invitation link, which the Android WebView does not offer. It
+needs no permission and sends nothing by itself; without it the link is copied.
+
 `@capacitor/haptics` (#2076, Motion Contract 4.10) is the official Capacitor
 haptics plugin. It has no runtime dependencies and declares the normal-level
 `android.permission.VIBRATE` (granted at install, no prompt). The Web client
@@ -449,10 +462,11 @@ haptic feedback; people turn haptics off with the in-app switch.
 
 | Package / platform component | Version | Source | License |
 |---|---|---|---|
-| @capacitor/android (native bridge) | 8.6.2 | npm | MIT |
+| @capacitor/android (native bridge) | 8.6.3 | npm | MIT |
 | @capacitor/app | 8.1.1 | npm | MIT |
 | @capacitor/browser | 8.0.5 | npm | MIT |
 | @capacitor/haptics | 8.0.2 | npm | MIT |
+| @capacitor/share | 8.0.1 | npm | MIT |
 | @capgo/native-purchases | 8.9.16 | npm / [upstream](https://github.com/Cap-go/capacitor-native-purchases) | MPL-2.0 |
 | com.android.billingclient:billing (via @capgo/native-purchases) | 9.1.0 | Google Maven | Android Software Development Kit License |
 | org.unifiedpush.android:connector | 3.3.3 | Maven Central | Apache-2.0 |
@@ -513,7 +527,7 @@ runs on the eimir. Cloud backend with the already adopted `google-auth` and
 
 ## iOS — Capacitor wrapper runtime
 
-The official Capacitor iOS runtime and Swift Package Manager template (8.6.2,
+The official Capacitor iOS runtime and Swift Package Manager template (8.6.3,
 MIT) wrap the same React product. The existing Capacitor App and Browser packages
 provide platform integration. Apple Security and UserNotifications supply Keychain
 storage and remote notifications without another SDK.
@@ -623,7 +637,7 @@ decision for the project's own source code.
 | `design/m2/m2-screenflow.svg` | M2 Client handoff | eimir. project workflow, AI-assisted and human-reviewed | project asset; no separate public license grant |
 | `docs/m2/m2-privacy-flow.svg` | M2 Privacy/Acceptance handoff | eimir. project workflow, AI-assisted and human-reviewed | project asset; no separate public license grant |
 
-No font or audio assets are currently documented in the repository.
+No audio assets are currently documented in the repository. The product fonts are recorded in `docs/decisions/0005-typography-delivery.md`.
 
 ## Maintenance
 
@@ -683,3 +697,12 @@ Opus/Vorbis decoders/parsers, and WAV output for bounded PCM frame-count validat
 The existing AAC encoder and MP4 muxer provide sanitized playback. No external
 codec/speech SDK or provider is added. See the [voice contract](product/design/heart-voice-notes.md)
 and [operator delivery](operations/video-uploads.md#heartmoment-voice-intake-1671).
+
+### Garden art and sounds (cozy rework, 2026-12-02)
+
+| Path | Origin | Licence |
+| --- | --- | --- |
+| `web/src/garden-world/art/` (atlases, UI kit, icons) | Generated for eimir. with OpenAI image generation from written prompts and our own concept; see `docs/product/design/references/garden-cozy-rework/ART.md` | Project asset, no separate public license grant |
+| `web/src/garden-world/audio/` (38 MP3) | Freesound recordings, trimmed and encoded; sources in `docs/product/design/references/garden-cozy-rework/AUDIO.md` | CC0 1.0 Universal |
+| `docs/product/design/references/garden-cozy-rework/concept-*.jpg` | Generated design references (OpenAI image generation) | Project asset, design guidance only |
+

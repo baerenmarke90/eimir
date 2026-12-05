@@ -34,14 +34,16 @@
   --color-story-milestone: var(--memory-world-stamp-ink);
 }
 
+/* Heading and quiet extras (the Stapel's position) share one row; a long
+   heading wraps inside itself. */
 .memory-world-head {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  gap: var(--space-2);
 }
 .memory-world-head h2 {
+  flex: 1 1 auto;
+  min-inline-size: 0;
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -55,6 +57,9 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-secondary);
+}
+.memory-world-head > .memory-world-muted {
+  white-space: nowrap;
 }
 .memory-world-muted {
   color: var(--color-text-secondary);
@@ -101,6 +106,21 @@
   object-fit: cover;
   display: block;
   border-radius: 0;
+}
+/* A photo that cannot load stays a print in the world: an unexposed, dark
+   frame with a quiet line, not the page's dashed placeholder box. */
+.memory-world-photo .story-media-placeholder {
+  inline-size: 100%;
+  block-size: 100%;
+  aspect-ratio: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 12%;
+  background: transparent;
+  color: var(--color-text-inverse-muted);
+  font-size: 0.78rem;
+  line-height: 1.3;
 }
 @media (prefers-reduced-motion: no-preference) {
   .memory-world-develop :is(img, .story-media-preview) {

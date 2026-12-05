@@ -13,7 +13,11 @@ Name | Type
 `description` | string
 `endOn` | Date
 `id` | string
+`momentCount` | number
+`nextChapter` | [ChapterNeighbour](ChapterNeighbour.md)
 `placeId` | string
+`preview` | [PlacePhoto](PlacePhoto.md)
+`previousChapter` | [ChapterNeighbour](ChapterNeighbour.md)
 `spaceId` | string
 `startOn` | Date
 `title` | string
@@ -34,7 +38,11 @@ const example = {
   "description": null,
   "endOn": null,
   "id": null,
+  "momentCount": null,
+  "nextChapter": null,
   "placeId": null,
+  "preview": null,
+  "previousChapter": null,
   "spaceId": null,
   "startOn": null,
   "title": null,

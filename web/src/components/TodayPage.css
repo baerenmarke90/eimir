@@ -154,9 +154,14 @@
   }
 }
 
-.today-hero-duration-link:hover,
 .today-hero-duration-link:focus-visible {
   color: var(--color-brand-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .today-hero-duration-link:hover {
+    color: var(--color-brand-strong);
+  }
 }
 
 .today-hero-pill-icon {
@@ -208,10 +213,12 @@
     background var(--duration-feedback) var(--easing-standard);
 }
 
-.today-hero-action:hover {
-  transform: translateY(-1px);
-  border-color: var(--color-brand);
-  box-shadow: var(--shadow-soft);
+@media (hover: hover) and (pointer: fine) {
+  .today-hero-action:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-brand);
+    box-shadow: var(--shadow-soft);
+  }
 }
 
 .today-hero-action.active {
@@ -244,32 +251,31 @@
   margin-bottom: var(--space-section);
 }
 
+/* Title and "see all" link share one line; the link ends at the right edge of
+   the content column in every Wir module. Long text wraps inside its own box
+   (zoom-safe) instead of pushing the link onto a second line. */
 .today-section-header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  row-gap: var(--space-1);
   margin-bottom: var(--space-3);
-  padding-left: var(--space-1);
 }
 
 .today-section-header > * {
   min-width: 0;
 }
 
-/* On phones the floating create button sits at the inline end above the
-   navigation. Section links end before its column so it never covers them
-   (#2063: it hid the planning link on first open). */
-@media (max-width: 839px) {
-  .today-page:has([data-floating-create-origin], [data-floating-create])
-    .today-section-header {
-    padding-inline-end: calc(
-      var(--touch-target-floating-create) +
-      var(--space-2)
-    );
-  }
+.today-section-header > :first-child {
+  flex: 1 1 auto;
+}
+
+.today-section-action {
+  flex: 0 1 auto;
+  max-inline-size: 60%;
+  margin-inline-start: auto;
+  text-align: end;
 }
 
 /*
@@ -291,8 +297,10 @@
   transition: color var(--duration-feedback) var(--easing-standard);
 }
 
-.today-section-link:hover {
-  color: var(--color-brand-text);
+@media (hover: hover) and (pointer: fine) {
+  .today-section-link:hover {
+    color: var(--color-brand-text);
+  }
 }
 
 .today-section-link:focus-visible {
@@ -318,17 +326,6 @@
   font-size: 1.25rem;
   font-weight: 750;
   letter-spacing: -0.01em;
-}
-
-.today-stream {
-  display: flex;
-  gap: var(--space-4);
-  overflow-x: auto;
-  margin: calc(-1 * var(--space-2));
-  padding: var(--space-2);
-  scroll-padding-inline: var(--space-2);
-  scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
 }
 
 /* Shared Planning Horizon (#790/#791 follow-up): a full-width bordered row
@@ -412,8 +409,10 @@
     scale var(--duration-feedback) var(--easing-standard);
 }
 
-.today-agenda-row-link:hover {
-  border-color: var(--color-border);
+@media (hover: hover) and (pointer: fine) {
+  .today-agenda-row-link:hover {
+    border-color: var(--color-border);
+  }
 }
 
 .today-agenda-row-link:focus-visible {
@@ -456,46 +455,6 @@
   color: var(--color-text-secondary);
 }
 
-/* Shared-life trace (#790/#791 fourth/fifth follow-up): the previous
-   per-item icon-badge + heading + kind/date subtitle, stacked one per row,
-   was a textbook activity-feed/log affordance regardless of border or
-   spacing - the DOM shape itself (avatar, record name, type, timestamp) is
-   what read as a database record. A plain inline text trace (tried in the
-   third follow-up) removed the log feel but went too far the other way - no
-   surface at all reads as an unstyled fragment, not a deliberately composed
-   part of the page. Each entry is instead a small, soft mini-tile - reusing
-   the compact bordered-surface convention already approved for the
-   Shared Planning Horizon (.today-agenda-row) and the Momente archive
-   entries (.momente-archive-link) - wrapped several-per-row so the section
-   uses the available desktop width instead of sitting as a narrow column
-   with dead space beside it. The fourth follow-up capped these tiles at a
-   smaller flex-basis/max-width than .today-agenda-row directly above them
-   (170px/13rem vs. 220px/18rem), which both broke the two sections'
-   shared rhythm and truncated ordinary titles that had room to fit. The
-   fifth follow-up matches .today-agenda-row's exact width numbers instead -
-   a tile row immediately below another tile row growing to a different cap
-   is what read as "worse/tighter", not an inherent property of a smaller
-   tile. Secondary weight relative to the Shared Planning Horizon still
-   comes through padding, type scale, and a muted rather than brand-colored
-   icon - not from an artificially narrow box. Full Activity access remains
-   a link below. */
-.today-stream.today-stream-recent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  overflow: visible;
-  scroll-snap-type: none;
-  margin: 0;
-  padding: 0;
-}
-
-@media (min-width: 640px) {
-  .today-stream.today-stream-recent {
-    flex-flow: row wrap;
-    gap: var(--space-3);
-  }
-}
-
 /*
  * The secondary trace keeps a compact tinted surface without a surrounding
  * frame. Fill, padding and typography distinguish it from the flat agenda.
@@ -529,10 +488,12 @@
   }
 }
 
-.today-recent-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-soft);
-  border-color: var(--color-border);
+@media (hover: hover) and (pointer: fine) {
+  .today-recent-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-soft);
+    border-color: var(--color-border);
+  }
 }
 
 .today-recent-tile:focus-visible {
@@ -635,9 +596,8 @@
 }
 
 /*
- * #1907 I1 move-in: an empty frame waits on the wall, then one filled action
- * opens the existing composer. Without a partner a quiet link leads to the
- * existing invitation.
+ * The guided start (WirGuidedStart.css) takes the place of the empty Wir's
+ * welcome: the heading, then its steps.
  */
 .today-page .new-space-experience {
   display: grid;
@@ -645,50 +605,9 @@
   gap: var(--space-3);
 }
 
-.today-page .new-space-experience > .new-space-body {
-  margin: 0;
-}
-
-.new-space-wall {
-  position: relative;
-  display: grid;
-  place-items: center;
-  inline-size: 100%;
-  min-block-size: 9rem;
-  border-radius: var(--radius-content);
-  background: var(--color-surface-subtle);
-}
-
-.new-space-wall > span {
-  inline-size: 5.5rem;
-  block-size: 4.5rem;
-  border: 2px dashed var(--color-text-muted);
-  border-radius: var(--radius-medium);
-  opacity: 0.6;
-}
-
-.new-space-invite {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--touch-target-web);
-  color: var(--color-brand-text);
-  font: var(--font-action-label);
-  text-decoration: none;
-}
-
-.new-space-invite .eimir-icon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-
 @media (min-width: 840px) {
   .today-page .new-space-experience {
     justify-items: center;
-  }
-
-  .new-space-wall {
-    max-inline-size: 28rem;
   }
 }
 
@@ -702,7 +621,7 @@
 .today-content[data-motion-stage="playing"]:not([data-motion-stage-scope])
   > :not(.page-heading, :nth-child(-n + 2)) {
   --motion-stage-rise: 0.9rem;
-  animation: eimir-motion-root-rise calc(var(--duration-sequence-beat) * 2)
+  animation: eimir-motion-root-rise var(--duration-wir-content-rise)
     var(--easing-enter)
     var(--root-intro-delay, calc(var(--duration-stagger-item) * 0)) both;
 }
@@ -765,9 +684,11 @@
     scale var(--duration-feedback) var(--easing-standard);
 }
 
-.today-moment-link:hover .today-moment-figure {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-soft);
+@media (hover: hover) and (pointer: fine) {
+  .today-moment-link:hover .today-moment-figure {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-soft);
+  }
 }
 
 .today-moment-link:focus-visible {
@@ -847,9 +768,11 @@
   background: var(--color-surface-subtle);
 }
 
-.today-moment-link:hover .today-moment-text {
-  border-color: var(--color-border);
-  background: var(--color-surface);
+@media (hover: hover) and (pointer: fine) {
+  .today-moment-link:hover .today-moment-text {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
 }
 
 .today-moment-link:focus-visible .today-moment-text {
@@ -1017,9 +940,11 @@
     transform var(--duration-feedback) var(--easing-standard);
 }
 
-.today-living-action:hover {
-  filter: brightness(1.08);
-  transform: translateX(2px);
+@media (hover: hover) and (pointer: fine) {
+  .today-living-action:hover {
+    filter: brightness(1.08);
+    transform: translateX(2px);
+  }
 }
 
 .today-living-action:focus-visible {
@@ -1067,10 +992,17 @@
   overflow-wrap: anywhere;
 }
 
-.today-retrospective-dismiss:hover {
-  color: var(--color-brand-text);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+/* In a section header it ends at the same right edge as the other links. */
+.today-section-action .today-retrospective-dismiss {
+  padding-inline: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .today-retrospective-dismiss:hover {
+    color: var(--color-brand-text);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .today-retrospective-dismiss:focus-visible {
@@ -1207,8 +1139,10 @@
   );
   pointer-events: none;
 }
-.today-monthly-tile:hover {
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .today-monthly-tile:hover {
+    text-decoration: none;
+  }
 }
 .today-monthly-tile:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -1221,8 +1155,10 @@
   display: block;
   transition: transform var(--duration-transition) var(--easing-standard);
 }
-.today-monthly-tile:is(:hover, :active) .today-monthly-tile-media {
-  transform: scale(1.04);
+@media (hover: hover) and (pointer: fine) {
+  .today-monthly-tile:hover .today-monthly-tile-media {
+    transform: scale(1.04);
+  }
 }
 .today-monthly-tile-media .story-media-preview,
 .today-monthly-tile-media .story-media-skeleton,
@@ -1267,10 +1203,6 @@
     margin-bottom: var(--space-8);
   }
 
-  .today-section-moment {
-    margin-bottom: var(--space-10);
-  }
-
   .today-content:has(.today-section-living):has(.today-section-monthly) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1278,18 +1210,19 @@
     align-items: start;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly) > * {
+  /* The placements need no `:has()`: outside the grid they have no effect,
+     and a `:has()` before a combinator makes Chromium restyle whole subtrees
+     when an ancestor's `:has()` state is checked. */
+  .today-content > * {
     grid-column: 1 / -1;
     min-width: 0;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly)
-    > .today-section-living {
+  .today-content > .today-section-living {
     grid-column: 1 / 2;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly)
-    > .today-section-monthly {
+  .today-content > .today-section-monthly {
     grid-column: 2 / -1;
   }
 }
@@ -1341,7 +1274,7 @@
 }
 
 .today-module-placeholder[data-kind="pinned-collection"] {
-  min-height: 9rem;
+  min-height: 14rem;
 }
 
 .today-module-placeholder[data-kind="story-summary"] {
@@ -1349,11 +1282,12 @@
 }
 
 /* A module that only exists for live data eases in once when it replaces its
-   cached placeholder: Enter `rise` from the motion catalogue. */
+   cached placeholder, with Enter `module` like every module (Motion Contract
+   4.1). */
 .today-module-reveal {
-  --motion-enter-rise: var(--space-2);
-  animation: eimir-motion-enter-rise var(--duration-context) var(--easing-enter)
-    both;
+  --motion-enter-rise: var(--motion-module-rise);
+  animation: eimir-motion-enter-rise var(--duration-module-enter)
+    var(--easing-enter) both;
 }
 
 /*
@@ -1377,11 +1311,16 @@
     transition: none;
   }
 
-  .today-moment-link:hover .today-moment-figure,
-  .today-monthly-tile:is(:hover, :active) .today-monthly-tile-media,
-  .today-living-action:hover,
   .today-retrospective-photo {
     transform: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .today-moment-link:hover .today-moment-figure,
+    .today-monthly-tile:hover .today-monthly-tile-media,
+    .today-living-action:hover {
+      transform: none;
+    }
   }
 }
 
@@ -1408,54 +1347,10 @@
   margin-top: var(--space-4);
 }
 
-.today-activity-trace {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.today-activity-trace .activity-card-compact {
-  min-width: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.activity-card-compact .activity-card-target {
-  order: -1;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.activity-card-compact .activity-card-title {
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-
-.today-activity-trace > .activity-result-wrapper {
-  min-width: 0;
-  display: flex;
-}
-.today-activity-trace .today-recent-tile {
-  width: 100%;
-}
-.today-activity-trace .today-recent-tile-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .today-activity-trace > .activity-result-wrapper {
-    flex: 1 1 220px;
-    max-width: 18rem;
-  }
-}
-
 @media (min-width: 840px) {
   /* Keep tile widths consistent across modules with different item counts. */
   .today-agenda-row,
-  .today-agenda-list:has(> .today-agenda-row:nth-child(2)) > .today-agenda-row,
-  .today-activity-trace > .activity-result-wrapper {
+  .today-agenda-list:has(> .today-agenda-row:nth-child(2)) > .today-agenda-row {
     flex: 0 1 18rem;
   }
 }

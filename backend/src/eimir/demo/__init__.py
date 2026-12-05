@@ -40,6 +40,23 @@ def _ensure_pro_entitlement(session: Session, result: DemoSeedResult) -> None:
     )
 
 
+def _show_daily_quote(session: Session, result: DemoSeedResult) -> None:
+    """The demo presents the daily quote, which is hidden for a new couple by default."""
+    from eimir.dashboard import preferences
+
+    for account_id in (result.lea_id, result.alex_id):
+        preferences.set_module_preference(
+            session,
+            account_id=account_id,
+            space_id=result.space_id,
+            module_key=preferences.DashboardModuleKey.DAILY_QUOTE.value,
+            visible=True,
+            item_limit=None,
+            selected_collection_ids=None,
+            selected_collection_ids_changed=False,
+        )
+
+
 def _seed_plugin_examples(session: Session, result: DemoSeedResult) -> None:
     """Examples of plugin features (quote preferences, partner location; Decision 0017)."""
     from eimir.plugins.loader import loaded_plugins
@@ -64,6 +81,8 @@ def _ensure_product_examples(
         lea_id=result.lea_id,
         alex_id=result.alex_id,
     )
+    if result.created:
+        _show_daily_quote(session, result)
     _ensure_pro_entitlement(session, result)
     # After the Pro grant: the plugin examples use Pro capabilities.
     _seed_plugin_examples(session, result)

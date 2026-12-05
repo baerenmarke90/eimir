@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { ApiRuntimeProvider } from '../client/apiRuntimeContext';
-import { STORY_OURS_ROUTE } from '../client/routes';
+import { partnerLocationSettingsQueryKey } from '../client/partnerLocation';
+import {
+  PARTNER_LOCATION_MAP_ROUTE,
+  PARTNER_LOCATION_SETTINGS_ROUTE,
+  STORY_OURS_ROUTE,
+} from '../client/routes';
+import { spaceEntitlementQueryKey } from '../client/spaceEntitlement';
 import { ShellUtilitiesContext } from '../client/shellUtilities';
 import {
   closeSupportReport,
@@ -19,6 +19,7 @@ import {
 import de from '../i18n/locales/de';
 import games from '../i18n/locales/games';
 import navigation from '../i18n/locales/navigation';
+import partnerLocation from '../i18n/locales/partnerLocation';
 import relationshipReflections from '../i18n/locales/relationshipReflections';
 import supportReport from '../i18n/locales/supportReport';
 import { MoreOverviewPage } from './MoreOverviewPage';
@@ -50,7 +51,6 @@ describe('MoreOverviewPage', () => {
 
     expect(html).toContain('more-groups');
     expect(html).toContain('page-heading-root');
-    expect(html).not.toContain(`class="eyebrow">${de.more.eyebrow}`);
     expect(html).toContain(de.more.groups.personal);
     expect(html).toContain(de.more.groups.shared);
     expect(html).toContain(de.more.groups.utility);
@@ -67,7 +67,6 @@ describe('MoreOverviewPage', () => {
       '/more/places',
       '/games',
       '/more/notifications',
-      '/today/activity',
       '/more/settings',
     ]) {
       expect(html).toContain(`href="${href}"`);
@@ -109,14 +108,13 @@ describe('MoreOverviewPage', () => {
     expect(html.indexOf('href="/more/private"')).toBeLessThan(
       html.indexOf('href="/more/notifications"'),
     );
-    expect(html.indexOf('href="/more/settings"')).toBeLessThan(
-      html.indexOf('href="/today/activity"'),
-    );
+    // Activity and the notifications are one entry, Neues (one place).
+    expect(html).not.toContain('href="/today/activity"');
+    expect(html.split('href="/more/notifications"')).toHaveLength(2);
+    expect(html).toContain(`>${navigation.news}</strong>`);
     expect(html).toContain('Alex');
     expect(html).not.toContain('href="/more/private/notes"');
     expect(html).not.toContain('more-destination-description');
-    expect(html).not.toContain(de.more.intro);
-    expect(html).not.toContain(de.more.notifications.description);
 
     // The couple's own story overview leads the story group, ahead of the
     // media, chapter and year destinations.
@@ -143,7 +141,7 @@ describe('MoreOverviewPage', () => {
     const rowMatches = html.match(
       /class="more-destination(?: more-profile-destination)?"/g,
     );
-    expect(rowMatches).toHaveLength(12);
+    expect(rowMatches).toHaveLength(11);
     expect(html).toContain('more-profile-avatar');
     expect(html).toContain('person-identity-avatar-medium');
 
@@ -187,7 +185,7 @@ describe('MoreOverviewPage', () => {
       ).toBe('/search');
       expect(
         screen
-          .getByRole('link', { name: 'Benachrichtigungen, 3 ungelesen' })
+          .getByRole('link', { name: 'Neues, 3 ungelesen' })
           .getAttribute('href'),
       ).toBe('/more/notifications');
       expect(container.querySelector('.more-unread-count')?.textContent).toBe(
@@ -220,7 +218,7 @@ describe('MoreOverviewPage', () => {
       expect(container.querySelector('.more-unread-count')).toBeNull();
       expect(
         screen
-          .getByRole('link', { name: navigation.notifications })
+          .getByRole('link', { name: navigation.news })
           .getAttribute('href'),
       ).toBe('/more/notifications');
       unmount();
@@ -344,20 +342,13 @@ describe('help and feedback on More', () => {
   });
 });
 
-describe('account ID copy on More', () => {
-  const ACCOUNT_ID = '0195b3c1-7a4e-7c2f-9d11-3f5a6b7c8d9e';
-
-  function renderMore() {
+describe('account ID on More', () => {
+  it('offers no account ID control; the help form carries it', () => {
+    const ACCOUNT_ID = '0195b3c1-7a4e-7c2f-9d11-3f5a6b7c8d9e';
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     });
-    queryClient.setQueryData(['profile-identity', 'space-1', ACCOUNT_ID], {
-      accountId: ACCOUNT_ID,
-      displayName: 'Alex',
-      profileAttachmentId: null,
-      version: 1,
-    });
-    return render(
+    const { container, unmount } = render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
           <MoreOverviewPage
@@ -369,65 +360,117 @@ describe('account ID copy on More', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-  }
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
-  it('copies the ID without showing it, confirms quietly and returns to rest', async () => {
-    vi.useFakeTimers();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    const { container, unmount } = renderMore();
-    const action = container.querySelector('.more-account-id-action');
-    if (!(action instanceof HTMLButtonElement))
-      throw new Error('The account ID action is missing');
-
-    // The ID is a support aid: it sits below sign-out and is never displayed.
-    expect(action.textContent).toBe(de.more.accountId.copy);
-    expect(container.textContent).not.toContain(ACCOUNT_ID);
     expect(
-      container.querySelector('.more-account-actions .more-account-id'),
-    ).not.toBeNull();
-
-    await act(async () => {
-      fireEvent.click(action);
-    });
-
-    expect(writeText).toHaveBeenCalledWith(ACCOUNT_ID);
-    expect(action.textContent).toBe(de.more.accountId.copied);
-    expect(screen.getByRole('status').textContent).toBe(
-      de.more.accountId.copied,
-    );
+      container.querySelectorAll('.more-account-actions button'),
+    ).toHaveLength(0);
+    expect(
+      screen.queryByRole('button', {
+        name: supportReport.accountId.copyLabel,
+      }),
+    ).toBeNull();
     expect(container.textContent).not.toContain(ACCOUNT_ID);
-
-    act(() => {
-      vi.advanceTimersByTime(2400);
-    });
-    expect(action.textContent).toBe(de.more.accountId.copy);
-    expect(screen.getByRole('status').textContent).toBe('');
     unmount();
   });
 
-  it('shows the ID to select by hand only when the device cannot copy', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
-    const { container, unmount } = renderMore();
-    const action = screen.getByRole('button', {
-      name: de.more.accountId.copy,
+  describe('where-we-are entry (PO 2026-12-05)', () => {
+    function renderWith({
+      state,
+      available = true,
+      pro,
+    }: {
+      state?: 'ACTIVE' | 'OFF';
+      available?: boolean;
+      pro?: boolean;
+    }) {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      if (state) {
+        queryClient.setQueryData(
+          partnerLocationSettingsQueryKey('account-1', 'space-1'),
+          {
+            available,
+            level: state === 'ACTIVE' ? 'DISTANCE_AND_MAP' : 'OFF',
+            precision: 'APPROXIMATE',
+            state,
+            indefinite: true,
+            expiresAt: null,
+            generation: 1,
+            lastPublishedAt: null,
+          },
+        );
+      }
+      if (pro !== undefined) {
+        queryClient.setQueryData(
+          spaceEntitlementQueryKey('account-1', 'space-1'),
+          {
+            spaceId: 'space-1',
+            tier: pro ? 'PREMIUM' : 'FREE',
+            status: 'ACTIVE',
+            effectiveUntil: null,
+            isInGracePeriod: false,
+            capabilities: pro ? ['core', 'presence.location'] : ['core'],
+          },
+        );
+      }
+      return renderToStaticMarkup(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <MoreOverviewPage
+              apiBaseUrl="http://api.example.test"
+              accessToken="test-token"
+              account={{ id: 'account-1', displayName: 'Alex' }}
+              spaceId="space-1"
+            />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    }
+
+    it('opens the map right after Places while the viewer shares', () => {
+      const html = renderWith({ state: 'ACTIVE', pro: true });
+      const places = html.indexOf('href="/more/places"');
+      const map = html.indexOf(`href="${PARTNER_LOCATION_MAP_ROUTE}"`);
+      expect(map).toBeGreaterThan(places);
+      expect(map).toBeLessThan(html.indexOf('href="/more/people"'));
+      const row = html.slice(map, html.indexOf('</a>', map));
+      expect(row).toContain(partnerLocation.mapTitle);
+      expect(row).toContain(de.more.subtitles.whereWeAre);
+      expect(html).not.toContain(`href="${PARTNER_LOCATION_SETTINGS_ROUTE}"`);
     });
 
-    await act(async () => {
-      fireEvent.click(action);
+    it('leads to the sharing setup while nothing is shared', () => {
+      const html = renderWith({ state: 'OFF', pro: true });
+      expect(html).not.toContain(`href="${PARTNER_LOCATION_MAP_ROUTE}"`);
+      const setup = html.indexOf(`href="${PARTNER_LOCATION_SETTINGS_ROUTE}"`);
+      expect(setup).toBeGreaterThan(html.indexOf('href="/more/places"'));
+      const row = html.slice(setup, html.indexOf('</a>', setup));
+      expect(row).toContain(partnerLocation.mapTitle);
+      expect(row).toContain(de.more.subtitles.whereWeAreSetUp);
+      expect(row).toContain(
+        `class="more-destination-badge">${partnerLocation.pro}`,
+      );
     });
 
-    const fallback = screen.getByRole('alert');
-    expect(fallback.textContent).toContain(de.more.accountId.failed);
-    expect(fallback.querySelector('code')?.textContent).toBe(ACCOUNT_ID);
-    expect(
-      container.querySelector('.more-account-id-action')?.textContent,
-    ).toBe(de.more.accountId.copy);
-    unmount();
+    it('leads a stored share without Pro to the setup, where Stop stays', () => {
+      const html = renderWith({
+        state: 'ACTIVE',
+        available: false,
+        pro: false,
+      });
+      expect(html).not.toContain(`href="${PARTNER_LOCATION_MAP_ROUTE}"`);
+      expect(html).toContain(`href="${PARTNER_LOCATION_SETTINGS_ROUTE}"`);
+    });
+
+    it('stays away while the feature is not offered or not yet known', () => {
+      for (const html of [
+        renderWith({}),
+        renderWith({ state: 'OFF', available: false, pro: true }),
+      ]) {
+        expect(html).not.toContain(partnerLocation.mapTitle);
+        expect(html).not.toContain(`href="${PARTNER_LOCATION_MAP_ROUTE}"`);
+        expect(html).not.toContain(`href="${PARTNER_LOCATION_SETTINGS_ROUTE}"`);
+      }
+    });
   });
 });

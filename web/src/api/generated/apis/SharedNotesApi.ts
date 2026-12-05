@@ -19,6 +19,11 @@ import {
     ProblemDetailsToJSON,
 } from '../models/ProblemDetails';
 import {
+    type SharedNoteCheckbox,
+    SharedNoteCheckboxFromJSON,
+    SharedNoteCheckboxToJSON,
+} from '../models/SharedNoteCheckbox';
+import {
     type SharedNoteCreate,
     SharedNoteCreateFromJSON,
     SharedNoteCreateToJSON,
@@ -38,6 +43,11 @@ import {
     SharedNotePresentationFromJSON,
     SharedNotePresentationToJSON,
 } from '../models/SharedNotePresentation';
+import {
+    type SharedNoteTrash,
+    SharedNoteTrashFromJSON,
+    SharedNoteTrashToJSON,
+} from '../models/SharedNoteTrash';
 import {
     type SharedNoteUpdate,
     SharedNoteUpdateFromJSON,
@@ -60,12 +70,28 @@ export interface GetSharedNoteRequest {
     spaceId: string;
 }
 
+export interface ListSharedNoteTrashRequest {
+    spaceId: string;
+}
+
 export interface ListSharedNotesRequest {
     spaceId: string;
     cursor?: string | null;
     limit?: number;
     pinned?: boolean | null;
     ids?: Array<string> | null;
+}
+
+export interface RestoreSharedNoteRequest {
+    sharedNoteId: string;
+    spaceId: string;
+}
+
+export interface SetSharedNoteCheckboxRequest {
+    sharedNoteId: string;
+    checkboxId: string;
+    spaceId: string;
+    sharedNoteCheckbox: SharedNoteCheckbox;
 }
 
 export interface SetSharedNotePresentationRequest {
@@ -258,6 +284,51 @@ export class SharedNotesApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for listSharedNoteTrash without sending the request
+     */
+    async listSharedNoteTrashRequestOpts(requestParameters: ListSharedNoteTrashRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling listSharedNoteTrash().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/shared-notes/trash`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * List Shared Note Trash
+     */
+    async listSharedNoteTrashRaw(requestParameters: ListSharedNoteTrashRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SharedNoteTrash>> {
+        const requestOptions = await this.listSharedNoteTrashRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SharedNoteTrashFromJSON(jsonValue));
+    }
+
+    /**
+     * List Shared Note Trash
+     */
+    async listSharedNoteTrash(requestParameters: ListSharedNoteTrashRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SharedNoteTrash> {
+        const response = await this.listSharedNoteTrashRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for listSharedNotes without sending the request
      */
     async listSharedNotesRequestOpts(requestParameters: ListSharedNotesRequest): Promise<runtime.RequestOpts> {
@@ -315,6 +386,130 @@ export class SharedNotesApi extends runtime.BaseAPI {
      */
     async listSharedNotes(requestParameters: ListSharedNotesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SharedNotePage> {
         const response = await this.listSharedNotesRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for restoreSharedNote without sending the request
+     */
+    async restoreSharedNoteRequestOpts(requestParameters: RestoreSharedNoteRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['sharedNoteId'] == null) {
+            throw new runtime.RequiredError(
+                'sharedNoteId',
+                'Required parameter "sharedNoteId" was null or undefined when calling restoreSharedNote().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling restoreSharedNote().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/restore`;
+        urlPath = urlPath.replace('{sharedNoteId}', encodeURIComponent(String(requestParameters['sharedNoteId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Restore Shared Note
+     */
+    async restoreSharedNoteRaw(requestParameters: RestoreSharedNoteRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SharedNoteDetail>> {
+        const requestOptions = await this.restoreSharedNoteRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SharedNoteDetailFromJSON(jsonValue));
+    }
+
+    /**
+     * Restore Shared Note
+     */
+    async restoreSharedNote(requestParameters: RestoreSharedNoteRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SharedNoteDetail> {
+        const response = await this.restoreSharedNoteRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for setSharedNoteCheckbox without sending the request
+     */
+    async setSharedNoteCheckboxRequestOpts(requestParameters: SetSharedNoteCheckboxRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['sharedNoteId'] == null) {
+            throw new runtime.RequiredError(
+                'sharedNoteId',
+                'Required parameter "sharedNoteId" was null or undefined when calling setSharedNoteCheckbox().'
+            );
+        }
+
+        if (requestParameters['checkboxId'] == null) {
+            throw new runtime.RequiredError(
+                'checkboxId',
+                'Required parameter "checkboxId" was null or undefined when calling setSharedNoteCheckbox().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling setSharedNoteCheckbox().'
+            );
+        }
+
+        if (requestParameters['sharedNoteCheckbox'] == null) {
+            throw new runtime.RequiredError(
+                'sharedNoteCheckbox',
+                'Required parameter "sharedNoteCheckbox" was null or undefined when calling setSharedNoteCheckbox().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/checkboxes/{checkboxId}`;
+        urlPath = urlPath.replace('{sharedNoteId}', encodeURIComponent(String(requestParameters['sharedNoteId'])));
+        urlPath = urlPath.replace('{checkboxId}', encodeURIComponent(String(requestParameters['checkboxId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+            body: SharedNoteCheckboxToJSON(requestParameters['sharedNoteCheckbox']),
+        };
+    }
+
+    /**
+     * Set Shared Note Checkbox
+     */
+    async setSharedNoteCheckboxRaw(requestParameters: SetSharedNoteCheckboxRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SharedNoteDetail>> {
+        const requestOptions = await this.setSharedNoteCheckboxRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SharedNoteDetailFromJSON(jsonValue));
+    }
+
+    /**
+     * Set Shared Note Checkbox
+     */
+    async setSharedNoteCheckbox(requestParameters: SetSharedNoteCheckboxRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SharedNoteDetail> {
+        const response = await this.setSharedNoteCheckboxRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

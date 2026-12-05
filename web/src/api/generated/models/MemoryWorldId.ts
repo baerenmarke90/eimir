@@ -31,7 +31,9 @@ export const MemoryWorldId = {
     album: 'album',
     scratch: 'scratch',
     mochi: 'mochi',
-    stars: 'stars'
+    stars: 'stars',
+    post: 'post',
+    jar: 'jar'
 } as const;
 export type MemoryWorldId = typeof MemoryWorldId[keyof typeof MemoryWorldId];
 

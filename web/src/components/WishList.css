@@ -1,0 +1,230 @@
+/* Planning > Wishes: one calm surface per group; the wish leads every row. */
+.planen-wish-groups {
+  /* The motif keeps its size with large text, so the words keep their room. */
+  --wish-tile: clamp(2.5rem, 13vw, 2.9rem);
+  --wish-row-space: min(var(--space-4), 4.2vw);
+  --wish-row-text: calc(2 * var(--wish-row-space) + var(--wish-tile));
+}
+
+.wish-surface {
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--radius-large);
+  background: var(--color-surface-panel);
+  box-shadow: var(--shadow-soft);
+}
+
+.wish-surface > li + li {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.planen-wish-link {
+  display: flex;
+  align-items: center;
+  gap: var(--wish-row-space);
+  min-block-size: 4.25rem;
+  padding: var(--space-3) var(--wish-row-space);
+  color: inherit;
+  text-decoration: none;
+}
+
+.planen-wish-link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+  border-radius: var(--radius-large);
+}
+
+.planen-wish-copy {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.planen-wish-copy > strong {
+  color: var(--color-text);
+  font: var(--font-section-heading);
+  font-size: 1.125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.planen-wish-copy > small {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.planen-wish-journey-card {
+  min-inline-size: 0;
+}
+
+.planen-wish-year {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.planen-wish-year > h2 {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  font-weight: 700;
+}
+
+/* The date of a planned wish and the picture of a completed one. */
+.wish-date,
+.wish-picture {
+  display: grid;
+  flex: none;
+  inline-size: var(--wish-tile);
+  min-block-size: var(--wish-tile);
+  place-items: center;
+  border-radius: var(--radius-medium);
+  background: var(--color-brand-surface);
+  color: var(--color-brand-text);
+}
+
+.wish-date {
+  align-content: center;
+  padding-block: var(--space-1);
+  color: var(--color-text);
+  line-height: 1.1;
+  text-align: center;
+}
+
+.wish-date > b {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+
+.wish-date > span {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.wish-picture {
+  block-size: var(--wish-tile);
+}
+
+.wish-picture svg {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+
+/* One row of tags; the rest is a swipe away instead of a second line. */
+.wish-tags {
+  display: flex;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0 calc(var(--page-gutter) * -1);
+  padding: var(--space-1) var(--page-gutter);
+  overflow-x: auto;
+  border: 0;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--page-gutter);
+  scrollbar-width: none;
+}
+
+.wish-tags > button {
+  flex: none;
+  min-block-size: var(--touch-target-web);
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-panel);
+  box-shadow: none;
+  color: var(--color-text);
+  font: var(--font-supporting-copy);
+  font-weight: 600;
+}
+
+.wish-tags > button[aria-pressed="true"] {
+  background: var(--color-brand-strong);
+  color: var(--color-on-accent);
+}
+
+.wish-tags > button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The menu ends the status row; the search rests beside it. While the search
+   is unfolded it takes the top of the panel and the row moves below it. */
+.wish-sort {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+}
+
+.planen-panel:has(> .planen-search:not(.is-closing)) > .wish-sort {
+  translate: 0 calc(var(--touch-target-web) + var(--space-4));
+}
+
+.planen-panel:has(> .wish-sort) > .planen-search-toggle {
+  right: calc(var(--touch-target-web) + var(--space-1));
+}
+
+.planen-panel:has(> .wish-sort) > .planen-status-scope {
+  padding-inline-end: calc(var(--touch-target-web) + var(--space-1));
+}
+
+.planen-panel:has(> .wish-sort):has(> .planen-search-toggle)
+  > .planen-status-scope {
+  padding-inline-end: calc(2 * var(--touch-target-web) + var(--space-2));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .planen-panel > .wish-sort {
+    transition: translate var(--duration-context) var(--easing-standard);
+  }
+}
+
+/* All three scopes keep one line beside the two controls, and none of them
+   moves under the finger when the menu comes or goes. */
+.planen-panel.planen-panel-wishes > .planen-status-scope {
+  gap: var(--space-1);
+}
+
+.planen-panel.planen-panel-wishes > .planen-status-scope > button {
+  padding-inline: min(var(--space-3), 2.2vw);
+}
+
+/* Feedback under the finger; the rows themselves never move. */
+@media (hover: hover) and (pointer: fine) {
+  .planen-wish-link:hover,
+  .wish-selection-entry:hover {
+    background: var(--color-surface-raised);
+  }
+}
+
+/* The filter symbol beside the search (#2593): the count of active quick-fact
+   filters sits on its edge, like a notification mark. */
+.wish-filter-trigger {
+  position: relative;
+}
+
+.wish-filter-trigger .eimir-icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.wish-filter-count {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-1));
+  inset-inline-end: calc(-1 * var(--space-1));
+  min-inline-size: 1.15rem;
+  block-size: 1.15rem;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-action-emphasis);
+  color: var(--color-on-action-emphasis);
+  font: var(--font-supporting-copy);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+}

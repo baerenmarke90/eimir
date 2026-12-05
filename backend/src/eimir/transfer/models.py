@@ -153,6 +153,9 @@ class TransferSkippedVideo(IdMixin, TimestampMixin, Base):
     heart_moment_id: Mapped[UUID | None] = mapped_column(
         postgresql.UUID(as_uuid=True), ForeignKey("heart_moments.id", ondelete="CASCADE")
     )
+    milestone_id: Mapped[UUID | None] = mapped_column(
+        postgresql.UUID(as_uuid=True), ForeignKey("milestones.id", ondelete="CASCADE")
+    )
     owner_id: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
         ForeignKey("accounts.id", ondelete="CASCADE"),
@@ -175,7 +178,9 @@ class TransferSkippedVideo(IdMixin, TimestampMixin, Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
 
     __table_args__ = (
-        CheckConstraint("(memory_id IS NULL) <> (heart_moment_id IS NULL)", name="one_parent"),
+        CheckConstraint(
+            "num_nonnulls(memory_id, heart_moment_id, milestone_id) = 1", name="one_parent"
+        ),
         CheckConstraint("size > 0", name="size_is_positive"),
         CheckConstraint("position >= 0", name="position_is_non_negative"),
         CheckConstraint("char_length(checksum) = 64", name="checksum_is_sha256"),
@@ -195,5 +200,12 @@ class TransferSkippedVideo(IdMixin, TimestampMixin, Base):
             "source_attachment_id",
             unique=True,
             postgresql_where=text("heart_moment_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_transfer_skipped_videos_milestone_source",
+            "milestone_id",
+            "source_attachment_id",
+            unique=True,
+            postgresql_where=text("milestone_id IS NOT NULL"),
         ),
     )

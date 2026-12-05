@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import type { LocationPrecision } from '../client/approximateLocation';
 import { isClientOnline } from '../client/connectivity';
 import {
   DEFAULT_SHARING_DURATION,
   hasStoredSharing,
+  measuresHere,
   partnerLocationOnboardingKey,
+  readPartnerLocationSettings,
   rememberPartnerLocationOnboardingAnswer,
   type SharedLevel,
   type SharingDuration,
@@ -15,7 +18,8 @@ import {
   usePartnerName,
   wasPartnerLocationOnboardingAnswered,
 } from '../client/partnerLocation';
-import { usePartnerNickname } from '../client/partnerNickname';
+import { isSameSharing } from '../client/partnerLocationStatus';
+import { usePartnerLabel, usePartnerNickname } from '../client/partnerNickname';
 import { useDocumentLeaveBlocked } from '../client/useDocumentLeaveGuard';
 import { useTranslation } from '../i18n';
 import {
@@ -25,6 +29,7 @@ import {
   PrecisionChoice,
   sharedSnackbar,
   shareWithPermission,
+  type WriteCheck,
 } from './PartnerLocationControls';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import './PartnerLocation.css';
@@ -76,6 +81,7 @@ export function PartnerLocationOnboarding({
   });
   const settings = settingsQuery.data;
   const { relationshipLabel } = usePartnerNickname();
+  const partnerLabel = usePartnerLabel();
   const partnerInfo = usePartnerName({
     ...owner,
     enabled: open || settings?.available === true,
@@ -84,9 +90,9 @@ export function PartnerLocationOnboarding({
     ? relationshipLabel(
         partnerInfo.id,
         partnerInfo.name ?? '',
-        t('partnerLocation.partnerFallback'),
+        partnerLabel || t('partnerLocation.partnerFallback'),
       )
-    : t('partnerLocation.partnerFallback');
+    : partnerLabel || t('partnerLocation.partnerFallback');
 
   useEffect(() => {
     if (answered || open || !ready || blocked || !settings) return;
@@ -120,8 +126,21 @@ export function PartnerLocationOnboarding({
     setOpen(false);
   }
 
+  async function checkCurrent(
+    shown: PartnerLocationSettingsView,
+  ): Promise<WriteCheck> {
+    try {
+      const latest = await readPartnerLocationSettings(api, spaceId);
+      if (isSameSharing(shown, latest)) return 'ready';
+      writes.store(latest);
+      return 'changed';
+    } catch {
+      return 'failed';
+    }
+  }
+
   async function share() {
-    if (busy) return;
+    if (busy || !settings) return;
     if (!isClientOnline()) {
       setMessage(t('partnerLocation.onboardingOffline'));
       return;
@@ -138,9 +157,16 @@ export function PartnerLocationOnboarding({
         level,
         duration,
         precision,
+        measures: measuresHere(settings),
+        shown: settings,
+        beforeAsk: () => checkCurrent(settings),
+        beforeWrite: () => checkCurrent(settings),
       });
       if (outcome === 'permission') {
         setMessage(t('partnerLocation.permissionNeeded'));
+      } else if (outcome === 'changed' || outcome === 'cancelled') {
+        // Decided on another device meanwhile; that choice stays.
+        setOpen(false);
       } else if (outcome === 'failed') {
         setMessage(t('partnerLocation.writeFailed'));
       } else {

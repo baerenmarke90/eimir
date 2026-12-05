@@ -62,6 +62,18 @@ button.add-action:disabled {
   display: none;
 }
 
+/* The round form of the entry line; its label is the accessible name. */
+button.add-action[data-icon-only] {
+  flex: none;
+  inline-size: var(--touch-target-comfortable);
+  block-size: var(--touch-target-comfortable);
+  padding: 0;
+}
+
+.add-action[data-icon-only] > .add-action-label {
+  display: none;
+}
+
 @media (max-width: 839px) {
   .page-heading
     > .page-heading-action:has(
@@ -119,7 +131,9 @@ button.add-action:disabled {
   :is(button, a).add-action[data-floating-create] {
     transition:
       opacity var(--duration-transition) var(--easing-standard),
-      translate var(--duration-context) var(--easing-standard);
+      translate var(--duration-transition) var(--easing-standard),
+      scale var(--duration-feedback) var(--easing-standard),
+      filter var(--duration-feedback) var(--easing-standard);
   }
 
   :root[data-floating-create-tucked]

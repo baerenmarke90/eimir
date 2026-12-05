@@ -77,13 +77,15 @@ def test_story_is_the_default_and_story_and_stack_are_free() -> None:
         "scratch",
         "mochi",
         "stars",
+        "post",
+        "jar",
     }
 
 
 def test_read_defaults_to_story_and_never_creates_a_row(client, session, couple) -> None:
     initial = client.get(path(couple), headers=couple["a"])
     assert initial.status_code == 200
-    assert initial.json() == {"worldId": "story", "version": 0}
+    assert initial.json() == {"worldId": "story", "followsDesign": True, "version": 0}
     assert initial.headers["Cache-Control"] == "private, no-store"
     assert initial.headers["ETag"]
     assert session.scalar(select(func.count()).select_from(AppIconPreference)) == 0
@@ -97,7 +99,7 @@ def test_free_worlds_are_saved_without_pro_and_stored_explicitly(client, session
         json={"worldId": "stack"},
     )
     assert stack.status_code == 200
-    assert stack.json() == {"worldId": "stack", "version": 1}
+    assert stack.json() == {"worldId": "stack", "followsDesign": False, "version": 1}
     assert stack.headers["ETag"] != initial.headers["ETag"]
     assert stack.headers["Cache-Control"] == "private, no-store"
     story = client.patch(
@@ -106,7 +108,7 @@ def test_free_worlds_are_saved_without_pro_and_stored_explicitly(client, session
         json={"worldId": "story"},
     )
     assert story.status_code == 200
-    assert story.json() == {"worldId": "story", "version": 2}
+    assert story.json() == {"worldId": "story", "followsDesign": False, "version": 2}
     assert session.scalars(select(AppIconPreference.memory_world)).all() == ["story"]
 
 
@@ -124,10 +126,11 @@ def test_every_alternative_world_is_pro_for_both_partners(
     grant(session, couple)
     saved = client.patch(path(couple), headers=headers, json={"worldId": world_id.value})
     assert saved.status_code == 200
-    assert saved.json() == {"worldId": world_id.value, "version": 1}
+    assert saved.json() == {"worldId": world_id.value, "followsDesign": False, "version": 1}
     # The partner's choice is never visible or affected.
     assert client.get(path(couple), headers=couple["a"]).json() == {
         "worldId": "story",
+        "followsDesign": True,
         "version": 0,
     }
 
@@ -204,7 +207,6 @@ def test_membership_owner_scope_invalid_ids_and_required_concurrency(
     for body in (
         {"worldId": "unknown"},
         {"worldId": "Story"},
-        {"worldId": None},
         {"worldId": "https://example.test/world"},
         {},
     ):
@@ -261,7 +263,7 @@ def test_world_shares_the_appearance_token_without_overwriting_other_choices(
         json={"worldId": "crate"},
     )
     assert world.status_code == 200
-    assert world.json() == {"worldId": "crate", "version": 2}
+    assert world.json() == {"worldId": "crate", "followsDesign": False, "version": 2}
     assert client.get(icon_path, headers=couple["a"]).json()["iconId"] == "sage"
     colours = client.patch(
         colours_path,
@@ -271,6 +273,7 @@ def test_world_shares_the_appearance_token_without_overwriting_other_choices(
     assert colours.status_code == 200
     assert client.get(world_path, headers=couple["a"]).json() == {
         "worldId": "crate",
+        "followsDesign": False,
         "version": 3,
     }
 
@@ -289,14 +292,14 @@ def test_a_world_unknown_to_this_installation_resolves_to_story_and_can_be_repla
     session.flush()
     current = client.get(path(couple), headers=couple["a"])
     assert current.status_code == 200
-    assert current.json() == {"worldId": "story", "version": 1}
+    assert current.json() == {"worldId": "story", "followsDesign": True, "version": 1}
     saved = client.patch(
         path(couple),
         headers={**couple["a"], "If-Match": current.headers["ETag"]},
         json={"worldId": "stack"},
     )
     assert saved.status_code == 200
-    assert saved.json() == {"worldId": "stack", "version": 2}
+    assert saved.json() == {"worldId": "stack", "followsDesign": False, "version": 2}
     assert session.scalars(select(AppIconPreference.memory_world)).all() == ["stack"]
 
 

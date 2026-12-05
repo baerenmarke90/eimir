@@ -1,0 +1,237 @@
+/* Settings > Shared features: two groups of rows, one tap target each. */
+.shared-features {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  inline-size: 100%;
+  max-inline-size: 40rem;
+}
+.shared-features-intro,
+.shared-features-conflict {
+  margin: 0;
+  font: var(--font-supporting-copy);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.shared-features-conflict {
+  color: var(--color-text);
+}
+.shared-features h2 {
+  margin: 0 0 var(--space-2);
+  font: var(--font-action-label);
+  color: var(--color-text-secondary);
+}
+
+.shared-feature-list {
+  container: shared-features / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  overflow: hidden;
+  border-radius: var(--radius-large);
+  background: var(--color-surface-raised);
+}
+.shared-feature {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--space-16);
+  padding: var(--space-2) var(--space-4);
+}
+.shared-feature + .shared-feature {
+  border-block-start: var(--border-divider-width) solid
+    var(--color-border-subtle);
+}
+.shared-feature > svg {
+  flex: 0 0 var(--space-6);
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  color: var(--color-link-text);
+}
+.shared-feature > .shared-feature-choose + svg {
+  color: var(--color-text-secondary);
+}
+.shared-feature > .preference-switch-row {
+  flex: 1;
+}
+/* The whole row answers, not only its switch. */
+.shared-feature .preference-switch-control::after,
+.shared-feature-choose::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.shared-feature-copy {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.shared-feature-copy > strong {
+  font-weight: 600;
+}
+.shared-feature-copy > span {
+  font: var(--font-supporting-copy);
+  color: var(--color-text-secondary);
+}
+.shared-feature-state {
+  color: var(--color-text-secondary);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.shared-feature-choose {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--space-12);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+.shared-feature-choose:focus-visible {
+  outline: none;
+}
+.shared-feature:has(> .shared-feature-choose:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+  border-radius: var(--radius-large);
+}
+/* ---------- a suggestion of the partner ---------- */
+.shared-features h2:focus {
+  outline: none;
+}
+.shared-feature-ask {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.shared-feature-ask > .shared-feature-state {
+  font-weight: 400;
+}
+.shared-feature-copy > .shared-feature-suggested {
+  color: var(--color-link-text);
+}
+.shared-feature-send {
+  inline-size: 100%;
+}
+.shared-suggestion {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-shared-surface);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.shared-suggestion p {
+  margin: 0;
+}
+.shared-suggestion-lead {
+  font: var(--font-supporting-copy);
+}
+.shared-suggestion-line {
+  font: var(--font-section-heading);
+  font-family: var(--font-display);
+}
+.shared-suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+.shared-suggestion-actions > button {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+.shared-suggestion-quiet {
+  justify-self: start;
+  min-block-size: var(--touch-target-web);
+  padding: 0;
+  color: var(--color-text);
+  text-decoration: underline;
+  hyphens: auto;
+}
+.shared-suggestion-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.shared-suggestion-head > div {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--space-1);
+}
+.shared-suggestion-face {
+  display: grid;
+  flex: 0 0 var(--space-12);
+  inline-size: var(--space-12);
+  block-size: var(--space-12);
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-brand-text);
+  font: var(--font-action-label);
+}
+
+/* A filter or scale on the button would confine the row-wide target to it, so
+   the row itself answers hover and press. */
+.shared-feature
+  :is(.preference-switch-control, .shared-feature-choose):is(
+    :active,
+    :disabled,
+    [data-control-pressed]
+  ) {
+  scale: none;
+  filter: none;
+  background: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shared-feature
+    :is(.preference-switch-control, .shared-feature-choose):hover {
+    scale: none;
+    filter: none;
+    background: none;
+  }
+}
+.shared-feature:has(button:active:not(:disabled)) {
+  background: var(--color-surface-subtle);
+}
+
+/* Large text: the words get the full width, the switch goes below them. */
+@container shared-features (max-width: 16rem) {
+  .shared-feature,
+  .shared-feature > .preference-switch-row {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  .shared-feature > .preference-switch-row {
+    flex-basis: 100%;
+  }
+  .shared-feature .preference-switch-copy,
+  .shared-feature .shared-feature-ask > .shared-feature-copy,
+  .shared-feature > .shared-feature-copy {
+    flex-basis: 100%;
+    hyphens: auto;
+  }
+  .shared-feature > .shared-feature-ask {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  .shared-feature > .shared-feature-ask + svg {
+    display: none;
+  }
+  .shared-feature > .shared-feature-choose {
+    hyphens: auto;
+  }
+}

@@ -2,24 +2,18 @@ const appIcon = {
   title: 'App-Icon',
   intro: 'Ein kleines Detail, das zu dir passt.',
   colorMode: 'Farbmodus',
-  all: 'Alle Icons ansehen',
-  current: 'Deine Auswahl',
   choices: 'Dein App-Icon auswählen',
   close: 'Icon-Auswahl schließen',
   free: 'Standard',
   pro: 'Pro',
   proIntro: '10 zusätzliche Icons mit eimir. Pro.',
-  personal: 'Nur für dich – dein Partner wählt sein eigenes Icon.',
   preview: 'Vorschau: {{name}}',
   choose: '{{name}} auswählen',
   selected: 'Ausgewählt',
   discover: 'eimir. Pro ansehen',
   loading: 'Deine Auswahl wird geladen …',
   proLoading: 'Pro wird geprüft …',
-  saving: 'Wird gespeichert …',
   saved: 'Auswahl gespeichert.',
-  browser:
-    'Deine Auswahl gilt im Browser. Das Icon auf deinem Startbildschirm bleibt vorerst gleich.',
   nativePending: 'Dein Startbildschirm-Icon wird eingestellt …',
   nativeApplied:
     'Gespeichert. Das neue Icon erscheint auf dem Startbildschirm, sobald du die App verlässt.',
@@ -37,7 +31,6 @@ const appIcon = {
     'Deine Auswahl wurde inzwischen geändert. Lade den aktuellen Stand, bevor du erneut speicherst.',
   denied:
     'Für dieses Icon brauchst du eimir. Pro. Deine bisherige Auswahl bleibt erhalten.',
-  retry: 'Erneut versuchen',
   reload: 'Aktuelle Auswahl laden',
   names: {
     original: 'Original',

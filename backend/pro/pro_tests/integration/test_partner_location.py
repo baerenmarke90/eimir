@@ -166,6 +166,8 @@ def test_defaults_are_off_and_only_stopping_is_free(client, session: Session, co
         "expiresAt": None,
         "generation": 0,
         "lastPublishedAt": None,
+        "positionSource": "NONE",
+        "positionDeviceName": None,
     }
     denied = client.put(
         f"{base}/settings",

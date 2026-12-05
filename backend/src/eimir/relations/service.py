@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from eimir.authorization import (
     AuthorizationContext,
     PrivacyClass,
+    PrivateResource,
     PrivateResourceMixin,
     require_editable_locked,
     require_readable,
@@ -44,19 +45,24 @@ from eimir.db.base import Base
 from eimir.db.locks import lock_subject
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.outbox import service as outbox_service
 from eimir.places.models import Place
+from eimir.plans import resting
 from eimir.plans.models import Plan
 from eimir.relations.models import (
     ChapterHeartMoment,
     ChapterMemory,
     ChapterMilestone,
     HeartMomentPlan,
+    HeartMomentWish,
     MemoryPlan,
     MemoryWish,
     MilestonePlan,
+    MilestoneWish,
+    PersonHeartMoment,
     PlaceHeartMoment,
     PlaceMemory,
     PlaceMilestone,
@@ -203,7 +209,39 @@ MILESTONE_PLANS = RelationKind(
     linked_event=EventType.MILESTONE_PLAN_LINKED,
     unlinked_event=EventType.MILESTONE_PLAN_UNLINKED,
 )
-STORY_PLANNING_KINDS = (MEMORY_PLANS, MEMORY_WISHES, HEART_MOMENT_PLANS, MILESTONE_PLANS)
+HEART_MOMENT_WISHES = RelationKind(
+    slug="wishes",
+    relation=HeartMomentWish,
+    parent=HeartMoment,
+    parent_column="heart_moment_id",
+    subject_type="heart_moment_relation",
+    target=Wish,
+    target_column="wish_id",
+    event_target_type="WISH",
+    linked_event=EventType.HEART_MOMENT_WISH_LINKED,
+    unlinked_event=EventType.HEART_MOMENT_WISH_UNLINKED,
+    shared_parent_only=True,
+)
+MILESTONE_WISHES = RelationKind(
+    slug="wishes",
+    relation=MilestoneWish,
+    parent=Milestone,
+    parent_column="milestone_id",
+    subject_type="milestone_relation",
+    target=Wish,
+    target_column="wish_id",
+    event_target_type="WISH",
+    linked_event=EventType.MILESTONE_WISH_LINKED,
+    unlinked_event=EventType.MILESTONE_WISH_UNLINKED,
+)
+STORY_PLANNING_KINDS = (
+    MEMORY_PLANS,
+    MEMORY_WISHES,
+    HEART_MOMENT_PLANS,
+    HEART_MOMENT_WISHES,
+    MILESTONE_PLANS,
+    MILESTONE_WISHES,
+)
 
 
 PLACE_MEMORIES = RelationKind(
@@ -309,6 +347,11 @@ def kind_for(slug: str) -> RelationKind:
     return _kind_for(slug, _PLACE_BY_SLUG)
 
 
+def place_kind_of(moment: PrivateResourceMixin) -> RelationKind:
+    """The Place relation of a moment, whichever kind it is."""
+    return next(kind for kind in PLACE_RELATION_KINDS if isinstance(moment, kind.target))
+
+
 def chapter_kind_for(slug: str) -> RelationKind:
     """Resolve a Chapter relation route segment."""
     return _kind_for(slug, _CHAPTER_BY_SLUG)
@@ -361,6 +404,25 @@ def _require_relatable_target(
     return cast("RelatableTarget", found)
 
 
+def _ensure_memories_visible(
+    session: Session,
+    context: AuthorizationContext,
+    kind: RelationKind,
+    parent_id: UUID,
+    target_id: UUID,
+) -> None:
+    """A link to or from a Moment an open game hides waits for the reveal (#2483)."""
+    concealment.ensure_visible(
+        session,
+        context,
+        *(
+            identifier
+            for model, identifier in ((kind.parent, parent_id), (kind.target, target_id))
+            if model is Memory
+        ),
+    )
+
+
 def link(
     session: Session,
     context: AuthorizationContext,
@@ -380,8 +442,9 @@ def link(
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         raise target_not_found()
     target = _require_relatable_target(session, context, kind, target_id)
+    _ensure_memories_visible(session, context, kind, parent.id, target.id)
 
-    if kind in (PLACE_MEMORIES, PLACE_HEART_MOMENTS):
+    if kind in PLACE_RELATION_KINDS:
         lock_subject(session, "photo-place-target", str(target.id))
 
     values: dict[str, object] = {
@@ -394,7 +457,7 @@ def link(
         values["target_privacy_class"] = target.privacy_class
     if kind.shared_parent_only:
         values["source_privacy_class"] = parent.privacy_class
-    if kind in (PLACE_MEMORIES, PLACE_HEART_MOMENTS):
+    if kind in PLACE_RELATION_KINDS:
         values["photo_generated"] = automatic
 
     statement = (
@@ -406,7 +469,7 @@ def link(
         .returning(kind.relation.__table__.c[kind.parent_column])
     )
     created = session.execute(statement).first() is not None
-    if not automatic and kind in (PLACE_MEMORIES, PLACE_HEART_MOMENTS):
+    if not automatic and kind in PLACE_RELATION_KINDS:
         table = kind.relation.__table__
         session.execute(
             update(kind.relation)
@@ -439,7 +502,8 @@ def unlink(
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         raise target_not_found()
     target = _require_relatable_target(session, context, kind, target_id)
-    if kind in (PLACE_MEMORIES, PLACE_HEART_MOMENTS):
+    _ensure_memories_visible(session, context, kind, parent.id, target.id)
+    if kind in PLACE_RELATION_KINDS:
         lock_subject(session, "photo-place-target", str(target.id))
     table = kind.relation.__table__
     removed = session.execute(
@@ -466,17 +530,29 @@ def list_targets(
     """Return target IDs for one typed relation, oldest link first."""
     parent = cast(
         "RelationParent",
-        require_readable(session, kind.parent, context, parent_id),
+        resting.require_readable_plan(session, context, parent_id)
+        if kind.parent is Plan
+        else require_readable(session, kind.parent, context, parent_id),
     )
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         return []
+    if kind.parent is Memory:
+        concealment.ensure_visible(session, context, parent.id)
     table = kind.relation.__table__
-    rows = session.execute(
+    target = cast("type[PrivateResource]", kind.target)
+    statement = (
         select(table.c[kind.target_column])
-        .where(table.c[kind.parent_column] == parent.id)
+        # The link of a resting Plan is kept but names nothing until it is back.
+        .join(kind.target, target.id == table.c[kind.target_column])
+        .where(table.c[kind.parent_column] == parent.id, kind.target.presence_clause())
         .order_by(table.c.created_at, table.c[kind.target_column])
-    ).scalars()
-    return list(rows)
+    )
+    if kind.target is Memory:
+        # A linked Moment an open game hides is left out until it is revealed (#2483).
+        statement = concealment.exclude(
+            statement, concealment.hidden_memory_ids(session, context), table.c[kind.target_column]
+        )
+    return list(session.execute(statement).scalars())
 
 
 @dataclass(frozen=True)
@@ -500,6 +576,27 @@ def list_chapter_content(
     context: AuthorizationContext,
     chapter_id: UUID | str,
 ) -> list[ChapterContentReference]:
+    """The identities of a Chapter's content in its derived order."""
+    return [row.reference for row in ordered_chapter_content(session, context, chapter_id)]
+
+
+@dataclass(frozen=True)
+class OrderedChapterContent:
+    """A content identity together with its complete sort key."""
+
+    instant: datetime
+    reference: ChapterContentReference
+
+    @property
+    def key(self) -> tuple[datetime, str, str]:
+        return (self.instant, self.reference.target_type, str(self.reference.target_id))
+
+
+def ordered_chapter_content(
+    session: Session,
+    context: AuthorizationContext,
+    chapter_id: UUID | str,
+) -> list[OrderedChapterContent]:
     """Derive one stable cross-type Chapter order from original resources.
 
     No relation position is persisted. The key is M3-D24 exactly: `happenedOn`
@@ -511,9 +608,13 @@ def list_chapter_content(
     sortable: list[tuple[datetime, str, str, ChapterContentReference]] = []
 
     for target_id, happened_on, created_at in session.execute(
-        select(Memory.id, Memory.happened_on, Memory.created_at)
-        .join(ChapterMemory, ChapterMemory.memory_id == Memory.id)
-        .where(ChapterMemory.chapter_id == chapter.id)
+        concealment.exclude(
+            select(Memory.id, Memory.happened_on, Memory.created_at)
+            .join(ChapterMemory, ChapterMemory.memory_id == Memory.id)
+            .where(ChapterMemory.chapter_id == chapter.id),
+            # A Moment an open game hides leaves the Chapter until it is revealed (#2483).
+            concealment.hidden_memory_ids(session, context),
+        )
     ):
         ref = ChapterContentReference("MEMORY", target_id)
         sortable.append(
@@ -541,11 +642,11 @@ def list_chapter_content(
         )
 
     sortable.sort(key=lambda item: item[:3])
-    return [item[3] for item in sortable]
+    return [OrderedChapterContent(item[0], item[3]) for item in sortable]
 
 
 def drop_shared_relations_of_heart_moment(session: Session, heart_moment: HeartMoment) -> None:
-    """Remove every shared Place/Chapter relation before OWNER_ONLY transition.
+    """Remove every shared Place/Chapter/person relation before OWNER_ONLY transition.
 
     No parent lock is acquired after the target lock. A concurrent relation
     create holds the parent first and waits for this HeartMoment; reversing the
@@ -560,6 +661,12 @@ def drop_shared_relations_of_heart_moment(session: Session, heart_moment: HeartM
         delete(ChapterHeartMoment).where(chapter_table.c.heart_moment_id == heart_moment.id)
     )
     session.execute(
+        delete(PersonHeartMoment).where(PersonHeartMoment.heart_moment_id == heart_moment.id)
+    )
+    session.execute(
         delete(HeartMomentPlan).where(HeartMomentPlan.heart_moment_id == heart_moment.id)
+    )
+    session.execute(
+        delete(HeartMomentWish).where(HeartMomentWish.heart_moment_id == heart_moment.id)
     )
     session.flush()

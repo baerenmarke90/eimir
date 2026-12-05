@@ -84,6 +84,10 @@ ActionState     = idle | submitting | success | error
   (Product Owner correction, 2026-11-07, #1688). Contextual tertiary actions and
   inline insertion controls retain their distinct roles. Keep at most one
   visually dominant primary action in the current view/state.
+- Single-item detail pages are the exception (Product Owner, 2026-11-29, #2388):
+  adding to the item is a row of the header item menu, never a button in the
+  page body, also when a section is empty. Composers, editors, list-entry
+  insertion and overview creation follow the rules below.
 - All create/add entry points, including authored tags, media and inline list
   insertion, use `AddActionLink` or `AddActionButton`: the same filled pill
   in the active design's action colour (`--color-action-primary` with
@@ -111,6 +115,14 @@ ActionState     = idle | submitting | success | error
   uses it for its local Personal Notes, Gift Ideas, Private Lists and Partner
   Notes creation actions as well. Expanded renders the localized label and
   the contextual icon in the existing page heading.
+  The one-line entry field of a shared List uses the shared `iconOnly` form of
+  `AddActionButton` (Product Owner, 2026-11-30, #1808): a round 48 px filled
+  button with the plus in the same line as the field, also at 360 px. Its
+  localized label is the accessible name. Other inline insertion keeps the
+  visible label. A list card on Wir uses the same form in its head, inside the
+  progress ring (Product Owner, 2026-11-30, #1808): it opens the entry field
+  under the head and becomes the quiet Close of that field (`aria-expanded`), so
+  one filled action remains.
   Selection choices, Back, Close and overflow retain their distinct roles.
 - Product Owner correction #1726 defines a narrow media-intake exception:
   its approved chat refinement uses one soft composer entry which opens the
@@ -179,7 +191,14 @@ message.
 - Switch: immediately effective on/off state; not a form-submission mechanism.
 - Select/Combobox: larger or searchable set of options.
 - Segmented Control: two to four equivalent views or modes, not long-term
-  navigation.
+  navigation. The selected segment is a neutral capsule
+  (`--color-segment-selected`, `--color-segment-selected-text`,
+  `--shadow-segment-selected` with its `--color-segment-selected-edge` ring),
+  never the filled action colour: the one primary action and the painted
+  memory worlds keep the emphasis (Product Owner decision 2026-12-03). The
+  sliding mark, its motion and reduced-motion jump, 44px targets, focus ring,
+  track and inactive labels are unchanged. Design-specific layouts (rooms,
+  chapters) keep their track shape and use the same selected tokens.
 
 `ShortTaskSheet` may accept an optional `footer` for a bounded choice with a
 long scrollable body. The shared footer stays outside body scrolling, protects
@@ -231,13 +250,14 @@ the same root boundary and tab geometry; they are not separate secondary pages.
 Choose the row by what the page shows (Product Owner decisions of 2026-11-15, #1907 C4):
 
 1. **One named item** (a Memory, HeartMoment, Milestone, Plan, Wish, Chapter,
-   shared List, Place, Reminder, Person, private note, private List, gift idea,
+   Place, Reminder, Person, private note, private List, gift idea,
    experience answer or recap): Back, the centered localized type label and the
    item's edit action share the row; the item's own name follows as the page
    heading. Without an edit capability the trailing cell stays empty so the label
    stays centered.
 2. **Every other secondary page** (overviews, settings, games, task and composer
-   pages): Back and the page title share the row, start-aligned, followed by at most
+   pages), and a shared List (Product Owner, 2026-11-30, #1808): Back and the page
+   title share the row, start-aligned, followed by at most
    one header action at the inline end, such as Save.
 
 For both variants:
@@ -254,16 +274,29 @@ For both variants:
   When a title cannot fit beside Back (320 px, 200 % text, one long word), it moves
   below Back within the same header.
 - Descriptions, metadata, tabs and filters follow below the row at full width.
-- A title-only page or task header leaves one `spacing.subpageContentGap` before
-  its first in-flow content (24 CSS px at the default text size). Measure from
-  the bottom of the full title row, including Back, wrapped lines and any action,
-  to the top of the first panel, field group, filter or state. The same token
-  applies on Compact, Medium and Expanded. An absent description occupies zero
-  space. Grid or flex row spacing counts toward this total. A focus target
-  occupies no layout row. A header with supporting copy or a named item's type
-  row follows its own composition above.
-  On Web, `PageHeader` applies the rule automatically. A page stack declares
-  its normal row spacing with `--page-stack-gap`.
+- The distance from the text of the heading to the next visible element depends on
+  what follows (Product Owner decision of 2026-11-30):
+
+  | What follows | Token | Default text size |
+  |---|---|---|
+  | something the description refers to: search field, tabs or filter, entry form, status card | `spacing.subpageControlGap` | 16 CSS px |
+  | normal content (cards, lists, photos, states), and every title-only page or item head | `spacing.subpageContentGap` | 24 CSS px |
+  | a section with its own heading outside a card | `spacing.subpageSectionGap` | 32 CSS px |
+
+  When unclear, use the content gap. A heading inside a card does not make a section.
+  A description follows its title after `spacing.subpageDescriptionGap` (6 CSS px).
+  The same tokens apply on Compact, Medium and Expanded.
+- Measure from the lowest line of the title or its description, not from Back, the
+  item menu or a header action, whose touch targets are taller than one title line.
+  Row spacing of the page counts toward the total and page-local heading margins are
+  not used. On Web, `PageHeader` applies the rule: a page with a description names
+  what follows with `leadsTo`, a view inside a page that brings its own heading
+  carries `data-section-heading`, and a state always takes the content gap. A page
+  stack declares its row spacing with `--page-stack-gap`, the first element below a
+  heading has no leading space of its own.
+- Primary roots and create, edit and reading composers keep their own header
+  spacing. A title-only composer header leaves one `spacing.subpageContentGap`
+  below its full row, including Back, wrapped lines and Save.
 - The row belongs to the content column on Compact and Expanded; Back is never
   detached at the window edge. A header that is sticky keeps Back, title and action
   sticky together.
@@ -481,6 +514,13 @@ retains visible feeling radios and its separate visibility task.
 - Tools are native buttons with localized visible labels and at least 48 px
   targets; selected edit chips have at least 44 px targets. Caller-supplied
   active, disabled, pending and error states remain truthful.
+- A tool row shows at most five places (Product Owner, 2026-12-02;
+  `COMPOSER_TOOL_ROW_MAX`). A composer with more tools keeps the four most used
+  in the row and puts the rest behind `ComposerMoreTools` ("Add more"), a short
+  sheet with the same tools; choosing one closes it and starts that tool's own
+  task. Every place keeps equal width, its 48 px target and a one-line label at
+  360 px. The moment editor's "Add more" unfolds its further tools in place
+  instead (see [One editor for every moment](product/design/one-moment-editor.md)).
 - The tool row follows the visual viewport and safe area. Content reserves its
   measured height; focused fields can scroll above it. Opening a reader or
   composer does not automatically activate the keyboard.
@@ -521,6 +561,12 @@ retains visible feeling radios and its separate visibility task.
 - At most one action; de-DE example: **„Rückgängig“**.
 - Critical errors and required decisions are never shown only here.
 - Duration accounts for reading length and assistive technologies.
+- A change the server cannot take back is committed only after the Undo period,
+  or at once when the page or the app is left (`useDelayedCommit`). Inside a modal
+  the Undo belongs to the modal's content, because the shell Snackbar is inert
+  behind it (finishing a shopping trip, #1808).
+- An entry checked on a Wir list card is sent at once; its row keeps its place,
+  struck through, as long as its Undo is offered (`useWirListChecks`, #1808).
 
 ### 9.3 Skeleton, Empty State, and Error State
 

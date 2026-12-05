@@ -4,6 +4,7 @@ import {
   type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -20,10 +21,6 @@ import type { ImportantDateView } from '../api/generated/models/ImportantDateVie
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
 import type { RelatedPersonView } from '../api/generated/models/RelatedPersonView';
 import { invalidateDashboard } from '../client/dashboardQueries';
-import {
-  dateInputValueToApiDate,
-  localDateInputValue,
-} from '../client/dateInput';
 import {
   type DeleteFocusTarget,
   deleteFocusTarget,
@@ -42,18 +39,28 @@ import { planScheduleLabel } from '../client/planningPresentation';
 import { normalizeClientError } from '../client/problemDetails';
 import { calculateNextAnniversary } from '../client/relationshipPreview';
 import {
+  IMPORTANT_DATE_SETTINGS_ROUTE,
   PLAN_CREATE_ROUTE,
   planDetailPath,
-  settingsCategoryPath,
+  profileTaskPath,
 } from '../client/routes';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
+import { useLocalCalendarDay } from '../client/useLocalCalendarDay';
 import { useTranslation } from '../i18n';
+import { usePresentationPresence } from '../motion/presence';
 import { AddActionButton } from './AddAction';
 import { DestinationIcon } from './DestinationIcon';
 import { DiscreetLock } from './DiscreetPlan';
 import { EimirIcon, type EimirIconName } from './EimirIcon';
+import {
+  ItemMenuOption,
+  ItemMenuSheet,
+  ItemMenuTrigger,
+  leaveItemMenu,
+} from './ItemActions';
 import { NativeDateInput } from './NativeDateField';
+import { PreferenceSwitch } from './PreferenceSwitch';
 import { ProblemState } from './ProblemState';
 import {
   SecureScreenFailure,
@@ -124,30 +131,6 @@ function dateInputValue(value: Date | null | undefined): string {
   return value.toISOString().slice(0, 10);
 }
 
-function useLocalCalendarDay(): Date {
-  const [value, setValue] = useState(localDateInputValue);
-  useEffect(() => {
-    let timer = 0;
-    function refresh() {
-      window.clearTimeout(timer);
-      const now = new Date();
-      setValue(localDateInputValue(now));
-      const midnight = new Date(now);
-      midnight.setHours(24, 0, 0, 0);
-      timer = window.setTimeout(refresh, midnight.getTime() - now.getTime());
-    }
-    refresh();
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
-  return dateInputValueToApiDate(value);
-}
-
 function ImportantDateEditorSheet({
   date,
   people,
@@ -158,7 +141,15 @@ function ImportantDateEditorSheet({
   onClose,
   onSubmit,
   onDelete,
+  surfaceRef,
+  exiting,
+  onExited,
 }: {
+  /** Presence writes `data-presence` on the backdrop (Exit `surface-exit`). */
+  surfaceRef: RefObject<HTMLDivElement | null>;
+  /** Closed: the sheet slides away, inert, until its exit ends. */
+  exiting: boolean;
+  onExited: () => void;
   date: ImportantDateView | null;
   people: RelatedPersonView[];
   pending: boolean;
@@ -216,6 +207,7 @@ function ImportantDateEditorSheet({
   );
 
   const closeEditor = useEditorHistoryEntry({
+    isActive: !exiting,
     isDirty,
     isCloseBlocked: pending || deletePending,
     onDiscardRequested: () => setShowDiscardConfirm(true),
@@ -232,9 +224,17 @@ function ImportantDateEditorSheet({
   }, [closeEditor, deletePending, isDirty, pending]);
 
   useModalLifecycle({
-    active: true,
+    active: !exiting,
     initialFocusRef: initialInputRef,
   });
+
+  const setBackdrop = useCallback(
+    (element: HTMLDivElement | null) => {
+      backdropRef.current = element;
+      surfaceRef.current = element;
+    },
+    [surfaceRef],
+  );
 
   useEffect(() => {
     const backdrop = backdropRef.current;
@@ -280,10 +280,10 @@ function ImportantDateEditorSheet({
 
   return (
     <div
-      ref={backdropRef}
+      ref={setBackdrop}
       className="focused-editor-backdrop"
-      data-create-entry={date ? undefined : true}
       role="presentation"
+      inert={exiting}
     >
       <section
         ref={dialogRef}
@@ -292,6 +292,14 @@ function ImportantDateEditorSheet({
         aria-modal="true"
         aria-labelledby="important-date-editor-title"
         onKeyDown={handleDialogKeyDown}
+        onAnimationEnd={(event) => {
+          if (
+            exiting &&
+            event.target === event.currentTarget &&
+            event.animationName === 'eimir-motion-surface-out'
+          )
+            onExited();
+        }}
       >
         <header className="focused-editor-header">
           <div className="focused-editor-heading">
@@ -339,7 +347,7 @@ function ImportantDateEditorSheet({
                       onClick={() => onDelete(date)}
                     >
                       {deletePending
-                        ? t('importantDates.deleting')
+                        ? t('common.deleting')
                         : t('importantDates.deleteConfirm')}
                     </button>
                   </div>
@@ -401,7 +409,7 @@ function ImportantDateEditorSheet({
 
                   <div className="field-group">
                     <label htmlFor="important-date-label">
-                      {t('importantDates.labelLabel')}
+                      {t('common.title')}
                     </label>
                     <input
                       id="important-date-label"
@@ -564,7 +572,7 @@ function ImportantDateEditorSheet({
                     disabled={pending || deletePending}
                     onClick={() => setShowDeleteConfirm(true)}
                   >
-                    {t('importantDates.delete')}
+                    {t('common.delete')}
                   </button>
                 </section>
               ) : null}
@@ -574,9 +582,9 @@ function ImportantDateEditorSheet({
           <footer className="focused-editor-actions">
             <button type="submit" disabled={pending || deletePending}>
               {pending
-                ? t('importantDates.saving')
+                ? t('common.saving')
                 : date
-                  ? t('importantDates.saveChanges')
+                  ? t('common.save')
                   : t('importantDates.create')}
             </button>
             <button
@@ -626,7 +634,15 @@ type SheetRow =
   | { kind: 'plan'; sortDate: Date; entry: CalendarPlan };
 
 const PLAN_KEY_PREFIX = 'plan:';
+const HOLIDAY_KEY_PREFIX = 'holiday:';
+/** Names the menu trigger for the return from a task started in the menu. */
+const MENU_KEY = 'occasions-menu';
 const DAY_MS = 86_400_000;
+
+/** A common occasion such as a holiday, not one of the couple's own days. */
+function isGeneral(entry: OccasionEntry): boolean {
+  return entry.key.startsWith(HOLIDAY_KEY_PREFIX);
+}
 
 function monthKeyOf(date: Date): string {
   return dateInputValue(date).slice(0, 7);
@@ -710,6 +726,9 @@ export function ImportantDatesPanel({
     accountId,
     spaceId,
   });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<ShortTaskSheetHandle>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const readerRef = useRef<ShortTaskSheetHandle>(null);
   const readerReturnRef = useRef<HTMLButtonElement>(null);
   const [readingKey, setReadingKey] = useState<string | null>(null);
@@ -724,11 +743,14 @@ export function ImportantDatesPanel({
     },
     [spaceId],
   );
-  const requestedBirthday = (
-    location.state as { birthdayPersonId?: string } | null
-  )?.birthdayPersonId;
+  const { birthdayPersonId: requestedBirthday, occasionId: requestedOccasion } =
+    (location.state as {
+      birthdayPersonId?: string;
+      occasionId?: string;
+    } | null) ?? {};
   const [editing, setEditing] = useState<ImportantDateView | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const editorSurfaceRef = useRef<HTMLDivElement | null>(null);
   // The month shown on the calendar sheet, as `YYYY-MM`.
   const [calendarMonth, setCalendarMonth] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -796,6 +818,30 @@ export function ImportantDatesPanel({
     },
     [people],
   );
+  // A linked occasion opened from a profile.
+  useEffect(() => {
+    if (!requestedOccasion || !datesQuery.data) return;
+    if (datesQuery.data.some((date) => date.id === requestedOccasion))
+      openReader(requestedOccasion);
+    else if (datesQuery.isFetching) return;
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      },
+      { replace: true, state: null },
+    );
+  }, [
+    requestedOccasion,
+    openReader,
+    datesQuery.data,
+    datesQuery.isFetching,
+    navigate,
+    location.pathname,
+    location.search,
+    location.hash,
+  ]);
   useEffect(() => {
     if (!requestedBirthday || !people.some((p) => p.id === requestedBirthday))
       return;
@@ -928,6 +974,19 @@ export function ImportantDatesPanel({
   });
 
   const editorOpen = isCreating || Boolean(editing);
+  // The editor rises as a sheet and slides away again when it closes
+  // (Enter `surface` / Exit `surface-exit`), showing the day it edited.
+  const {
+    present: editorPresent,
+    presenceState: editorPresence,
+    completeExit: completeEditorExit,
+  } = usePresentationPresence(editorOpen, editorSurfaceRef);
+  const shownEditing = useRef(editing);
+  // A sheet reopened during its exit is a new editor with a fresh draft.
+  const editorSession = useRef({ open: false, count: 0 });
+  if (editorOpen && !editorSession.current.open) editorSession.current.count++;
+  editorSession.current.open = editorOpen;
+  if (editorOpen) shownEditing.current = editing;
 
   useEffect(() => {
     if (!pendingDeleteFocus || editorOpen) return;
@@ -1127,7 +1186,7 @@ export function ImportantDatesPanel({
             else dateCardRefs.current.delete(entry.key);
           }}
           type="button"
-          className="important-date-card"
+          className={`important-date-card${isGeneral(entry) ? ' is-general' : ''}`}
           data-planning-key={entry.key}
           aria-haspopup="dialog"
           onClick={(event) => {
@@ -1232,6 +1291,18 @@ export function ImportantDatesPanel({
     );
   }
 
+  const menuTrigger = (
+    <span className="occasions-menu">
+      <ItemMenuTrigger
+        triggerRef={menuTriggerRef}
+        label={t('importantDates.menu.label')}
+        planningKey={MENU_KEY}
+        open={menuOpen}
+        onOpen={() => setMenuOpen(true)}
+      />
+    </span>
+  );
+
   function renderMonths(rows: OccasionOccurrence[], isPast = false) {
     const months = new Map<string, OccasionOccurrence[]>();
     for (const entry of rows) {
@@ -1260,8 +1331,7 @@ export function ImportantDatesPanel({
   // twelve months, and the chosen month as a quiet sheet with its occasions.
   function renderCalendar() {
     const monthKey = monthKeyOf;
-    const isPersonal = (entry: OccasionOccurrence) =>
-      Boolean(entry.custom) || entry.type !== ImportantDateType.CUSTOM;
+    const isPersonal = (entry: OccasionOccurrence) => !isGeneral(entry);
     const byMonth = new Map<string, OccasionOccurrence[]>();
     for (const entry of upcoming) {
       const key = monthKey(entry.date);
@@ -1290,14 +1360,16 @@ export function ImportantDatesPanel({
       .sort()
       .map((key) => ({ key, first: new Date(`${key}-01T00:00:00Z`) }));
     const months = [...comingYear, ...laterMonths];
-    const next = upcoming[0];
+    // The couple's own days go first: a holiday leads only where there is none.
+    const next = upcoming.find(isPersonal) ?? upcoming[0];
+    const planLeads = Boolean(next && isGeneral(next) && calendarPlans.length);
     const openedMonth = occasionMonths.current.get(
       lastOpenedOccasion.get(spaceId) ?? '',
     );
     const shown = (key: string | null | undefined) =>
       key && months.some((month) => month.key === key) ? key : null;
     const firstKey = [
-      ...(next ? [monthKey(next.date)] : []),
+      ...(next && !planLeads ? [monthKey(next.date)] : []),
       ...(calendarPlans[0] ? [monthKey(calendarPlans[0].first)] : []),
     ].sort()[0];
     const activeKey =
@@ -1362,7 +1434,8 @@ export function ImportantDatesPanel({
       ? Math.round((nextPlan.first.getTime() - today.getTime()) / DAY_MS)
       : 0;
     const planFirst = Boolean(
-      nextPlan && (!next || nextPlan.first.getTime() < next.date.getTime()),
+      nextPlan &&
+        (!next || planLeads || nextPlan.first.getTime() < next.date.getTime()),
     );
     const occasionRow = next ? (
       <button
@@ -1378,7 +1451,13 @@ export function ImportantDatesPanel({
         <span className="occasions-next-when">
           {relative.format(daysUntilNext, 'day')}
         </span>
-        <strong className="occasions-next-title">{next.label}</strong>
+        <strong className="occasions-next-title">
+          {next.label}
+          {next.custom &&
+          next.custom.visibility !== ContentVisibility.SHARED ? (
+            <OccasionVisibility visibility={next.custom.visibility} />
+          ) : null}
+        </strong>
         <time
           className="occasions-next-date"
           dateTime={dateInputValue(next.date)}
@@ -1475,9 +1554,12 @@ export function ImportantDatesPanel({
         </div>
 
         <div className="occasions-sheet" key={active.key}>
-          <h2 className="occasions-sheet-title">
-            {dateFormats.monthAndYear.format(active.first)}
-          </h2>
+          <div className="occasions-sheet-head">
+            <h2 className="occasions-sheet-title">
+              {dateFormats.monthAndYear.format(active.first)}
+            </h2>
+            {menuTrigger}
+          </div>
           <div className="occasions-grid">
             {weekdays.map((weekday) => (
               <span
@@ -1504,6 +1586,9 @@ export function ImportantDatesPanel({
                 onDay.length || dayPlans.length ? 'has-occasion' : '',
                 dayPlans.length ? 'has-plan' : '',
                 onDay.some(isPersonal) ? 'is-personal' : '',
+                onDay.length && !onDay.some(isPersonal) && !dayPlans.length
+                  ? 'is-general'
+                  : '',
               ]
                 .filter(Boolean)
                 .join(' ');
@@ -1634,13 +1719,55 @@ export function ImportantDatesPanel({
       !sourcesUnavailable ? (
         <UiState kind="empty" title={t('importantDates.emptyTitle')} />
       ) : null}
-      {upcoming.length || calendarPlans.length ? renderCalendar() : null}
+      {upcoming.length || calendarPlans.length ? (
+        renderCalendar()
+      ) : (
+        // Without a calendar the menu still leads to the common occasions.
+        <div className="occasions-menu-alone">{menuTrigger}</div>
+      )}
       {past.length ? (
         <div className="occasions-past">
           <h2>{t('importantDates.past')}</h2>
           {renderMonths(past, true)}
         </div>
       ) : null}
+      <ItemMenuSheet
+        open={menuOpen}
+        title={t('importantDates.heading')}
+        restoreFocusRef={menuTriggerRef}
+        sheetRef={menuRef}
+        onClose={() => setMenuOpen(false)}
+      >
+        <div className="occasions-menu-switch">
+          <EimirIcon name="highlights" />
+          <PreferenceSwitch
+            label={t('importantDates.menu.holidays')}
+            description={t('importantDates.menu.holidaysHint')}
+            checked={holidayPreference.enabled}
+            onCheckedChange={holidayPreference.setEnabled}
+          />
+        </div>
+        <ItemMenuOption
+          icon="benachrichtigungen"
+          title={t('importantDates.menu.reminders')}
+          hint={t('importantDates.menu.remindersHint')}
+          onClick={() =>
+            leaveItemMenu(
+              menuRef,
+              () => {
+                const taskOriginKey = captureOrigin({
+                  planningSegment: 'dates',
+                  selectedKey: MENU_KEY,
+                });
+                void navigate(IMPORTANT_DATE_SETTINGS_ROUTE, {
+                  state: { taskOriginKey },
+                });
+              },
+              () => setMenuOpen(false),
+            )
+          }
+        />
+      </ItemMenuSheet>
       <ShortTaskSheet
         ref={readerRef}
         restoreFocusRef={readerReturnRef}
@@ -1677,12 +1804,12 @@ export function ImportantDatesPanel({
                 })}
               </p>
             ) : null}
-            {selected.key.startsWith('holiday:') ? (
+            {isGeneral(selected) ? (
               <button
                 type="button"
                 className="tertiary"
                 onClick={() =>
-                  navigateFromReader(settingsCategoryPath('relationship'))
+                  readerRef.current?.closeForNavigation(() => setMenuOpen(true))
                 }
               >
                 {t('importantDates.holidaySettings.manage')}
@@ -1692,9 +1819,7 @@ export function ImportantDatesPanel({
               <button
                 type="button"
                 className="tertiary"
-                onClick={() =>
-                  navigateFromReader(settingsCategoryPath('relationship'))
-                }
+                onClick={() => navigateFromReader(profileTaskPath('start'))}
               >
                 {t('importantDates.editRelationshipStart')}
               </button>
@@ -1705,7 +1830,7 @@ export function ImportantDatesPanel({
                 className={canCreatePlan ? 'tertiary' : undefined}
                 onClick={openEditor}
               >
-                {t('importantDates.edit')}
+                {t('common.edit')}
               </button>
             ) : null}
             {selected.person ? (
@@ -1750,9 +1875,13 @@ export function ImportantDatesPanel({
           </div>
         ) : null}
       </ShortTaskSheet>
-      {editorOpen ? (
+      {editorPresent ? (
         <ImportantDateEditorSheet
-          date={editing}
+          key={editorSession.current.count}
+          surfaceRef={editorSurfaceRef}
+          exiting={editorPresence === 'exiting'}
+          onExited={completeEditorExit}
+          date={editorOpen ? editing : shownEditing.current}
           people={people}
           pending={saveMutation.isPending}
           error={saveMutation.error}

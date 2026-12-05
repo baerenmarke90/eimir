@@ -7,12 +7,16 @@
  * the rediscovered moment, typographic pages for heart moments, milestones
  * and words, and an end page that shows the most recent photo as a print.
  *
- * Every page is a paper leaf that turns over around the spine in 3D: it
- * follows the finger 1:1 while dragged sideways (Motion Contract 4.6; a
+ * Every page is a paper leaf bound at the spine. It turns over by folding:
+ * the outer edge travels across the page to the spine and the folded part
+ * shows the reverse of the paper, lifted a little in 3D, so the page stays in
+ * view through the whole turn on a phone that shows one page. It follows the finger 1:1 while dragged sideways (Motion Contract 4.6; a
  * vertical swipe keeps scrolling, a drag captures the pointer only once it is
  * one, so a tap still reaches a photo's link) and turns by itself on a tap on
  * the paper (right half forward, left half back), a key or a button. The
- * first and last pages resist with a small lift. Only the open page and its
+ * first and last pages resist with a small lift. A released drag commits on
+ * distance or a fling, the page index changes at release, and the leaf
+ * settles with a spring from where it is; grabbing it mid-settle catches it. Only the open page and its
  * neighbours are mounted; a jump (Home, End, back to the start) mounts its
  * target as the neighbour on its side. The closed book invites once with a
  * small lift of the cover's edge when it is first seen.
@@ -20,7 +24,8 @@
  * Keyboard and screen readers: the book is one focusable group (arrow keys
  * and PageUp/PageDown turn, Home/End jump), hidden previous/next buttons
  * turn for the virtual cursor, and a live region announces the page. With
- * reduced motion the page changes at once behind a short crossfade.
+ * reduced motion a tap, key or button changes the page behind a calm
+ * crossfade; a drag still follows the finger and lands at once.
  *
  * The turn engine: `src/motion/photoAlbum.ts`; the invite keyframes and
  * timing roles: `src/motion/memory-worlds.css`.
@@ -30,8 +35,8 @@ import {
   type AnimationEvent as ReactAnimationEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   useEffect,
   useId,
   useLayoutEffect,
@@ -42,20 +47,24 @@ import {
 import { Link } from 'react-router-dom';
 import { useContainerUnits } from '../../client/containerUnits';
 import { resolvedLocale, useTranslation } from '../../i18n';
-import { haptic } from '../../motion/haptics';
+import { decideRelease } from '../../motion/gesture/follow';
+import { settleValue } from '../../motion/gesture/spring';
+import { VelocityTracker } from '../../motion/gesture/velocity';
+import { type HapticKind, haptic } from '../../motion/haptics';
 import {
   ALBUM_CURVES,
   ALBUM_TURN,
   type AlbumCurve,
+  type AlbumDrag,
   type AlbumTurn,
+  commitTravel,
   dragAngle,
-  dragCommitted,
   dragGrab,
+  dragOffset,
   nudgeAngle,
   paintFade,
   paintTurn,
-  releaseCompletes,
-  releaseDuration,
+  releaseAngleVelocity,
   runAlbumTween,
 } from '../../motion/photoAlbum';
 import { observeVisibility } from '../../motion/visibility';
@@ -75,16 +84,14 @@ import '../HeartEmotionVisual.css';
 import '../../motion/memory-worlds.css';
 import './MemoryWorld.css';
 import './PhotoAlbumWorld.css';
+import { useWorldEntered } from './WorldEnter';
+import { WorldHead } from './WorldHead';
 
 /** Horizontal movement before a drag takes over (taps still reach links). */
 const DRAG_START_PX = 8;
 const VERTICAL_CANCEL_PX = 10;
-/** Reduced motion: horizontal distance that changes the page on release. */
-const INSTANT_SWIPE_PX = 48;
 /** A click right after a drag is not a tap. */
 const CLICK_RESET_MS = 80;
-/** Finger velocity older than this is stale when the finger lets go. */
-const VELOCITY_STALE_MS = 90;
 /** The pixel-unit element of the book (see client/containerUnits.ts). */
 const UNIT_SELECTOR = '.memory-album-book';
 /** The name of the cover's invite keyframes (`memory-worlds.css`). */
@@ -699,6 +706,27 @@ interface PendingTurn extends Jump {
   press: boolean;
 }
 
+/** How a leaf lies for a drag: the open page turns forward, a turned-over one back. */
+interface LeafPose {
+  turn: AlbumTurn;
+  /** Forward when the leaf is the open page, back when it is the one before. */
+  forward: boolean;
+  /** A refusing page at the book's end, which only lifts. */
+  rubber: boolean;
+}
+
+/** A leaf that turns by itself (a drag's settle, a tap, key or nudge), so a grab can catch it. */
+interface LeafMotion extends LeafPose {
+  /** The angle painted last. */
+  angle: number;
+  /** Where it comes to rest: 0 lying on the right, 180 turned over. */
+  target: number;
+  /** Runs when it arrives (not when it is caught). */
+  arrive: () => void;
+  /** Stops it where it is. */
+  stop: () => void;
+}
+
 interface Gesture {
   id: number;
   x: number;
@@ -706,15 +734,21 @@ interface Gesture {
   /** Finger x relative to the spine when it went down. */
   fromSpine: number;
   width: number;
-  lastX: number;
-  lastT: number;
-  vx: number;
+  velocity: VelocityTracker;
   started: boolean;
-  instant?: boolean;
+  /** A leaf caught mid-turn: the drag continues it from where it stopped. */
+  caught?: LeafMotion;
   forward?: boolean;
   rubber?: boolean;
   /** Distance from the spine of the leaf point the finger holds. */
   grab: number;
+  /** The finger offset that matches the leaf's pose when the drag started. */
+  origin: number;
+  /** Travel in the turn's direction now and at its furthest, px. */
+  travel: number;
+  peak: number;
+  /** The travel that commits the turn, px. */
+  threshold: number;
   angle: number;
   turn?: AlbumTurn | null;
   crossed?: boolean;
@@ -752,6 +786,7 @@ export function PhotoAlbumWorld({
   const tweenRun = useRef(0);
   const dragFrame = useRef<number | undefined>(undefined);
   const animating = useRef(false);
+  const leafMotion = useRef<LeafMotion | null>(null);
   const pending = useRef<PendingTurn | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
@@ -759,6 +794,7 @@ export function PhotoAlbumWorld({
 
   useEffect(
     () => () => {
+      leafMotion.current?.stop();
       cancelTween.current?.();
       if (dragFrame.current !== undefined)
         cancelAnimationFrame(dragFrame.current);
@@ -769,9 +805,10 @@ export function PhotoAlbumWorld({
 
   // The closed book invites once, when it is first seen.
   const hasPages = pages.length > 1;
+  const entered = useWorldEntered();
   useEffect(() => {
     const book = bookRef.current;
-    if (invite !== 'waiting' || !book || !hasPages) return;
+    if (invite !== 'waiting' || !book || !hasPages || !entered) return;
     let stop: (() => void) | null = null;
     let seen = false;
     stop = observeVisibility(book, (state) => {
@@ -780,7 +817,7 @@ export function PhotoAlbumWorld({
       setInvite((previous) => (previous === 'waiting' ? 'on' : previous));
     });
     return () => stop?.();
-  }, [invite, hasPages]);
+  }, [invite, hasPages, entered]);
 
   const count = pages.length;
   const at = Math.min(index, Math.max(0, count - 1));
@@ -799,6 +836,10 @@ export function PhotoAlbumWorld({
   mount(jump && !jump.forward ? jump.target : at - 1, -1);
   // Stable document order, so a landed turn never moves DOM nodes.
   slots.sort((a, b) => a.index - b.index);
+
+  /** A finger owns a leaf: it drags it, or holds one it caught mid-turn. */
+  const held = () =>
+    Boolean(gesture.current?.started || gesture.current?.caught);
 
   /** Back to rest: every inline style a turn wrote is removed; CSS places the leaves by role. */
   const settle = () => {
@@ -824,18 +865,22 @@ export function PhotoAlbumWorld({
     const pick = (root: HTMLElement | undefined, name: string) =>
       root?.querySelector<HTMLElement>(`[data-album-fx="${name}"]`) ?? null;
     leaf.style.visibility = 'visible';
-    leaf.style.willChange = 'transform';
     bookRef.current?.setAttribute('data-turning', 'true');
-    return {
+    const turn: AlbumTurn = {
       leaf,
       front: pick(leaf, 'front'),
+      fold: pick(leaf, 'fold'),
+      flap: pick(leaf, 'flap'),
       back: pick(leaf, 'back'),
-      shade: pick(leaf, 'shade'),
-      ridge: pick(leaf, 'ridge'),
-      backShade: pick(leaf, 'back-shade'),
+      curl: pick(leaf, 'curl'),
+      lip: pick(leaf, 'lip'),
       cast: pick(under, 'cast'),
       width: stageRef.current?.clientWidth || 320,
     };
+    // The moving parts get their own layers, so a frame only composites.
+    for (const part of [turn.fold, turn.front, turn.flap])
+      if (part) part.style.willChange = 'transform';
+    return turn;
   };
 
   /** One frame-driven value from `from` to `to`, painted every frame. */
@@ -867,10 +912,10 @@ export function PhotoAlbumWorld({
       bookRef.current?.focus({ preventScroll: true });
   };
 
-  /** The page has landed: a light tick, and the book is open at `target`. */
-  const land = (target: number) => {
+  /** The page has landed (or a drag committed): a tick, and the book is open at `target`. */
+  const land = (target: number, feedback: HapticKind = 'threshold') => {
     keepFocus();
-    haptic('threshold');
+    haptic(feedback);
     if (target === at) settle();
     setIndex(target);
     setJump(null);
@@ -898,15 +943,105 @@ export function PhotoAlbumWorld({
     }
     const from = forward ? 0 : 180;
     paintTurn(turn, from);
-    animate(
+    // An adjacent turn can be caught by a grab; a jump runs to its end.
+    const adjacent = Math.abs(target - at) === 1;
+    trackLeaf(
+      { turn, forward, rubber: false },
       from,
       180 - from,
-      ALBUM_TURN.auto,
-      ALBUM_CURVES.turn,
-      (angle) => paintTurn(turn, angle),
       () => land(target),
+      adjacent,
+      (paint, arrive) => {
+        animate(
+          from,
+          180 - from,
+          ALBUM_TURN.auto,
+          ALBUM_CURVES.turn,
+          paint,
+          arrive,
+        );
+        // The tween is stopped through `cancelTween`.
+        return undefined;
+      },
     );
   };
+
+  /**
+   * Runs a leaf's own motion through `run` (which paints and then arrives)
+   * and, when `catchable`, registers it so a grab can stop it where it is.
+   */
+  const trackLeaf = (
+    pose: LeafPose,
+    from: number,
+    target: number,
+    arrive: () => void,
+    catchable: boolean,
+    run: (
+      paint: (angle: number) => void,
+      arrive: () => void,
+    ) => (() => void) | undefined,
+  ) => {
+    leafMotion.current?.stop();
+    const motion: LeafMotion = {
+      ...pose,
+      angle: from,
+      target,
+      arrive,
+      stop: () => undefined,
+    };
+    if (catchable) leafMotion.current = motion;
+    const stopRun = run(
+      (angle) => {
+        motion.angle = angle;
+        paintTurn(pose.turn, angle);
+      },
+      () => {
+        if (leafMotion.current === motion) leafMotion.current = null;
+        arrive();
+      },
+    );
+    motion.stop = () => {
+      if (leafMotion.current === motion) leafMotion.current = null;
+      stopRun?.();
+      cancelTween.current?.();
+      cancelTween.current = null;
+      animating.current = false;
+    };
+  };
+
+  /**
+   * A leaf settles by itself from `from` to `target` with the settle spring,
+   * seeded with `velocity` (deg/ms); at once with reduced motion.
+   */
+  const settleLeaf = (
+    pose: LeafPose,
+    from: number,
+    target: number,
+    velocity: number,
+    arrive: () => void,
+  ) => {
+    cancelTween.current?.();
+    cancelTween.current = null;
+    paintTurn(pose.turn, from);
+    trackLeaf(pose, from, target, arrive, true, (paint, done) => {
+      animating.current = true;
+      const spring = settleValue(from, target, velocity, paint, {
+        clamp: true,
+        reducedMotion: prefersReducedMotion(),
+        onDone: () => {
+          animating.current = false;
+          done();
+        },
+      });
+      return () => {
+        spring.stop();
+      };
+    });
+  };
+
+  /** A caught leaf that was let go without a drag goes on to where it was going. */
+  const resumeLeaf = (motion: LeafMotion) =>
+    settleLeaf(motion, motion.angle, motion.target, 0, motion.arrive);
 
   /** A refused tap or key: the page lifts a little and falls back. */
   const nudge = () => {
@@ -914,13 +1049,23 @@ export function PhotoAlbumWorld({
     if (prefersReducedMotion()) return;
     const turn = bindTurn(at, at + 1 < count ? at + 1 : undefined);
     if (!turn) return;
-    animate(
+    trackLeaf(
+      { turn, forward: true, rubber: at + 1 >= count },
       0,
-      1,
-      ALBUM_TURN.nudgeDuration,
-      ALBUM_CURVES.steady,
-      (progress) => paintTurn(turn, nudgeAngle(progress)),
+      0,
       settle,
+      true,
+      (paint, arrive) => {
+        animate(
+          0,
+          1,
+          ALBUM_TURN.nudgeDuration,
+          ALBUM_CURVES.steady,
+          (progress) => paint(nudgeAngle(progress)),
+          arrive,
+        );
+        return undefined;
+      },
     );
   };
 
@@ -933,7 +1078,7 @@ export function PhotoAlbumWorld({
       startTurn(turn.target, turn.forward, turn.press);
       return;
     }
-    if (!animating.current && !gesture.current?.started) settle();
+    if (!animating.current && !held()) settle();
   });
 
   // A new book (other memories, e.g. after renewing the selection): the open
@@ -944,6 +1089,7 @@ export function PhotoAlbumWorld({
   useLayoutEffect(() => {
     if (signatureRef.current === signature) return;
     signatureRef.current = signature;
+    leafMotion.current?.stop();
     cancelTween.current?.();
     cancelTween.current = null;
     animating.current = false;
@@ -962,7 +1108,7 @@ export function PhotoAlbumWorld({
 
   if (count === 0) return null;
 
-  const busy = () => animating.current || Boolean(gesture.current?.started);
+  const busy = () => animating.current || held();
 
   const turnTo = (target: number) => {
     if (busy() || target === at) return;
@@ -981,46 +1127,72 @@ export function PhotoAlbumWorld({
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (busy() || event.button !== 0) return;
+    if (event.button !== 0 || gesture.current?.started) return;
+    // A reduced-motion crossfade or a jump runs to its end; every other
+    // turning leaf is caught where it is (Motion Contract 4.6).
+    if (animating.current && !leafMotion.current) return;
+    const caught = leafMotion.current ?? gesture.current?.caught;
+    leafMotion.current?.stop();
     const rect = stageRef.current?.getBoundingClientRect();
     const width = rect?.width || 320;
+    const velocity = new VelocityTracker();
+    velocity.addEvent(event.nativeEvent, 'x');
     gesture.current = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       fromSpine: event.clientX - (rect?.left ?? 0),
       width,
-      lastX: event.clientX,
-      lastT: event.timeStamp,
-      vx: 0,
+      velocity,
       started: false,
+      caught,
       grab: width,
-      angle: 0,
+      origin: 0,
+      travel: 0,
+      peak: 0,
+      threshold: Number.POSITIVE_INFINITY,
+      angle: caught?.angle ?? 0,
     };
-    suppressClick.current = false;
+    // A grab that catches a turning leaf is not a tap on the paper.
+    suppressClick.current = Boolean(caught);
+  };
+
+  const dragOf = (g: Gesture): AlbumDrag => ({
+    forward: g.forward === true,
+    rubber: g.rubber === true,
+    grab: g.grab,
+  });
+
+  /** Moves the dragged leaf to finger offset `dx` (painted on the next frame). */
+  const follow = (g: Gesture, dx: number) => {
+    const offset = g.origin + dx;
+    g.angle = dragAngle(dragOf(g), offset);
+    g.travel = g.forward ? -offset : offset;
+    g.peak = Math.max(g.peak, g.travel);
+    if (!g.rubber) {
+      const crossed = g.travel >= g.threshold;
+      if (crossed !== Boolean(g.crossed)) {
+        g.crossed = crossed;
+        haptic('threshold');
+      }
+    }
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g || g.id !== event.pointerId) return;
+    g.velocity.addEvent(event.nativeEvent, 'x');
     const dx = event.clientX - g.x;
     const dy = event.clientY - g.y;
-    const dt = event.timeStamp - g.lastT;
-    if (dt > 0) {
-      g.vx = 0.75 * ((event.clientX - g.lastX) / dt) + 0.25 * g.vx;
-      g.lastX = event.clientX;
-      g.lastT = event.timeStamp;
-    }
     if (!g.started) {
       if (Math.abs(dy) > VERTICAL_CANCEL_PX && Math.abs(dy) > Math.abs(dx)) {
-        // Vertical: the page scrolls, the book stays.
+        // Vertical: the page scrolls, the book stays (a caught leaf goes on).
         gesture.current = null;
+        if (g.caught) resumeLeaf(g.caught);
         return;
       }
       if (Math.abs(dx) < DRAG_START_PX || Math.abs(dx) < Math.abs(dy)) return;
       g.started = true;
-      g.forward = dx < 0;
-      g.instant = prefersReducedMotion();
       suppressClick.current = true;
       setInvite('off');
       try {
@@ -1028,33 +1200,38 @@ export function PhotoAlbumWorld({
       } catch {
         // The pointer may already be gone (e.g. a cancelled touch).
       }
-      if (g.instant) return;
-      g.rubber = g.forward ? at + 1 >= count : at - 1 < 0;
-      g.grab = dragGrab(g.forward, g.rubber, g.fromSpine, g.width);
-      if (g.rubber) {
-        g.turn = bindTurn(at, at + 1 < count ? at + 1 : undefined);
-        haptic('refuse');
-      } else if (g.forward) {
-        g.turn = bindTurn(at, at + 1);
+      if (g.caught) {
+        // Continue the caught leaf from its pose, without a jump.
+        g.forward = g.caught.forward;
+        g.rubber = g.caught.rubber;
+        g.turn = g.caught.turn;
+        g.grab = dragGrab(g.forward, g.rubber, g.fromSpine, g.width);
+        g.origin = dragOffset(dragOf(g), g.angle) - dx;
       } else {
-        g.turn = bindTurn(at - 1, at);
-        g.angle = 180;
+        g.forward = dx < 0;
+        g.rubber = g.forward ? at + 1 >= count : at - 1 < 0;
+        g.grab = dragGrab(g.forward, g.rubber, g.fromSpine, g.width);
+        if (g.rubber) {
+          g.turn = bindTurn(at, at + 1 < count ? at + 1 : undefined);
+          haptic('refuse');
+        } else if (g.forward) {
+          g.turn = bindTurn(at, at + 1);
+        } else {
+          g.turn = bindTurn(at - 1, at);
+        }
       }
-      // Paint the resting pose at once, before the leaf is first seen.
+      g.threshold = g.rubber
+        ? Number.POSITIVE_INFINITY
+        : commitTravel(g.forward, g.grab);
+      follow(g, dx);
+      g.peak = g.travel;
+      g.crossed = g.travel >= g.threshold;
+      // Paint the first pose at once, before the leaf is first seen.
       if (g.turn) paintTurn(g.turn, g.angle);
+      return;
     }
-    if (g.instant || !g.turn) return;
-    g.angle = dragAngle(
-      { forward: g.forward === true, rubber: g.rubber === true, grab: g.grab },
-      dx,
-    );
-    if (!g.rubber) {
-      const crossed = dragCommitted(g.forward === true, g.angle);
-      if (crossed !== Boolean(g.crossed)) {
-        g.crossed = crossed;
-        haptic('threshold');
-      }
-    }
+    if (!g.turn) return;
+    follow(g, dx);
     // One write per frame, however often the finger reports.
     if (dragFrame.current === undefined)
       dragFrame.current = requestAnimationFrame(() => {
@@ -1071,7 +1248,10 @@ export function PhotoAlbumWorld({
     const g = gesture.current;
     if (!g || g.id !== event.pointerId) return;
     gesture.current = null;
-    if (!g.started) return;
+    if (!g.started) {
+      if (g.caught) resumeLeaf(g.caught);
+      return;
+    }
     if (dragFrame.current !== undefined) {
       cancelAnimationFrame(dragFrame.current);
       dragFrame.current = undefined;
@@ -1081,56 +1261,43 @@ export function PhotoAlbumWorld({
     clickTimer.current = window.setTimeout(() => {
       suppressClick.current = false;
     }, CLICK_RESET_MS);
-    if (event.timeStamp - g.lastT > VELOCITY_STALE_MS) g.vx = 0;
-    const dx = event.clientX - g.x;
-
-    if (g.instant) {
-      const fling = ALBUM_TURN.fling;
-      const step =
-        g.vx < -fling || dx < -INSTANT_SWIPE_PX
-          ? 1
-          : g.vx > fling || dx > INSTANT_SWIPE_PX
-            ? -1
-            : 0;
-      if (cancel || step === 0) return;
-      const target = at + step;
-      if (target < 0 || target >= count) {
-        haptic('refuse');
-        return;
-      }
-      startTurn(target, step > 0, false);
-      return;
-    }
 
     const turn = g.turn;
     if (!turn) {
       settle();
       return;
     }
-    const from = g.angle;
-    if (g.rubber) {
-      animate(
-        from,
-        0,
-        ALBUM_TURN.releaseMin,
-        ALBUM_CURVES.release,
-        (angle) => paintTurn(turn, angle),
-        settle,
-      );
+    const dx = event.clientX - g.x;
+    follow(g, dx);
+    const drag = dragOf(g);
+    const vx = g.velocity.velocity({
+      t: event.nativeEvent.timeStamp,
+      p: event.clientX,
+    });
+    const velocity = releaseAngleVelocity(drag, g.origin + dx, vx);
+    if (drag.rubber) {
+      settleLeaf({ turn, ...drag }, g.angle, 0, velocity, settle);
       return;
     }
-    const forward = g.forward === true;
-    const complete = !cancel && releaseCompletes(forward, from, g.vx);
-    const to = forward === complete ? 180 : 0;
-    const target = forward ? at + 1 : at - 1;
-    animate(
-      from,
-      to,
-      releaseDuration(from, to),
-      ALBUM_CURVES.release,
-      (angle) => paintTurn(turn, angle),
-      complete ? () => land(target) : settle,
+    const commit =
+      !cancel &&
+      decideRelease({
+        travel: g.travel,
+        peak: g.peak,
+        velocity: drag.forward ? -vx : vx,
+        threshold: g.threshold,
+      }) === 'commit';
+    const target = commit === drag.forward ? 180 : 0;
+    // The leaf lies right of the spine at rest (the open page) or over it.
+    settleLeaf(
+      { turn, forward: target === 0, rubber: false },
+      g.angle,
+      target,
+      velocity,
+      settle,
     );
+    // The page index changes at release; the settle never delays it (M10).
+    if (commit) land(drag.forward ? at + 1 : at - 1, 'commit');
   };
 
   /** A tap on the paper (not on a photo, text or control): right half forward, left half back. */
@@ -1173,9 +1340,7 @@ export function PhotoAlbumWorld({
 
   return (
     <div ref={rootRef} className="memory-album-world">
-      <div className="memory-world-head">
-        <h2>{t('memoryWorlds.album.heading')}</h2>
-      </div>
+      <WorldHead heading={t('memoryWorlds.album.heading')} />
 
       {/* biome-ignore lint/a11y/useSemanticElements: the book is a named group of pages, not a form fieldset. */}
       <div
@@ -1226,58 +1391,58 @@ export function PhotoAlbumWorld({
                   aria-hidden={hidden || undefined}
                   inert={hidden || undefined}
                 >
-                  <div
-                    className="memory-album-face memory-album-sheet"
-                    data-album-fx="front"
-                    data-page={page.kind}
-                  >
-                    <PageContent
-                      page={page}
-                      kicker={kicker}
-                      leadKey={leadKey}
-                      loadMemoryImage={loadMemoryImage}
-                      onOpen={onOpen}
-                      onRestart={() => turnTo(0)}
-                    />
-                    {page.kind === 'cover' ? null : (
-                      // The printed folio in the outer corner, like a real book's page number.
+                  <div className="memory-album-fold" data-album-fx="fold">
+                    <div
+                      className="memory-album-face memory-album-sheet"
+                      data-album-fx="front"
+                      data-page={page.kind}
+                    >
+                      <PageContent
+                        page={page}
+                        kicker={kicker}
+                        leadKey={leadKey}
+                        loadMemoryImage={loadMemoryImage}
+                        onOpen={onOpen}
+                        onRestart={() => turnTo(0)}
+                      />
+                      {page.kind === 'cover' ? null : (
+                        // The printed folio in the outer corner, like a real book's page number.
+                        <span
+                          className="memory-album-folio"
+                          data-on-photo={
+                            page.kind === 'photos' && page.layout === 'bleed'
+                              ? 'true'
+                              : undefined
+                          }
+                          aria-hidden="true"
+                        >
+                          {i + 1}
+                        </span>
+                      )}
                       <span
-                        className="memory-album-folio"
-                        data-on-photo={
-                          page.kind === 'photos' && page.layout === 'bleed'
-                            ? 'true'
-                            : undefined
-                        }
+                        className="memory-album-cast"
+                        data-album-fx="cast"
                         aria-hidden="true"
-                      >
-                        {i + 1}
-                      </span>
-                    )}
-                    <span
-                      className="memory-album-cast"
-                      data-album-fx="cast"
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="memory-album-shade"
-                      data-album-fx="shade"
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="memory-album-ridge"
-                      data-album-fx="ridge"
-                      aria-hidden="true"
-                    />
+                      />
+                      <span
+                        className="memory-album-shade"
+                        data-album-fx="shade"
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
+                  <span
+                    className="memory-album-lip"
+                    data-album-fx="lip"
+                    aria-hidden="true"
+                  />
                   <div
-                    className="memory-album-face memory-album-back"
-                    data-album-fx="back"
+                    className="memory-album-flap"
+                    data-album-fx="flap"
                     aria-hidden="true"
                   >
-                    <span
-                      className="memory-album-back-shade"
-                      data-album-fx="back-shade"
-                    />
+                    <div className="memory-album-back" data-album-fx="back" />
+                    <span className="memory-album-curl" data-album-fx="curl" />
                   </div>
                 </div>
               );

@@ -1,6 +1,6 @@
 import {
-  type Ref,
   type ReactNode,
+  type Ref,
   useEffect,
   useId,
   useImperativeHandle,
@@ -12,10 +12,12 @@ import { useApiRuntime } from '../client/apiRuntimeContext';
 import { useContextTagSuggestions } from '../client/useContextTagSuggestions';
 import { useTranslation } from '../i18n';
 import './MemoryTagChoices.css';
-import { EimirIcon } from './EimirIcon';
 import { AddActionButton } from './AddAction';
-import { ComposerChip, ComposerTool } from './PageComposer';
+import { EimirIcon } from './EimirIcon';
+import { ComposerChip, ComposerChips, ComposerTool } from './PageComposer';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
+
+const tagKey = (tag: string) => tag;
 
 const MAX_TAGS = 8;
 const MAX_LABEL_LENGTH = 40;
@@ -149,6 +151,7 @@ function ContextTagEditorContent({
   const editor = (
     <fieldset
       className={`memory-tag-choices${discloseEmpty ? ' context-tag-disclosure' : ''}`}
+      data-entry={entryVisible ? 'open' : 'closed'}
       disabled={disabled}
     >
       <legend
@@ -324,10 +327,14 @@ function ContextTagEditorContent({
         <input key={tag} type="hidden" name="tags" value={tag} />
       ))}
       {selected.length ? (
-        <div className="composer-chips context-tag-selected">
-          {selected.map((tag) => (
+        <ComposerChips
+          items={selected}
+          keyOf={tagKey}
+          className="context-tag-selected"
+        >
+          {(tag, motion) => (
             <ComposerChip
-              key={tag}
+              {...motion}
               icon="tag"
               disabled={disabled}
               aria-label={t('composer.editTag', { name: labelForTag(tag) })}
@@ -335,8 +342,8 @@ function ContextTagEditorContent({
             >
               {labelForTag(tag)}
             </ComposerChip>
-          ))}
-        </div>
+          )}
+        </ComposerChips>
       ) : null}
       {renderTrigger ? (
         renderTrigger(() => setOpen(true))
@@ -364,7 +371,7 @@ function ContextTagEditorContent({
               if (commit(true) !== null) sheet.current?.requestClose();
             }}
           >
-            {t('experiences.finish')}
+            {t('common.done')}
           </button>
         }
       >

@@ -25,6 +25,13 @@ const nativePacks = import.meta.glob(
   { eager: true, import: 'default', query: '?raw' },
 ) as Record<string, string>;
 
+// Build scripts that read whole resource subtrees (for static pages).
+const resourceScripts = import.meta.glob('../../scripts/*.mjs', {
+  eager: true,
+  import: 'default',
+  query: '?raw',
+}) as Record<string, string>;
+
 interface AstNode {
   type: string;
   start: number;
@@ -143,6 +150,152 @@ function resourceEntries(
 }
 
 const pluralSuffix = /_(zero|one|two|few|many|other)$/u;
+
+interface KeyUsage {
+  /** Every string literal, including templates without substitutions. */
+  literals: Set<string>;
+  /** Templates whose namespace is known, e.g. `m5s3.plan.status.${status}`. */
+  patterns: RegExp[];
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+/**
+ * Every string an expression can evaluate to, when it is built from literals
+ * only: a literal, a conditional or logical choice between them, or a lookup
+ * in an object of literals. Anything else is unknown.
+ */
+function literalValues(node: AstNode): string[] | undefined {
+  const key = staticKey(node);
+  if (key !== undefined) return [key];
+  const parts = (...children: unknown[]) => {
+    const values = children.map((child) =>
+      isAstNode(child) ? literalValues(child) : undefined,
+    );
+    return values.every(Boolean) ? (values.flat() as string[]) : undefined;
+  };
+  switch (node.type) {
+    case 'ConditionalExpression':
+      return parts(node.consequent, node.alternate);
+    case 'LogicalExpression':
+      return parts(node.left, node.right);
+    case 'ParenthesizedExpression':
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+      return parts(node.expression);
+    case 'MemberExpression': {
+      const object = node.object as AstNode;
+      if (object.type !== 'ObjectExpression') return undefined;
+      return parts(
+        ...(object.properties as AstNode[]).map((property) => property.value),
+      );
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Records how a source file can reach translation keys: any string literal
+ * (keys travel through config objects and props), and templates whose
+ * substitutions resolve to literals, such as a conditional or a local
+ * constant (`${labelPrefix}.${revealed ? 'hide' : 'show'}`). A template whose
+ * namespace stays unknown (`${anything}.title`) is ignored, so it cannot
+ * hide every `title` key.
+ */
+function collectKeyUsage(
+  fileName: string,
+  source: string,
+  usage: KeyUsage = { literals: new Set(), patterns: [] },
+): KeyUsage {
+  const { program } = parseSync(fileName, source);
+  const constants = new Map<string, string[]>();
+  const templates: AstNode[] = [];
+  function visit(value: unknown): void {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (!isAstNode(value)) return;
+    const key = staticKey(value);
+    if (key !== undefined) usage.literals.add(key);
+    else if (value.type === 'TemplateLiteral') templates.push(value);
+    if (value.type === 'VariableDeclarator') {
+      const id = value.id as AstNode;
+      const values = isAstNode(value.init)
+        ? literalValues(value.init)
+        : undefined;
+      if (id.type === 'Identifier' && values)
+        constants.set(String(id.name), values);
+    }
+    for (const child of Object.values(value))
+      if (typeof child === 'object' && child !== null) visit(child);
+  }
+  visit(program);
+  for (const template of templates) {
+    const quasis = template.quasis as Array<{
+      value: { cooked: string | null };
+    }>;
+    const expressions = template.expressions as AstNode[];
+    let pattern = '';
+    let known = '';
+    let open = true;
+    quasis.forEach((quasi, index) => {
+      const text = quasi.value.cooked ?? '';
+      pattern += escapeRegExp(text);
+      if (open) known += text;
+      const expression = expressions[index];
+      if (!expression) return;
+      const values =
+        expression.type === 'Identifier'
+          ? constants.get(String(expression.name))
+          : literalValues(expression);
+      if (values?.length) {
+        pattern += `(?:${values.map(escapeRegExp).join('|')})`;
+        if (open) known += values[0];
+      } else {
+        pattern += '.+';
+        open = false;
+      }
+    });
+    if (/^[A-Za-z0-9_]+\./u.test(known))
+      usage.patterns.push(new RegExp(`^${pattern}$`, 'u'));
+  }
+  return usage;
+}
+
+/**
+ * Translation keys no product source can reach. A key counts as used when a
+ * literal or a resolved template names it, when a literal key prefix leads
+ * to it (`const base = 'recaps.notice.ready'; t(`${base}Month`)`), when a
+ * build script reads its subtree, or, for `<key>Named` texts, when `<key>`
+ * is used (usePartnerText). Plural and ordinal forms share their base key.
+ */
+function unusedTranslationKeys(
+  resources: unknown,
+  usage: KeyUsage,
+  scriptRoots: Set<string>,
+): string[] {
+  const keyPrefixes = [...usage.literals].filter((value) =>
+    /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+\.?$/u.test(value),
+  );
+  return [...resourceEntries(resources).keys()].filter((key) => {
+    if (scriptRoots.has(key.split('.')[0])) return false;
+    const base = key.replace(
+      /(?:_ordinal)?_(?:zero|one|two|few|many|other)$/u,
+      '',
+    );
+    const names = [base, base.replace(/Named$/u, '')];
+    return !names.some(
+      (name) =>
+        usage.literals.has(name) ||
+        usage.patterns.some((pattern) => pattern.test(name)) ||
+        keyPrefixes.some((prefix) => name.startsWith(prefix)),
+    );
+  });
+}
 function placeholders(value: string) {
   return [...value.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/gu)]
     .map((match) => match[1])
@@ -217,7 +370,7 @@ describe('web i18n', () => {
             'common.edit',
             'navigation.settings',
             'navigation.story',
-            'languageSettings.personal',
+            'languageSettings.saved',
           ].includes(key)
         )
           expect(value, key).not.toBe(original);
@@ -271,8 +424,8 @@ describe('web i18n', () => {
     expect(i18n.t('story.kind.memory')).toBe('Memory');
     expect(i18n.t('story.photos', { count: 1 })).toBe('1 photo');
     expect(i18n.t('story.photos', { count: 2 })).toBe('2 photos');
-    expect(i18n.t('photoSources.limit', { count: 1 })).toBe(
-      'You can add 1 more photo.',
+    expect(i18n.t('m5s3.relations.addSelected', { count: 1 })).toBe(
+      'Add 1 moment',
     );
     await i18n.changeLanguage('de');
   });
@@ -321,6 +474,66 @@ describe('web i18n', () => {
 
     expect(missing).toEqual([]);
   });
+
+  it('finds keys reached through literals, prefixes and resolved templates', () => {
+    const usage = collectKeyUsage(
+      'sample.tsx',
+      `const labelPrefix = { IMAGE: 'media', VIDEO: 'video' }[type];
+t(\`\${labelPrefix}.\${revealed ? 'hide' : 'show'}\`);
+const base = 'notice.ready';
+t(\`\${base}Month\`);
+t(\`plan.status.\${status}\`);
+t(\`\${unknown}.title\`);
+const item = { titleKey: 'more.places' };
+t('partner.invite');`,
+    );
+    const resources = {
+      media: { hide: 'a', show: 'b', other: 'c' },
+      video: { hide: 'a' },
+      notice: { readyMonth: 'a', grewMonth: 'b' },
+      plan: { status: { OPEN: 'a' }, title: 'b' },
+      more: { places: 'a', people: 'b' },
+      partner: { invite: 'a', inviteNamed: 'b', leaveNamed: 'c' },
+      count: { photos_one: 'a', photos_other: 'b' },
+      offline: { title: 'a' },
+    };
+
+    expect(
+      unusedTranslationKeys(resources, usage, new Set(['offline'])),
+    ).toEqual([
+      'media.other',
+      'notice.grewMonth',
+      'plan.title',
+      'more.people',
+      'partner.leaveNamed',
+      'count.photos_one',
+      'count.photos_other',
+    ]);
+  });
+
+  it('uses every translation key in the product', () => {
+    const usage: KeyUsage = { literals: new Set(), patterns: [] };
+    for (const [fileName, source] of Object.entries(sourceFiles))
+      if (!fileName.includes('/i18n/locales/'))
+        collectKeyUsage(fileName, source, usage);
+    const scriptRoots = new Set(
+      Object.values(resourceScripts).flatMap((source) =>
+        [...source.matchAll(/\btranslation\.([A-Za-z0-9_]+)/gu)].map(
+          (match) => match[1],
+        ),
+      ),
+    );
+
+    // A key only tests read is unused: remove it from every locale pack.
+    expect(
+      unusedTranslationKeys(
+        localeRegistry[DEFAULT_LOCALE].translation,
+        usage,
+        scriptRoots,
+      ),
+    ).toEqual([]);
+    // It parses the whole source tree; loaded runners need more than 5 s.
+  }, 30_000);
 
   it('keeps every locale pack out of the entry bundle', () => {
     // The Web entry stays below its gzip budget only while packs load on

@@ -8,14 +8,15 @@ import {
   within,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import germanUi from '../../i18n/locales/de';
 import copy from '../../i18n/locales/memoryWorlds';
 import rediscovery from '../../i18n/locales/rediscovery';
+import { rubberBand } from '../../motion/gesture/follow';
 import { haptic } from '../../motion/haptics';
 import { entry } from './__fixtures__/stories';
 import { BOOTH_STYLE_KEY } from './boothStylePreference';
 import { boothStrips, PhotoBoothWorld } from './PhotoBoothWorld';
-import { MEMORY_WORLD_TOOLBAR_SLOT_ID } from './toolbarSlot';
 
 vi.mock('../../motion/haptics', () => ({ haptic: vi.fn() }));
 
@@ -81,7 +82,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.mocked(haptic).mockClear();
-  document.getElementById(MEMORY_WORLD_TOOLBAR_SLOT_ID)?.remove();
 });
 
 describe('boothStrips', () => {
@@ -154,13 +154,13 @@ describe('PhotoBoothWorld style switch', () => {
     ).toBeTruthy();
   });
 
-  it('places the switch in the toolbar slot when the slot is there', () => {
-    const slot = document.createElement('div');
-    slot.id = MEMORY_WORLD_TOOLBAR_SLOT_ID;
-    document.body.append(slot);
+  it('shows the style switch right below the booth heading', () => {
     renderBooth();
     const group = screen.getByRole('group', { name: booth.styleLabel });
-    expect(slot.contains(group)).toBe(true);
+    const heading = screen.getByRole('heading', {
+      name: booth.classic.heading,
+    });
+    expect(heading.parentElement?.nextElementSibling).toBe(group);
   });
 });
 
@@ -240,7 +240,7 @@ describe('PhotoBoothWorld modern', () => {
     const dialog = screen.getByRole('dialog', { name: SUMMER_2026 });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     const close = within(dialog).getByRole('button', {
-      name: booth.viewer.close,
+      name: germanUi.common.close,
     });
     expect(document.activeElement).toBe(close);
     // Every moment once, each one opening the diary.
@@ -367,5 +367,214 @@ describe('PhotoBoothWorld classic', () => {
     });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(view);
+  });
+});
+
+describe('PhotoBoothWorld classic gestures', () => {
+  // Frames run only when a test flushes them, at 60 Hz.
+  let frames: Map<number, FrameRequestCallback>;
+  let frameId: number;
+  let now: number;
+  function flush(count = 1) {
+    for (let index = 0; index < count; index += 1) {
+      now += 1000 / 60;
+      const due = [...frames.values()];
+      frames.clear();
+      act(() => {
+        for (const callback of due) callback(now);
+      });
+    }
+  }
+
+  // The coin rests with its centre at (23, 323), the slot's centre is at
+  // (200, 150), the scene spans (-20, 0) to (380, 400). Like a browser, the
+  // coin's box includes its `translate`.
+  function geometry() {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const box = (
+          left: number,
+          top: number,
+          width: number,
+          height: number,
+        ) =>
+          ({
+            left,
+            top,
+            width,
+            height,
+            right: left + width,
+            bottom: top + height,
+            x: left,
+            y: top,
+            toJSON: () => ({}),
+          }) as DOMRect;
+        if (this.classList.contains('memory-booth-cabin-coin')) {
+          const [x = '0', y = '0'] = (this as HTMLElement).style.translate
+            .split(' ')
+            .map((value) => value.replace('px', ''));
+          return box(Number(x), 300 + Number(y), 46, 46);
+        }
+        if (this.classList.contains('memory-booth-cabin-slot'))
+          return box(197, 135, 6, 30);
+        if (this.classList.contains('memory-booth-cabin-scene'))
+          return box(-20, 0, 400, 400);
+        return box(0, 0, 0, 0);
+      },
+    );
+  }
+
+  function pointer(
+    target: Element,
+    type: string,
+    x: number,
+    y: number,
+    timeStamp: number,
+  ) {
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      button: 0,
+    });
+    Object.defineProperties(event, {
+      pointerId: { value: 1 },
+      timeStamp: { value: timeStamp },
+    });
+    act(() => {
+      target.dispatchEvent(event);
+    });
+  }
+
+  function coinOffset(coin: HTMLElement) {
+    const [x = '0', y = '0'] = coin.style.translate
+      .split(' ')
+      .map((value) => value.replace('px', ''));
+    return { x: Number(x), y: Number(y) };
+  }
+
+  beforeEach(() => {
+    frames = new Map();
+    frameId = 0;
+    now = 0;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frameId += 1;
+      frames.set(frameId, callback);
+      return frameId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+      frames.delete(id);
+    });
+    geometry();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function coinButton() {
+    return screen.getByRole('button', { name: booth.classic.coin });
+  }
+  const plate = () =>
+    document.querySelector('.memory-booth-cabin-coinplate') as HTMLElement;
+
+  it('follows the finger once per frame and drops the coin over the slot', () => {
+    renderBooth();
+    const coin = coinButton();
+    pointer(coin, 'pointerdown', 23, 323, 0);
+    pointer(coin, 'pointermove', 60, 300, 250);
+    pointer(coin, 'pointermove', 120, 250, 500);
+    // Nothing moves before the frame; then the latest position, 1:1.
+    expect(coin.style.translate).toBe('');
+    flush();
+    expect(coinOffset(coin)).toEqual({ x: 97, y: -73 });
+    pointer(coin, 'pointermove', 199, 152, 750);
+    flush();
+    expect(plate().getAttribute('data-near')).toBe('true');
+    expect(hapticKinds()).toContain('threshold');
+    pointer(coin, 'pointerup', 199, 152, 1000);
+    expect(announcement()).toBe(booth.classic.doneSpoken);
+    expect(screen.getByRole('button', { name: STRIP })).toBeTruthy();
+  });
+
+  it('drops the coin when it is flung toward the slot', () => {
+    renderBooth();
+    const coin = coinButton();
+    pointer(coin, 'pointerdown', 23, 323, 0);
+    pointer(coin, 'pointermove', 60, 290, 10);
+    pointer(coin, 'pointermove', 90, 260, 20);
+    pointer(coin, 'pointerup', 100, 253, 25);
+    expect(announcement()).toBe(booth.classic.doneSpoken);
+  });
+
+  it('springs a coin released away from the slot back without inserting it', () => {
+    motionAllowed();
+    renderBooth();
+    const coin = coinButton();
+    pointer(coin, 'pointerdown', 23, 323, 0);
+    pointer(coin, 'pointermove', 73, 323, 250);
+    pointer(coin, 'pointermove', 123, 323, 500);
+    flush();
+    pointer(coin, 'pointerup', 123, 323, 750);
+    expect(coinOffset(coin)).toEqual({ x: 100, y: 0 });
+    flush(4);
+    const returning = coinOffset(coin).x;
+    expect(returning).toBeGreaterThan(0);
+    expect(returning).toBeLessThan(100);
+    flush(120);
+    expect(coin.style.translate).toBe('');
+    expect(coin.hasAttribute('aria-disabled')).toBe(false);
+    expect(announcement()).toBe('');
+    expect(hapticKinds()).not.toContain('press');
+  });
+
+  it('catches the returning coin where it is and keeps tracking from there', () => {
+    motionAllowed();
+    renderBooth();
+    const coin = coinButton();
+    pointer(coin, 'pointerdown', 23, 323, 0);
+    pointer(coin, 'pointermove', 123, 323, 250);
+    flush();
+    pointer(coin, 'pointerup', 123, 323, 500);
+    flush(4);
+    const caught = coinOffset(coin).x;
+    expect(caught).toBeGreaterThan(0);
+    expect(caught).toBeLessThan(100);
+    // The grab stops the spring: later frames leave the coin where it is.
+    pointer(coin, 'pointerdown', 23 + caught, 323, 1000);
+    flush(10);
+    expect(coinOffset(coin).x).toBeCloseTo(caught);
+    pointer(coin, 'pointermove', 33 + caught, 313, 1250);
+    flush();
+    expect(coinOffset(coin).x).toBeCloseTo(caught + 10);
+    expect(coinOffset(coin).y).toBeCloseTo(-10);
+    // Released in place, the caught coin returns instead of being inserted.
+    pointer(coin, 'pointerup', 33 + caught, 313, 1500);
+    flush(120);
+    expect(coin.style.translate).toBe('');
+    expect(announcement()).toBe('');
+  });
+
+  it('rubber-bands the wet strip swing and settles at once with reduced motion', () => {
+    renderBooth();
+    act(() => {
+      fireEvent.click(coinButton());
+    });
+    const fresh = document.querySelector(
+      '.memory-booth-cabin-fresh',
+    ) as HTMLElement;
+    pointer(fresh, 'pointerdown', 100, 100, 0);
+    pointer(fresh, 'pointermove', 140, 100, 250);
+    flush();
+    expect(fresh.style.getPropertyValue('--swing')).toBe('8deg');
+    pointer(fresh, 'pointermove', 300, 100, 500);
+    flush();
+    // 16° follow 1:1, beyond them the strip gives way with resistance.
+    const swing = Number.parseFloat(fresh.style.getPropertyValue('--swing'));
+    expect(swing).toBe(rubberBand(200, -80, 80) / 5);
+    expect(swing).toBeGreaterThan(16);
+    expect(swing).toBeLessThan(40);
+    pointer(fresh, 'pointerup', 300, 100, 750);
+    expect(fresh.style.getPropertyValue('--swing')).toBe('0deg');
   });
 });

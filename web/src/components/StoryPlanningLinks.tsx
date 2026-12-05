@@ -25,6 +25,7 @@ import { resolvedLocale, useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
 import { EimirIcon } from './EimirIcon';
+import { ComposerChips } from './PageComposer';
 import { ProblemState } from './ProblemState';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import { TodayDestinationLink } from './TodayDestinationLink';
@@ -33,6 +34,8 @@ import './MemoryPlanningLinks.css';
 type Kind = 'plans' | 'wishes';
 export type StoryPlanningTarget = { id: string; title: string; kind: Kind };
 type Target = StoryPlanningTarget;
+const targetKey = (target: StoryPlanningTarget) =>
+  `${target.kind}:${target.id}`;
 export type StoryPlanningLinksProps = {
   apiBaseUrl: string;
   accessToken: string;
@@ -82,15 +85,9 @@ function ScopedStoryPlanningLinks({
   const heading = t(
     groupedDetail
       ? 'memoryProduct.planning.detailHeading'
-      : sourceKind === 'MEMORY'
-        ? 'memoryProduct.planning.heading'
-        : 'm5s3.planStory.plansHeading',
+      : 'memoryProduct.planning.heading',
   );
-  const addLabel = t(
-    sourceKind === 'MEMORY'
-      ? 'memoryProduct.planning.add'
-      : 'm5s3.planStory.addPlan',
-  );
+  const addLabel = t('memoryProduct.planning.add');
   const client = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -158,7 +155,15 @@ function ScopedStoryPlanningLinks({
               { spaceId, memoryId: contentId },
               { signal },
             )
-          : Promise.resolve({ items: [] as string[] }),
+          : sourceKind === 'HEART_MOMENT'
+            ? story.listHeartMomentWishes(
+                { spaceId, heartMomentId: contentId },
+                { signal },
+              )
+            : story.listMilestoneWishes(
+                { spaceId, milestoneId: contentId },
+                { signal },
+              ),
       linkPlan: (targetId: string) =>
         sourceKind === 'MEMORY'
           ? memories.linkMemoryPlan({ spaceId, memoryId: contentId, targetId })
@@ -192,9 +197,37 @@ function ScopedStoryPlanningLinks({
                 targetId,
               }),
       linkWish: (targetId: string) =>
-        memories.linkMemoryWish({ spaceId, memoryId: contentId, targetId }),
+        sourceKind === 'MEMORY'
+          ? memories.linkMemoryWish({ spaceId, memoryId: contentId, targetId })
+          : sourceKind === 'HEART_MOMENT'
+            ? story.linkHeartMomentWish({
+                spaceId,
+                heartMomentId: contentId,
+                targetId,
+              })
+            : story.linkMilestoneWish({
+                spaceId,
+                milestoneId: contentId,
+                targetId,
+              }),
       unlinkWish: (targetId: string) =>
-        memories.unlinkMemoryWish({ spaceId, memoryId: contentId, targetId }),
+        sourceKind === 'MEMORY'
+          ? memories.unlinkMemoryWish({
+              spaceId,
+              memoryId: contentId,
+              targetId,
+            })
+          : sourceKind === 'HEART_MOMENT'
+            ? story.unlinkHeartMomentWish({
+                spaceId,
+                heartMomentId: contentId,
+                targetId,
+              })
+            : story.unlinkMilestoneWish({
+                spaceId,
+                milestoneId: contentId,
+                targetId,
+              }),
     };
   }, [apiBaseUrl, accessToken, spaceId, contentId, sourceKind]);
   const [open, setOpen] = useState(false);
@@ -346,7 +379,7 @@ function ScopedStoryPlanningLinks({
     return initialPlanId ? (
       <div className="story-planning-handoff">
         {linked.isLoading || mutation.isPending ? (
-          <p role="status">{t('m5s3.common.saving')}</p>
+          <p role="status">{t('common.saving')}</p>
         ) : null}
         {linked.error ? (
           <ProblemState
@@ -494,24 +527,20 @@ function ScopedStoryPlanningLinks({
         }}
         title={addLabel}
       >
-        {sourceKind === 'MEMORY' ? (
-          <fieldset className="planning-status-scope" aria-label={heading}>
-            {(sourceKind === 'MEMORY'
-              ? (['plans', 'wishes'] as const)
-              : (['plans'] as const)
-            ).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={kind === value}
-                disabled={mutation.isPending}
-                onClick={() => setKind(value)}
-              >
-                {t(`memoryProduct.planning.${value}`)}
-              </button>
-            ))}
-          </fieldset>
-        ) : null}
+        {/* Every moment kind can fulfil a wish (#2471). */}
+        <fieldset className="planning-status-scope" aria-label={heading}>
+          {(['plans', 'wishes'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={kind === value}
+              disabled={mutation.isPending}
+              onClick={() => setKind(value)}
+            >
+              {t(`memoryProduct.planning.${value}`)}
+            </button>
+          ))}
+        </fieldset>
         {open ? (
           <PlanningTargetPicker
             key={kind}
@@ -665,6 +694,7 @@ export function StoryPlanningDraftLinks({
   targets: StoryPlanningTarget[];
   onChange: (next: StoryPlanningTarget[]) => void;
   disabled?: boolean;
+  /** A Heart Moment created on its own page still links only plans. */
   sourceKind?: 'MEMORY' | 'HEART_MOMENT';
 }) {
   const { t } = useTranslation();
@@ -676,11 +706,11 @@ export function StoryPlanningDraftLinks({
   );
   return (
     <section className="memory-planning-links composer-planning-draft">
-      <div className="composer-chips">
-        {targets.map((target) => (
+      <ComposerChips items={targets} keyOf={targetKey}>
+        {(target, motion) => (
           <button
+            {...motion}
             type="button"
-            key={`${target.kind}:${target.id}`}
             className="composer-chip tertiary"
             disabled={disabled}
             onClick={() => setOpen(true)}
@@ -690,8 +720,8 @@ export function StoryPlanningDraftLinks({
             />
             {target.title}
           </button>
-        ))}
-      </div>
+        )}
+      </ComposerChips>
       <button
         type="button"
         className="tertiary composer-link-action"
@@ -711,10 +741,10 @@ export function StoryPlanningDraftLinks({
         title={t('memoryProduct.planning.add')}
         isCloseBlocked={disabled}
       >
-        <div className="composer-chips">
-          {targets.map((target) => (
+        <ComposerChips items={targets} keyOf={targetKey}>
+          {(target, motion) => (
             <button
-              key={`${target.kind}:${target.id}`}
+              {...motion}
               type="button"
               className="composer-chip tertiary"
               disabled={disabled}
@@ -732,8 +762,8 @@ export function StoryPlanningDraftLinks({
             >
               {target.title} ×
             </button>
-          ))}
-        </div>
+          )}
+        </ComposerChips>
         {sourceKind === 'MEMORY' ? (
           <fieldset className="planning-status-scope">
             {(['plans', 'wishes'] as const).map((value) => (
@@ -781,7 +811,7 @@ export async function linkDraftPlanningTargets({
   accessToken: string;
   spaceId: string;
   contentId: string;
-  sourceKind: 'MEMORY' | 'HEART_MOMENT';
+  sourceKind: 'MEMORY' | 'HEART_MOMENT' | 'MILESTONE';
   targets: readonly StoryPlanningTarget[];
   isCurrent: () => boolean;
 }) {
@@ -794,25 +824,18 @@ export async function linkDraftPlanningTargets({
   for (const target of targets) {
     if (!isCurrent()) throw new Error('Planning association task ended.');
     assertOnlineWrite();
+    const targetId = target.id;
     if (sourceKind === 'HEART_MOMENT') {
-      if (target.kind !== 'plans')
-        throw new Error('Unsupported HeartMoment relation.');
-      await story.linkHeartMomentPlan({
-        spaceId,
-        heartMomentId: contentId,
-        targetId: target.id,
-      });
+      const request = { spaceId, heartMomentId: contentId, targetId };
+      if (target.kind === 'plans') await story.linkHeartMomentPlan(request);
+      else await story.linkHeartMomentWish(request);
+    } else if (sourceKind === 'MILESTONE') {
+      const request = { spaceId, milestoneId: contentId, targetId };
+      if (target.kind === 'plans') await story.linkMilestonePlan(request);
+      else await story.linkMilestoneWish(request);
     } else if (target.kind === 'plans')
-      await memories.linkMemoryPlan({
-        spaceId,
-        memoryId: contentId,
-        targetId: target.id,
-      });
+      await memories.linkMemoryPlan({ spaceId, memoryId: contentId, targetId });
     else
-      await memories.linkMemoryWish({
-        spaceId,
-        memoryId: contentId,
-        targetId: target.id,
-      });
+      await memories.linkMemoryWish({ spaceId, memoryId: contentId, targetId });
   }
 }

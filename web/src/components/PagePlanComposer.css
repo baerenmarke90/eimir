@@ -300,12 +300,14 @@ dialog.short-task-sheet:has(
 }
 
 @media (forced-colors: none) {
-  .page-plan-detail .plan-calendar-action .button-link:hover,
-  .composer-schedule-fields
-    > button:is(.add-action, .planning-schedule-disclosure):hover,
-  .shared-list-composer .planning-inline-create .add-action:hover {
-    background: var(--color-surface-subtle);
-    color: var(--color-link-text);
+  @media (hover: hover) and (pointer: fine) {
+    .page-plan-detail .plan-calendar-action .button-link:hover,
+    .composer-schedule-fields
+      > button:is(.add-action, .planning-schedule-disclosure):hover,
+    .shared-list-composer .planning-inline-create .add-action:hover {
+      background: var(--color-surface-subtle);
+      color: var(--color-link-text);
+    }
   }
 }
 /* The date opens the calendar sheet: it reads as a link, like the place. */

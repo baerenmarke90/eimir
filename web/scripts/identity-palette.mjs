@@ -43,6 +43,24 @@ export const paletteRoles = {
   hover: ['identity-hover'],
 };
 
+/**
+ * The selected segment of the shared view switcher (Product Owner decision
+ * 2026-12-03): a neutral capsule with the palette's text, an edge ring and a
+ * soft lift, so the switcher no longer competes with the filled action colour.
+ * A palette may set `segmentSelected` and `segmentSelectedEdge`; otherwise the
+ * capsule is the raised surface with the palette border as its edge. The label
+ * always uses the palette text, so a design that adjusts its text keeps it.
+ */
+export const SEGMENT_ROLES = ['segmentSelected', 'segmentSelectedEdge'];
+
+export function segmentColours(palette) {
+  return {
+    fill: palette.segmentSelected ?? palette.elevated,
+    text: palette.text,
+    edge: palette.segmentSelectedEdge ?? palette.border,
+  };
+}
+
 /** Declarations for one palette in one scheme, without indentation. */
 export function paletteDeclarations(palette, status, mode) {
   const lines = [];
@@ -55,6 +73,14 @@ export function paletteDeclarations(palette, status, mode) {
   lines.push(`--color-shared: ${palette.action};`);
   lines.push(`--color-brand-glow: ${palette.softRose};`);
   lines.push(`--color-shadow-brand: ${palette.softRose};`);
+  const segment = segmentColours(palette);
+  lines.push(
+    `--color-segment-selected: ${segment.fill};`,
+    `--color-segment-selected-text: ${segment.text};`,
+    `--color-segment-selected-edge: ${segment.edge};`,
+    // Declared with each palette so the ring follows a nested colour world.
+    '--shadow-segment-selected: 0 0 0 1px var(--color-segment-selected-edge), 0 3px 10px var(--color-shadow-segment);',
+  );
   for (const [role, aliases] of Object.entries({
     success: ['color-success'],
     warning: ['color-warning', 'color-discovery'],

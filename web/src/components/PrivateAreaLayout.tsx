@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useReturnTo } from '../client/historyEntries';
+import { usePartnerText } from '../client/partnerNickname';
 import {
   PRIVATE_AREA_ROOT_PATH,
   PRIVATE_COLLECTIONS_PATH,
@@ -21,6 +22,7 @@ import {
 } from './ItemActions';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { BackSlotHost, TaskBackButton, TaskBackLink } from './TaskBackButton';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 export function PrivateAreaFrame({
   children,
@@ -33,6 +35,7 @@ export function PrivateAreaFrame({
   itemFirst?: boolean;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const navigation = itemFirst ? null : (
     <nav
       className="private-area-nav"
@@ -48,7 +51,7 @@ export function PrivateAreaFrame({
         {t('privateArea.navigation.collections')}
       </NavLink>
       <NavLink to={PRIVATE_PARTNER_NOTES_PATH}>
-        {t('privateArea.partnerNotes.shortTitle')}
+        {partnerText('privateArea.partnerNotes.shortTitle')}
       </NavLink>
     </nav>
   );
@@ -68,13 +71,14 @@ export function PrivateAreaFrame({
                 {t('privateArea.eyebrow')}
               </h1>
               <p className="private-area-intro-text">
-                {t('privateArea.intro')}
+                {partnerText('privateArea.intro')}
               </p>
             </div>
           </section>
         </div>
       )}
       {!editorFirst && navigation}
+      <FirstVisitTipSlot tip="private" eligible={!editorFirst && !itemFirst} />
       {children}
       {editorFirst && navigation}
     </div>
@@ -279,7 +283,7 @@ export function PrivateItemMenuSheets({
         {canEdit ? (
           <ItemMenuOption
             icon="pen"
-            title={t('privateArea.edit')}
+            title={t('common.edit')}
             disabled={disabled}
             onClick={() =>
               leaveItemMenu(menu.menuSheet, onEdit, () =>
@@ -292,7 +296,7 @@ export function PrivateItemMenuSheets({
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('privateArea.delete')}
+            title={t('common.delete')}
             disabled={disabled}
             onClick={() => {
               menu.setMenuOpen(false);
@@ -308,7 +312,7 @@ export function PrivateItemMenuSheets({
         title={t('privateArea.deleteConfirmTitle')}
         body={t('privateArea.deleteConfirmBody')}
         confirmLabel={t('privateArea.deleteConfirm')}
-        pendingLabel={t('privateArea.deleting')}
+        pendingLabel={t('common.deleting')}
         pending={deletePending}
         error={deleteError}
         restoreFocusRef={menu.trigger}

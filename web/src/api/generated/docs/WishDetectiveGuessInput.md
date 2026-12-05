@@ -8,6 +8,7 @@ Name | Type
 ------------ | -------------
 `gameId` | string
 `guess` | string
+`judging` | boolean
 `round` | number
 
 ## Example
@@ -19,6 +20,7 @@ import type { WishDetectiveGuessInput } from ''
 const example = {
   "gameId": null,
   "guess": null,
+  "judging": null,
   "round": null,
 } satisfies WishDetectiveGuessInput
 

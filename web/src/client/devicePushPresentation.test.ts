@@ -12,6 +12,7 @@ function controller(
     enable: async () => undefined,
     disable: async () => undefined,
     openSettings: async () => undefined,
+    recheck: async () => undefined,
     ...overrides,
   };
 }

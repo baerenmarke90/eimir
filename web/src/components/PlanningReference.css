@@ -44,16 +44,21 @@
   transition: box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
-.planen-segment:hover {
-  color: var(--color-text);
-  transform: none;
-  filter: none;
+@media (hover: hover) and (pointer: fine) {
+  .planen-segment:hover {
+    color: var(--color-text);
+    transform: none;
+    filter: none;
+  }
 }
 
+/* The selected segment is a neutral capsule, not the action colour: the one
+   filled primary action and the painted scenes keep the emphasis (Product
+   Owner decision 2026-12-03). */
 .planen-segment.is-active {
-  background: var(--color-brand-strong);
-  color: var(--color-on-accent);
-  box-shadow: var(--shadow-soft);
+  background: var(--color-segment-selected);
+  color: var(--color-segment-selected-text);
+  box-shadow: var(--shadow-segment-selected);
 }
 
 .planen-segment:focus-visible {
@@ -367,8 +372,10 @@
     transition: none;
   }
 
-  .planen-card:hover {
-    transform: none;
+  @media (hover: hover) and (pointer: fine) {
+    .planen-card:hover {
+      transform: none;
+    }
   }
 }
 
@@ -442,7 +449,6 @@
 .planen-next-link:focus-visible,
 .planen-agenda-link:focus-visible,
 .planen-undated-link:focus-visible,
-.planen-wish-link:focus-visible,
 .planen-schedule-place:focus-visible,
 .planen-history a:focus-visible {
   outline: 3px solid var(--color-focus);
@@ -617,31 +623,6 @@
   gap: var(--space-3);
 }
 
-.planen-wish-link {
-  display: flex;
-  align-items: center;
-  min-height: var(--space-16);
-  padding: var(--space-5);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: inherit;
-  text-decoration: none;
-  transition: background var(--duration-feedback) var(--easing-standard);
-}
-
-.planen-wish-link strong {
-  font: var(--font-section-heading);
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.planen-wish-copy {
-  display: grid;
-  min-inline-size: 0;
-  gap: var(--space-1);
-  overflow-wrap: anywhere;
-}
-
 .planen-wish-groups {
   display: grid;
   gap: var(--space-6);
@@ -728,16 +709,8 @@
   flex: 0 0 var(--space-5);
 }
 @media (hover: hover) and (pointer: fine) {
-  .planen-wish-link:hover {
-    background: var(--color-surface-raised);
-  }
   .planen-schedule-place:hover strong {
     text-decoration: underline;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .planen-wish-link {
-    transition: none;
   }
 }
 
@@ -803,8 +776,10 @@
     transition: none;
   }
 
-  .planen-next-link:hover {
-    transform: none;
+  @media (hover: hover) and (pointer: fine) {
+    .planen-next-link:hover {
+      transform: none;
+    }
   }
 }
 
@@ -992,10 +967,6 @@
     transition: margin-top var(--duration-context) var(--easing-standard);
   }
 
-  .planen-panel:has(> .planen-search:not(.is-closing)) > .planen-status-scope {
-    transition-duration: calc(var(--duration-sequence-beat) * 1.5);
-  }
-
   /* Enter `surface` and Exit `surface-exit` from the motion catalogue
      (src/motion/motion.css): the field settles onto its status row with
      opacity and a short vertical translate (M6; it no longer animates
@@ -1005,25 +976,27 @@
   .planen-search {
     --motion-surface-from: 0 calc(var(--space-2) * -1);
     --motion-surface-to: 0 calc(var(--space-2) * -1);
-    animation: eimir-motion-surface-in calc(var(--duration-sequence-beat) * 1.5)
-      var(--easing-standard) backwards;
+    animation: eimir-motion-surface-in var(--duration-context)
+      var(--easing-enter) backwards;
   }
 
   .planen-search.is-closing {
     animation: eimir-motion-surface-out var(--duration-context)
-      var(--easing-standard) forwards;
-  }
-
-  .planen-search-toggle {
-    --motion-enter-from-scale: 0.85;
-    animation: eimir-motion-enter-grow var(--duration-sequence-beat)
-      var(--easing-enter) backwards;
+      var(--easing-exit) forwards;
   }
 }
 
 .planen-search-toggle .eimir-icon {
   width: 1.2rem;
   height: 1.2rem;
+}
+
+/* Enter once per session (CollapsibleSearch, useEnter): the icon grows in
+   from its status row. */
+.planen-search-toggle[data-motion-enter] {
+  --motion-enter-from-scale: 0.85;
+  animation-name: eimir-motion-enter-grow;
+  animation-duration: var(--duration-sequence-beat);
 }
 
 .planen-search-toggle:focus-visible {
@@ -1078,8 +1051,8 @@
      a percentage of its own width is one segment, plus the 2px gap. */
   translate: calc(var(--segment-index) * (100% + 2px)) 0;
   border-radius: var(--radius-pill);
-  background: var(--color-brand-strong);
-  box-shadow: var(--shadow-soft);
+  background: var(--color-segment-selected);
+  box-shadow: var(--shadow-segment-selected);
   content: "";
 }
 

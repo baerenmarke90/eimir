@@ -116,7 +116,7 @@ const proPaywall = {
       benefits: {
         first: {
           title: 'Gemeinsam spielen',
-          body: 'Kleine Spiele, die euch einander noch näherbringen.',
+          body: 'Kleine Spiele für zwei und ein Garten, der mit euch wächst.',
         },
         second: {
           title: 'Glücksmomente',
@@ -129,12 +129,54 @@ const proPaywall = {
       },
     },
     general: {
-      title: 'Mehr Möglichkeiten für eure gemeinsame Geschichte.',
-      description:
-        'eimir. Pro ergänzt euer gemeinsames Zuhause um Ideen, Rückblicke und besondere Erlebnisse.',
+      title: 'Mehr für eure gemeinsame Geschichte.',
+      description: 'Rückblicke, Spiele und Orte, die mit euch wachsen.',
     },
   },
   benefitsLabel: 'Was Pro euch bietet',
+  highlights: {
+    memoryWorlds: {
+      title: 'Zehn Erinnerungswelten',
+      body: 'Mochis, Plattenkiste, Sternbild …',
+    },
+    recapFilms: {
+      title: 'Euer Monat als Film',
+      body: 'aus euren Fotos, Orten und Worten',
+    },
+    gamesGarden: {
+      title: 'Spiele und euer Garten',
+      body: 'zu zweit, auch aus der Ferne',
+    },
+    mapCloseness: {
+      title: 'Karte und Nähe',
+      body: 'wo eure Erinnerungen entstanden sind',
+    },
+  },
+  showcase: {
+    label: 'So sieht Pro aus',
+    indicator: 'Highlight {{index}} von {{count}}',
+    scenes: {
+      memoryWorlds:
+        'Eure Mochis kuscheln und lassen Erinnerungen aufsteigen, oder ihr blättert durch Fotoautomat und Kühlschranktür.',
+      recapFilms:
+        'Jeden Monat entsteht ein kleiner Film zum Zurücklehnen und Wiedererleben.',
+      gamesGarden:
+        'Schickt euch Samen, lasst euren Garten aufblühen und findet heraus, wie gut ihr euch kennt.',
+      mapCloseness:
+        'Seht, wie weit ihr voneinander entfernt seid, und schickt euch Einmal-Nachrichten.',
+    },
+    art: {
+      recapMonth: 'Euer Mai',
+      recapMoments: '14 gemeinsame Momente',
+      recapFact: 'neue Orte entdeckt',
+      recapPlace: 'Trier',
+      recapGoodbye: 'Bis zum Juni!',
+      gameEyebrow: 'SPIEL ZU ZWEIT',
+      gameQuestion: 'Wer plant das nächste Date?',
+      distance: '412 km',
+      onceMessage: 'Einmal-Nachricht',
+    },
+  },
   catalogue: {
     title: 'Was in Pro steckt',
     groups: {
@@ -142,7 +184,7 @@ const proPaywall = {
       timeTogether: 'Zeit zu zweit',
       everyday: 'Nähe im Alltag',
       style: 'Euer persönlicher Stil',
-      integrations: 'Fotos & Kalender',
+      integrations: 'Fotos, Kalender & Speicher',
     },
     features: {
       memoryMap: {
@@ -150,8 +192,8 @@ const proPaywall = {
         body: 'Seht, wo eure Erinnerungen entstanden sind, und öffnet sie direkt von der Karte aus.',
       },
       recaps: {
-        title: 'Monats- und Jahresrückblicke',
-        body: 'Lasst aus euren Erinnerungen Rückblicke entstehen und ergänzt sie mit eigenen Worten. Gespeicherte Rückblicke bleiben euch erhalten.',
+        title: 'Rückblicke als Film',
+        body: 'Monats- und Jahresrückblicke laufen wie ein kleiner Film ab. Ergänzt sie mit eigenen Worten; gespeicherte Rückblicke bleiben euch erhalten.',
       },
       passport: {
         title: 'Beziehungspass & gemeinsame Geschichte',
@@ -166,8 +208,8 @@ const proPaywall = {
         body: 'Filtert 200 Date-Ideen nach Zeit, Budget und Ort. Übernehmt eine Idee als Wunsch, als Plan oder in eure gemeinsame Auswahl.',
       },
       games: {
-        title: 'Paarspiele',
-        body: 'Startet ein Spiel zu zweit, zum Beispiel rund um eure gemeinsamen Erinnerungen und Wünsche.',
+        title: 'Paarspiele & euer Garten',
+        body: 'Startet ein Spiel zu zweit und schickt euch jeden Tag einen Samen für euren gemeinsamen Garten.',
       },
       experiences: {
         title: 'Glücksmomente & Zeitreise',
@@ -193,6 +235,14 @@ const proPaywall = {
         title: 'Weitere App-Designs',
         body: 'Gestaltet euer eigenes eimir. mit „Seite an Seite“, „Klar & modern“ oder „Klassisch“.',
       },
+      diaryBackgrounds: {
+        title: 'Hintergründe fürs Tagebuch',
+        body: 'Legt eure Momente auf Pressblumen, Leinen, Kraftkarton, Abendhimmel, Jahreszeiten oder eure beiden Farben.',
+      },
+      wirReelStyles: {
+        title: 'Kacheln und Chips auf Wir',
+        body: 'Wähle, ob dir Wir Neues und deine Züge als Kacheln oder Chips statt als Kreise zeigt.',
+      },
       appIcons: {
         title: 'Alternative App-Symbole',
         body: 'Wählt ein anderes eimir.-Symbol, wo eure App oder euer Browser diese Auswahl unterstützt.',
@@ -202,8 +252,8 @@ const proPaywall = {
         body: 'Wählt, in welchen Farben du dich und deinen Lieblingsmenschen in deiner App siehst.',
       },
       memoryWorlds: {
-        title: 'Erinnerungswelten',
-        body: 'Entdeckt eure Erinnerungen in verspielten Welten – zum Beispiel in der Plattenkiste, in der jede Erinnerung wie ein Lied läuft.',
+        title: 'Zehn Erinnerungswelten',
+        body: 'Entdeckt eure Erinnerungen in verspielten Welten: {{worlds}}.',
       },
       photoSources: {
         title: 'Fotos aus Immich & Google Fotos',
@@ -213,18 +263,23 @@ const proPaywall = {
         title: 'Automatischer Kalenderabgleich',
         body: 'Übertragt Pläne automatisch in euren gemeinsamen CalDAV- oder Google-Kalender, wenn die Verbindung verfügbar ist.',
       },
+      storage: {
+        title: '50 GB Speicher in der eimir. Cloud',
+        body: 'Zehnmal so viel Platz für Fotos, Videos, Sprachnachrichten und PDFs.',
+      },
     },
   },
   plansLegend: 'Euer Tarif',
   plans: {
     yearly: {
-      name: 'Jährlich',
+      name: 'Jahr',
       price: '{{price}} pro Jahr',
-      perMonth: 'entspricht {{price}} im Monat',
-      saving: 'Spart rund {{percent}} %',
+      perMonth: '{{price}} im Monat',
+      saving: '{{percent}} % günstiger',
+      instead: 'statt {{price}}',
     },
     monthly: {
-      name: 'Monatlich',
+      name: 'Monat',
       price: '{{price}} pro Monat',
     },
     trial: {
@@ -238,19 +293,16 @@ const proPaywall = {
       year_other: '{{count}} Jahre kostenlos testen',
     },
   },
-  forBoth: 'Ein Abo. Für euch beide.',
-  forBothBody:
-    'Ein Pro-Abo gilt für euren gemeinsamen Bereich, ganz gleich, wer von euch es abschließt.',
+  forBoth: 'Ein Preis für euch beide.',
   free: 'eimir. Free bleibt dauerhaft kostenlos.',
   purchase: {
-    yearly: 'Pro jährlich abonnieren',
-    monthly: 'Pro monatlich abonnieren',
+    yearly: 'Jahresabo starten',
+    monthly: 'Monatsabo starten',
   },
+  cancelAnytime: 'Jederzeit kündbar',
   purchasing: 'Kauf wird gestartet …',
   restore: 'Kauf wiederherstellen',
   manage: 'Abo in Google Play verwalten',
-  storeNote:
-    'Bezahlt wird sicher über Google Play. eimir. sieht keine Zahlungsdaten.',
   loadingOffers: 'Aktuelle Preise werden aus Google Play geladen …',
   storeUnavailableTitle: 'Google Play ist gerade nicht erreichbar',
   storeUnavailableBody:
@@ -263,7 +315,6 @@ const proPaywall = {
   active: {
     title: 'eimir. Pro ist für euch aktiv.',
     body: 'Euer Pro-Zugang gilt für euren gemeinsamen Bereich und damit für euch beide.',
-    continue: 'Weiter',
   },
   statusUnknown:
     'Euer Pro-Status konnte gerade nicht geprüft werden. Eure Inhalte sind davon nicht betroffen.',
@@ -272,11 +323,11 @@ const proPaywall = {
   terms: {
     renewal: {
       title: 'Verlängerung',
-      body: 'Das Abo verlängert sich automatisch um den gewählten Zeitraum, bis es gekündigt wird.',
+      body: 'Das Abo verlängert sich automatisch um den gewählten Zeitraum, bis es gekündigt wird. Nach einer Kündigung bleiben eure Erinnerungen, Wünsche und Pläne vollständig erhalten.',
     },
-    cancellation: {
-      title: 'Kündigung',
-      body: 'Ihr könnt jederzeit zum Ende des laufenden Zeitraums kündigen. Eure Erinnerungen, Wünsche und Pläne bleiben vollständig erhalten.',
+    payment: {
+      title: 'Zahlung',
+      body: 'Bezahlt wird sicher über Google Play. eimir. sieht keine Zahlungsdaten.',
     },
     privacy: {
       title: 'Datenschutz',
@@ -284,8 +335,11 @@ const proPaywall = {
       link: 'Datenschutzerklärung',
     },
   },
+  success: {
+    title: 'Pro ist da.',
+    body: 'Eure Erinnerungswelten warten.',
+  },
   outcomes: {
-    confirmed: 'Willkommen bei eimir. Pro! Es geht direkt weiter.',
     cancelled: 'Kauf abgebrochen. Es wurde nichts berechnet.',
     pending:
       'Eure Zahlung wird noch bestätigt. Pro wird freigeschaltet, sobald sie abgeschlossen ist.',
@@ -298,7 +352,36 @@ const proPaywall = {
     expired:
       'Euer Pro-Zugang ist abgelaufen. Eure Inhalte bleiben vollständig erhalten.',
   },
-  settingsAction: 'Tarife ansehen',
+  // Copy approved by the Product Owner in #2328 (part 5).
+  giftCode: {
+    title: 'Geschenkcode einlösen',
+    hint: 'Ihr habt einen Geschenkcode für eimir. Pro bekommen? Gebt ihn hier ein – er gilt für euch beide.',
+    fieldLabel: 'Code',
+    placeholder: 'EIMIR-XXXX-XXXX',
+    redeem: 'Einlösen',
+    redeeming: 'Wird eingelöst …',
+    success: {
+      new: {
+        title: 'Pro ist freigeschaltet.',
+        body: 'Ihr habt eimir. Pro bis {{date}}. Viel Freude damit!',
+      },
+      extended: {
+        title: 'Pro ist verlängert.',
+        body: 'Ihr habt eimir. Pro jetzt bis {{date}}.',
+      },
+    },
+    errors: {
+      invalid:
+        'Dieser Code ist ungültig oder abgelaufen. Prüft bitte die Schreibweise.',
+      used: 'Dieser Code wurde schon eingelöst.',
+      subscriptionActive:
+        'Ihr habt schon Pro über euer Abo. Gebt den Code gern weiter.',
+      unlimited: 'Ihr habt Pro schon ohne Enddatum. Gebt den Code gern weiter.',
+      rateLimited:
+        'Zu viele Versuche. Versucht es bitte in einer Stunde noch einmal.',
+      network: 'Das hat gerade nicht geklappt. Versucht es noch einmal.',
+    },
+  },
   contextAction: 'Mit eimir. Pro entdecken',
 };
 

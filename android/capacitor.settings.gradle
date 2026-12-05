@@ -11,5 +11,8 @@ project(':capacitor-browser').projectDir = new File('../web/node_modules/@capaci
 include ':capacitor-haptics'
 project(':capacitor-haptics').projectDir = new File('../web/node_modules/@capacitor/haptics/android')
 
+include ':capacitor-share'
+project(':capacitor-share').projectDir = new File('../web/node_modules/@capacitor/share/android')
+
 include ':capgo-native-purchases'
 project(':capgo-native-purchases').projectDir = new File('../web/node_modules/@capgo/native-purchases/android')

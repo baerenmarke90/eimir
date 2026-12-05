@@ -228,6 +228,15 @@ class ProPlugin(Protocol):
         """
         ...
 
+    def hidden_memory_ids(self, session: Session, context: AuthorizationContext) -> frozenset[UUID]:
+        """Return the Memories a game in progress keeps from the reader (read only).
+
+        "Was war zuerst?" (#2483) asks the couple to order Moments by date, so
+        those Moments leave every Core Memory surface while the game is open.
+        Without the plugin nothing is hidden.
+        """
+        ...
+
     def date_ideas(self) -> DateIdeaSource | None:
         """Return the curated date-idea catalog a Wish selection round may contain.
 

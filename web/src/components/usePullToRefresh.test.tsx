@@ -81,7 +81,197 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** An IntersectionObserver for the document-top sentinel, fired by hand. */
+function installTopObserver() {
+  const observers: {
+    callback: IntersectionObserverCallback;
+    targets: Element[];
+    disconnected: boolean;
+  }[] = [];
+  class FakeObserver {
+    private readonly record: (typeof observers)[number];
+    constructor(callback: IntersectionObserverCallback) {
+      this.record = { callback, targets: [], disconnected: false };
+      observers.push(this.record);
+    }
+    observe(target: Element) {
+      this.record.targets.push(target);
+    }
+    unobserve() {}
+    disconnect() {
+      this.record.disconnected = true;
+    }
+    takeRecords() {
+      return [];
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  return {
+    observers,
+    /** Reports the sentinel entering (at the top) or leaving the viewport. */
+    report(top: boolean) {
+      act(() => {
+        for (const observer of observers) {
+          if (observer.disconnected) continue;
+          observer.callback(
+            observer.targets.map(
+              (target) =>
+                ({ target, isIntersecting: top }) as IntersectionObserverEntry,
+            ),
+            observer as unknown as IntersectionObserver,
+          );
+        }
+      });
+    },
+  };
+}
+
+function spyMoveModes() {
+  const add = vi.spyOn(document, 'addEventListener');
+  const remove = vi.spyOn(document, 'removeEventListener');
+  return {
+    added: () =>
+      add.mock.calls
+        .filter(([type]) => type === 'touchmove')
+        .map(([, , options]) => (options as AddEventListenerOptions).passive),
+    removed: () =>
+      remove.mock.calls.filter(([type]) => type === 'touchmove').length,
+  };
+}
+
 describe('usePullToRefresh', () => {
+  describe('touchmove mode (#2548 P7)', () => {
+    it('reads no scroll position on scroll events outside a touch', () => {
+      installTopObserver();
+      renderHook(() =>
+        usePullToRefresh({ enabled: true, blocked: false, onRefresh: vi.fn() }),
+      );
+      renderHook(() =>
+        usePullToRefresh({ enabled: true, blocked: false, onRefresh: vi.fn() }),
+      );
+      let reads = 0;
+      Object.defineProperty(window, 'scrollY', {
+        configurable: true,
+        get: () => {
+          reads += 1;
+          return 300;
+        },
+      });
+      act(() => {
+        for (let index = 0; index < 20; index += 1)
+          window.dispatchEvent(new Event('scroll'));
+      });
+      expect(reads).toBe(0);
+    });
+
+    it('lets touchmove cancel only while the top sentinel is in view', () => {
+      const observer = installTopObserver();
+      const modes = spyMoveModes();
+      const onRefresh = vi.fn();
+      renderHook(() =>
+        usePullToRefresh({ enabled: true, blocked: false, onRefresh }),
+      );
+      expect(modes.added()).toEqual([false]);
+      const sentinel = observer.observers[0]?.targets[0] as HTMLElement;
+      expect(sentinel.isConnected).toBe(true);
+      expect(sentinel.style.height).toBe('1px');
+
+      setScrollTop(300);
+      observer.report(false);
+      observer.report(false);
+      expect(modes.added()).toEqual([false, true]);
+      expect(modes.removed()).toBe(1);
+
+      setScrollTop(0);
+      observer.report(true);
+      expect(modes.added()).toEqual([false, true, false]);
+      // Back at the top, a pull still claims the gesture and refreshes.
+      act(() => {
+        dispatchTouch('touchstart', 100);
+        const move = dispatchTouch('touchmove', 260);
+        expect(move.defaultPrevented).toBe(true);
+        dispatchTouch('touchend');
+      });
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('catches up at the first touch when the observer report is still behind', () => {
+      const observer = installTopObserver();
+      const modes = spyMoveModes();
+      const onRefresh = vi.fn();
+      renderHook(() =>
+        usePullToRefresh({ enabled: true, blocked: false, onRefresh }),
+      );
+      setScrollTop(300);
+      observer.report(false);
+      expect(modes.added()).toEqual([false, true]);
+
+      // Scrolled back to the top; the finger lands before the report.
+      setScrollTop(0);
+      act(() => {
+        dispatchTouch('touchstart', 100);
+      });
+      expect(modes.added()).toEqual([false, true, false]);
+      act(() => {
+        const move = dispatchTouch('touchmove', 260);
+        expect(move.defaultPrevented).toBe(true);
+        dispatchTouch('touchend');
+      });
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+      // The late report changes nothing.
+      observer.report(true);
+      expect(modes.added()).toEqual([false, true, false]);
+    });
+
+    it('shares one observer and removes it with the last surface', () => {
+      const observer = installTopObserver();
+      const modes = spyMoveModes();
+      const first = renderHook(() =>
+        usePullToRefresh({ enabled: true, blocked: false, onRefresh: vi.fn() }),
+      );
+      const second = renderHook(() =>
+        usePullToRefresh({ enabled: true, blocked: false, onRefresh: vi.fn() }),
+      );
+      expect(observer.observers).toHaveLength(1);
+      const sentinel = observer.observers[0]?.targets[0] as HTMLElement;
+
+      // One report switches every mounted surface.
+      observer.report(false);
+      expect(modes.added()).toEqual([false, false, true, true]);
+
+      first.unmount();
+      expect(observer.observers[0]?.disconnected).toBe(false);
+      expect(sentinel.isConnected).toBe(true);
+      observer.report(true);
+      expect(modes.added()).toEqual([false, false, true, true, false]);
+
+      second.unmount();
+      expect(observer.observers[0]?.disconnected).toBe(true);
+      expect(sentinel.isConnected).toBe(false);
+      expect(document.querySelector('[data-pull-to-refresh-top]')).toBeNull();
+
+      // A later surface starts a fresh observer.
+      renderHook(() =>
+        usePullToRefresh({ enabled: true, blocked: false, onRefresh: vi.fn() }),
+      );
+      expect(observer.observers).toHaveLength(2);
+    });
+
+    it('keeps touchmove cancelable without an IntersectionObserver', () => {
+      vi.stubGlobal('IntersectionObserver', undefined);
+      const modes = spyMoveModes();
+      renderHook(() =>
+        usePullToRefresh({ enabled: true, blocked: false, onRefresh: vi.fn() }),
+      );
+      setScrollTop(300);
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+        dispatchTouch('touchstart', 100);
+      });
+      expect(modes.added()).toEqual([false]);
+    });
+  });
+
   it('checks nested scroll layout only once a downward gesture could refresh', () => {
     const onRefresh = vi.fn();
     const scroller = document.createElement('div');
@@ -160,6 +350,58 @@ describe('usePullToRefresh', () => {
     expect(
       document.documentElement.classList.contains('app-pull-refresh-enabled'),
     ).toBe(true);
+  });
+
+  it('keeps the browser refresh suppressed while any surface still enables the gesture', () => {
+    const root = document.documentElement;
+    const onRefresh = vi.fn();
+    const app = renderHook(() =>
+      usePullToRefresh({ enabled: true, blocked: false, onRefresh }),
+    );
+    const momente = renderHook(() =>
+      usePullToRefresh({ enabled: true, blocked: false, onRefresh }),
+    );
+    expect(root.classList.contains('app-pull-refresh-enabled')).toBe(true);
+
+    momente.unmount();
+    expect(root.classList.contains('app-pull-refresh-enabled')).toBe(true);
+    app.unmount();
+    expect(root.classList.contains('app-pull-refresh-enabled')).toBe(false);
+  });
+
+  it('ends a pull whose page scrolls away from the top, without reading the position per move', () => {
+    const onRefresh = vi.fn();
+    renderHook(() =>
+      usePullToRefresh({ enabled: true, blocked: false, onRefresh }),
+    );
+    let scrollY = 0;
+    let reads = 0;
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => {
+        reads += 1;
+        return scrollY;
+      },
+    });
+
+    act(() => {
+      dispatchTouch('touchstart', 100);
+      dispatchTouch('touchmove', 120);
+    });
+    const readsBeforeMoves = reads;
+    act(() => {
+      dispatchTouch('touchmove', 140);
+      dispatchTouch('touchmove', 160);
+    });
+    expect(reads).toBe(readsBeforeMoves);
+
+    scrollY = 40;
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+      dispatchTouch('touchmove', 230);
+      dispatchTouch('touchend');
+    });
+    expect(onRefresh).not.toHaveBeenCalled();
   });
 
   it('keeps a single refresh in flight across repeated gestures', async () => {

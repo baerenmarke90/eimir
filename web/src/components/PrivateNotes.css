@@ -1,0 +1,167 @@
+/* Private notes: the same paper and writing area as shared notes, inside the frame of
+   the private area. */
+.private-area-page
+  .private-area-card[data-note-color]:not([data-note-color="WHITE"]),
+.private-area-page
+  .private-area-detail-card[data-note-color]:not([data-note-color="WHITE"]) {
+  border-color: transparent;
+  background: var(--note-paper);
+}
+
+/* The writing task follows the shared note editor: Save in the header, one paper
+   card, pinning as a chip below it. The private area keeps its own action colour. */
+.private-note-editor {
+  --color-action-emphasis: var(--private-action-color);
+  --color-on-action-emphasis: var(--color-on-accent);
+  --color-focus: var(--private-action-color);
+
+  display: grid;
+  align-content: start;
+  inline-size: 100%;
+  max-inline-size: var(--composer-max);
+  min-inline-size: 0;
+  margin-inline: auto;
+  /* Room for the format bar, which rests above the area's navigation. */
+  padding-block-end: calc(var(--composer-tools-height, 4rem) + var(--space-4));
+}
+/* Each block keeps its own spacing instead of the page stack gap. */
+.private-note-editor.private-note-editor {
+  --page-stack-gap: 0px;
+
+  gap: 0;
+}
+.private-note-editor > :not(.page-heading) {
+  min-inline-size: 0;
+  margin: 0;
+}
+.private-note-editor > .composer-header.page-heading {
+  position: sticky;
+  inset-block-start: var(--shell-header-safe-top, 0px);
+  z-index: 55;
+  isolation: isolate;
+  padding-block: var(--space-2);
+}
+.private-note-editor > .composer-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--shell-header-safe-top, 0px)) 0 0;
+  background: var(--color-background);
+  pointer-events: none;
+}
+@media (max-width: 839px) {
+  .private-note-editor > .composer-header::before {
+    inset-inline: calc(-1 * var(--page-gutter));
+  }
+}
+/* Save waits for a title or some text, as in the shared editor. */
+.private-note-editor
+  .composer-header
+  .page-heading-action
+  > button[data-saveable="false"] {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+.private-note-editor > .visibility-badge {
+  display: flex;
+  margin-block-end: var(--space-2);
+}
+.private-note-notices:not(:empty) {
+  margin-block-end: var(--space-3);
+}
+
+.private-note-form {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.private-note-paper {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-inline-size: 0;
+  min-block-size: 18rem;
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--note-paper, var(--color-surface));
+  transition: background-color var(--duration-feedback) var(--easing-standard);
+}
+.private-note-paper[data-note-color="WHITE"] {
+  background: var(--color-surface);
+}
+/* No field boxes on the paper: the card itself is the writing surface. */
+.page.private-area-page .private-note-paper input.private-note-title {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  border: 0;
+  border-block-end: var(--border-divider-width) solid var(--color-border-subtle);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+  font: var(--font-composer-lead);
+  line-height: normal;
+}
+.page.private-area-page
+  .private-note-paper
+  input.private-note-title::placeholder {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.private-note-paper .note-text-editor {
+  min-block-size: 10rem;
+  max-inline-size: 100%;
+}
+.private-note-paper :is(input, .note-text-editor):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.private-note-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+button.composer-chip.private-note-pin {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+button.composer-chip.private-note-pin[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--private-action-color) 22%, transparent);
+  color: var(--color-text);
+}
+button.composer-chip.private-note-pin[aria-pressed="true"] .eimir-icon {
+  color: var(--private-action-color);
+}
+
+/* The area keeps its navigation while a note is written, so the bar rests above it
+   and rises with the keyboard. */
+.private-note-editor .composer-tool-row {
+  inset-block-end: max(
+    var(--composer-keyboard-inset, 0px),
+    var(--shell-floating-nav-footprint, 0px)
+  );
+  padding-block-end: var(--space-2);
+}
+@media (min-width: 840px) {
+  .private-note-editor .composer-tool-row {
+    inset-block-end: var(--composer-keyboard-inset, 0px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .private-note-paper {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .private-note-paper {
+    border: var(--border-authored-width) solid CanvasText;
+  }
+}
+
+.private-note-paper .note-text {
+  max-inline-size: 100%;
+}

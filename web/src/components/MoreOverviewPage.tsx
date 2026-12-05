@@ -1,13 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Link } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
+import { openAppTour } from '../client/appTour';
 import { loadInstanceAccessStatus } from '../client/instanceStatus';
+import {
+  hasStoredSharing,
+  isSharingActive,
+  usePartnerLocationApi,
+  usePartnerLocationCapability,
+  usePartnerLocationSettings,
+  usePartnerName,
+} from '../client/partnerLocation';
 import { PRIVATE_AREA_ROOT_PATH } from '../client/privateArea';
 import { useHideProFeatureMarks } from '../client/proPresentation';
 import { useRootTabIntro } from '../client/rootTabIntro';
 import {
-  ACTIVITY_ROUTE,
   type AppRouteIcon,
   appRoutePath,
   MORE_NOTIFICATIONS_ROUTE,
@@ -15,6 +23,8 @@ import {
   MORE_PLACES_ROUTE,
   MORE_PROFILE_ROUTE,
   MORE_SETTINGS_ROUTE,
+  PARTNER_LOCATION_MAP_ROUTE,
+  PARTNER_LOCATION_SETTINGS_ROUTE,
   SEARCH_ROUTE,
   SERVER_ADMIN_ROUTE,
   STORY_CHAPTERS_ROUTE,
@@ -84,13 +94,14 @@ const STORY_DESTINATIONS: readonly MoreDestination[] = [
   },
 ];
 
+const PLACES_DESTINATION: MoreDestination = {
+  path: MORE_PLACES_ROUTE,
+  icon: 'places',
+  titleKey: 'more.places.title',
+  subtitleKey: 'more.subtitles.places',
+};
+
 const EVERYDAY_DESTINATIONS: readonly MoreDestination[] = [
-  {
-    path: MORE_PLACES_ROUTE,
-    icon: 'places',
-    titleKey: 'more.places.title',
-    subtitleKey: 'more.subtitles.places',
-  },
   {
     path: MORE_PEOPLE_ROUTE,
     icon: 'people',
@@ -111,11 +122,6 @@ const UTILITY_DESTINATIONS: readonly MoreDestination[] = [
     path: MORE_SETTINGS_ROUTE,
     icon: 'settings',
     titleKey: 'navigation.settings',
-  },
-  {
-    path: ACTIVITY_ROUTE,
-    icon: 'activity',
-    titleKey: 'navigation.activity',
   },
 ];
 
@@ -153,7 +159,7 @@ function MoreDestinationRow({
         to={destination.path}
         ariaLabel={
           (unreadCount ?? 0) > 0
-            ? t('navigation.notificationsWithUnread', { count: unreadCount })
+            ? t('navigation.newsWithUnread', { count: unreadCount })
             : undefined
         }
         ariaLabelledBy={
@@ -240,6 +246,91 @@ function HelpAndFeedbackRow() {
   );
 }
 
+/**
+ * "Tour durch eimir." (Product Owner, 2026-12-03): starts the five-station
+ * tour again at any time; it opens above the page instead of navigating.
+ */
+function AppTourRow() {
+  const { t } = useTranslation();
+  const rowId = useId();
+  const titleId = `${rowId}-title`;
+  const subtitleId = `${rowId}-subtitle`;
+  return (
+    <li>
+      <button
+        type="button"
+        className="more-destination more-destination-button"
+        aria-labelledby={titleId}
+        aria-describedby={subtitleId}
+        aria-haspopup="dialog"
+        onClick={openAppTour}
+      >
+        <span className="more-destination-icon" aria-hidden="true">
+          <EimirIcon name="sparkle" />
+        </span>
+        <span className="more-destination-copy">
+          <span className="more-destination-title-row">
+            <strong id={titleId}>{t('appTour.title')}</strong>
+          </span>
+          <span id={subtitleId} className="more-destination-subtitle">
+            {t('appTour.moreSubtitle')}
+          </span>
+        </span>
+        <span className="more-destination-trailing" />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * The where-we-are entry (Product Owner, 2026-12-05): a visible way to the
+ * partner distance map next to Places. It follows the Settings entry's
+ * visibility (paired, offered by the operator, or something still stored) and
+ * reads only the cached settings and entitlement queries, never a distance or
+ * map area. While the viewer shares, it opens the map; otherwise it leads to
+ * the sharing setup, which also carries the Pro path.
+ */
+function PartnerMapRow({
+  apiBaseUrl,
+  accessToken,
+  accountId,
+  spaceId,
+}: {
+  apiBaseUrl: string;
+  accessToken: string;
+  accountId: string;
+  spaceId: string;
+}) {
+  const owner = { apiBaseUrl, accessToken, accountId, spaceId };
+  const api = usePartnerLocationApi(owner);
+  const settings = usePartnerLocationSettings({ ...owner, api }).data;
+  const capability = usePartnerLocationCapability(owner);
+  const { paired } = usePartnerName(owner);
+
+  const visible =
+    hasStoredSharing(settings) ||
+    settings?.available === true ||
+    (capability.data === false && paired === true);
+  if (!settings || !visible) return null;
+
+  const mapOpens = isSharingActive(settings) && capability.data !== false;
+  return (
+    <MoreDestinationRow
+      destination={{
+        path: mapOpens
+          ? PARTNER_LOCATION_MAP_ROUTE
+          : PARTNER_LOCATION_SETTINGS_ROUTE,
+        icon: 'map',
+        titleKey: 'partnerLocation.mapTitle',
+        subtitleKey: mapOpens
+          ? 'more.subtitles.whereWeAre'
+          : 'more.subtitles.whereWeAreSetUp',
+        badgeKey: 'partnerLocation.pro',
+      }}
+    />
+  );
+}
+
 function MoreDestinationGroup({
   title,
   children,
@@ -254,62 +345,6 @@ function MoreDestinationGroup({
       <h2 className="more-group-title">{title}</h2>
       <ul className="more-destinations">{children}</ul>
     </section>
-  );
-}
-
-/** How long the confirmation replaces the action label. */
-const ACCOUNT_ID_FEEDBACK_MS = 2400;
-
-/**
- * A quiet way to hand one's account ID to support. Operators find an account
- * by this ID, not by a person's name, so the name can stay protected content
- * (#797). The ID itself is not shown; it only appears, selectable, when the
- * device cannot copy.
- */
-function AccountIdCopy({ accountId }: { accountId: string }) {
-  const { t } = useTranslation();
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const reset = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(reset.current), []);
-
-  async function copy() {
-    window.clearTimeout(reset.current);
-    try {
-      if (!navigator.clipboard?.writeText)
-        throw new Error('Clipboard unavailable');
-      await navigator.clipboard.writeText(accountId);
-      setState('copied');
-      reset.current = window.setTimeout(
-        () => setState('idle'),
-        ACCOUNT_ID_FEEDBACK_MS,
-      );
-    } catch {
-      setState('failed');
-    }
-  }
-
-  return (
-    <div className="more-account-id">
-      <button
-        type="button"
-        className="more-account-id-action"
-        onClick={() => void copy()}
-      >
-        {t(
-          state === 'copied' ? 'more.accountId.copied' : 'more.accountId.copy',
-        )}
-      </button>
-      <span className="sr-only" role="status">
-        {state === 'copied' ? t('more.accountId.copied') : ''}
-      </span>
-      {state === 'failed' ? (
-        <p className="more-account-id-fallback" role="alert">
-          <span>{t('more.accountId.failed')}</span>
-          <code>{accountId}</code>
-        </p>
-      ) : null}
-    </div>
   );
 }
 
@@ -392,7 +427,7 @@ export function MoreOverviewPage({
             destination={{
               path: MORE_NOTIFICATIONS_ROUTE,
               icon: 'notifications',
-              titleKey: 'navigation.notifications',
+              titleKey: 'navigation.news',
             }}
             unreadCount={unreadCount}
           />
@@ -408,6 +443,13 @@ export function MoreOverviewPage({
         </MoreDestinationGroup>
 
         <MoreDestinationGroup title={t('more.groups.shared')}>
+          <MoreDestinationRow destination={PLACES_DESTINATION} />
+          <PartnerMapRow
+            apiBaseUrl={apiBaseUrl}
+            accessToken={accessToken}
+            accountId={account.id}
+            spaceId={spaceId}
+          />
           {EVERYDAY_DESTINATIONS.map((destination) => (
             <MoreDestinationRow
               key={destination.path}
@@ -417,6 +459,7 @@ export function MoreOverviewPage({
         </MoreDestinationGroup>
 
         <MoreDestinationGroup title={t('more.groups.utility')}>
+          <AppTourRow />
           {UTILITY_DESTINATIONS.map((destination) => (
             <MoreDestinationRow
               key={destination.path}
@@ -447,7 +490,6 @@ export function MoreOverviewPage({
               <span>{t('header.logout')}</span>
             </button>
           ) : null}
-          <AccountIdCopy accountId={account.id} />
         </div>
         {cloudLegalDocumentsApply(instanceStatus.data?.termsOfUseVersion) ? (
           <LegalFooterLinks className="more-legal" />

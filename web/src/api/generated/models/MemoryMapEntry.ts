@@ -13,8 +13,16 @@
  */
 
 import { mapValues } from '../runtime';
+import type { PlacePhoto } from './PlacePhoto';
+import {
+    PlacePhotoFromJSON,
+    PlacePhotoFromJSONTyped,
+    PlacePhotoToJSON,
+    PlacePhotoToJSONTyped,
+} from './PlacePhoto';
+
 /**
- * 
+ * One readable moment at one place: a Memory, a Milestone or a HeartMoment.
  * @export
  * @interface MemoryMapEntry
  */
@@ -33,6 +41,12 @@ export interface MemoryMapEntry {
     happenedUntil?: Date | null;
     /**
      * 
+     * @type {MemoryMapEntryKindEnum}
+     * @memberof MemoryMapEntry
+     */
+    kind?: MemoryMapEntryKindEnum;
+    /**
+     * 
      * @type {number}
      * @memberof MemoryMapEntry
      */
@@ -44,9 +58,10 @@ export interface MemoryMapEntry {
      */
     longitude: number;
     /**
-     * 
+     * The moment's id for clients before `kind`; read `momentId` and `kind`.
      * @type {string}
      * @memberof MemoryMapEntry
+     * @deprecated
      */
     memoryId: string;
     /**
@@ -54,7 +69,19 @@ export interface MemoryMapEntry {
      * @type {string}
      * @memberof MemoryMapEntry
      */
-    placeId: string;
+    momentId: string;
+    /**
+     * 
+     * @type {PlacePhoto}
+     * @memberof MemoryMapEntry
+     */
+    photo?: PlacePhoto | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryMapEntry
+     */
+    placeId: string | null;
     /**
      * 
      * @type {string}
@@ -87,6 +114,18 @@ export interface MemoryMapEntry {
     title: string;
 }
 
+
+/**
+ * @export
+ */
+export const MemoryMapEntryKindEnum = {
+    MEMORY: 'MEMORY',
+    HEART_MOMENT: 'HEART_MOMENT',
+    MILESTONE: 'MILESTONE'
+} as const;
+export type MemoryMapEntryKindEnum = typeof MemoryMapEntryKindEnum[keyof typeof MemoryMapEntryKindEnum];
+
+
 /**
  * Check if a given object implements the MemoryMapEntry interface.
  */
@@ -95,6 +134,7 @@ export function instanceOfMemoryMapEntry(value: object): value is MemoryMapEntry
     if (!('latitude' in value) || value['latitude'] === undefined) return false;
     if (!('longitude' in value) || value['longitude'] === undefined) return false;
     if (!('memoryId' in value) || value['memoryId'] === undefined) return false;
+    if (!('momentId' in value) || value['momentId'] === undefined) return false;
     if (!('placeId' in value) || value['placeId'] === undefined) return false;
     if (!('placeName' in value) || value['placeName'] === undefined) return false;
     if (!('title' in value) || value['title'] === undefined) return false;
@@ -113,9 +153,12 @@ export function MemoryMapEntryFromJSONTyped(json: any, ignoreDiscriminator: bool
         
         'happenedOn': (new Date(json['happenedOn'])),
         'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'kind': json['kind'] == null ? undefined : json['kind'],
         'latitude': json['latitude'],
         'longitude': json['longitude'],
         'memoryId': json['memoryId'],
+        'momentId': json['momentId'],
+        'photo': json['photo'] === undefined ? undefined : json['photo'] === null ? null : PlacePhotoFromJSON(json['photo']),
         'placeId': json['placeId'],
         'placeName': json['placeName'],
         'previewAttachmentId': json['previewAttachmentId'] === undefined ? undefined : json['previewAttachmentId'] === null ? null : json['previewAttachmentId'],
@@ -138,9 +181,12 @@ export function MemoryMapEntryToJSONTyped(value?: MemoryMapEntry | null, ignoreD
         
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
         'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'kind': value['kind'],
         'latitude': value['latitude'],
         'longitude': value['longitude'],
         'memoryId': value['memoryId'],
+        'momentId': value['momentId'],
+        'photo': PlacePhotoToJSON(value['photo']),
         'placeId': value['placeId'],
         'placeName': value['placeName'],
         'previewAttachmentId': value['previewAttachmentId'],

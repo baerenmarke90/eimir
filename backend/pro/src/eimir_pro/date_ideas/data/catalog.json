@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.0.0",
+  "catalogVersion": "1.1.0",
   "defaultLocale": "de",
   "locales": [
     "de",
@@ -143,27 +143,27 @@
     },
     {
       "id": "eimir-date-004",
-      "minutes": 35,
-      "budgetEurForTwo": 9,
+      "minutes": 30,
+      "budgetEurForTwo": 8,
       "placeType": "home",
       "category": "food_drink",
       "copy": {
         "de": {
-          "title": "Pancakes in Miniatur",
-          "description": "Backt kleine Pancakes. Belegt drei davon gleich und ändert bei den nächsten drei nur einen Belag. Welche Kombination soll beim nächsten Frühstück wieder auf den Tisch?",
-          "wishTitle": "Mini-Pancakes zum Frühstück machen",
-          "planTitle": "Mini-Pancake-Frühstück",
+          "title": "Pancakes zum Abendessen",
+          "description": "Macht euch abends Pancakes wie an einem freien Morgen. Esst sie warm und nehmt Beläge, auf die ihr beide gerade Lust habt.",
+          "wishTitle": "Pancakes zum Abendessen machen",
+          "planTitle": "Pancake-Abend",
           "prerequisites": [
-            "Pfanne, Öl und Grundzutaten wie Mehl vorhanden."
+            "Küche mit Pfanne, Pancake-Zutaten und ein Belag für zwei."
           ]
         },
         "en": {
-          "title": "Tiny pancake breakfast",
-          "description": "Cook a batch of tiny pancakes. Top three the same way, then change one topping for the next three. Which combination would you have again?",
-          "wishTitle": "Make tiny pancakes together",
-          "planTitle": "Tiny pancake breakfast",
+          "title": "Pancakes for dinner",
+          "description": "Make pancakes in the evening as if it were a free morning. Eat them warm with toppings you both fancy right now.",
+          "wishTitle": "Make pancakes for dinner",
+          "planTitle": "Pancake evening",
           "prerequisites": [
-            "A pan, oil and staples such as flour."
+            "A kitchen with a pan, pancake ingredients and one topping for two."
           ]
         }
       }
@@ -197,27 +197,27 @@
     },
     {
       "id": "eimir-date-006",
-      "minutes": 40,
-      "budgetEurForTwo": 0,
+      "minutes": 25,
+      "budgetEurForTwo": 10,
       "placeType": "home",
       "category": "food_drink",
       "copy": {
         "de": {
-          "title": "Der Küchenschrank gibt den Takt vor",
-          "description": "Holt je eine Zutat aus eurem Vorrat. Findet ein Gericht, in dem beide Sinn ergeben, und kocht davon eine kleine Portion zum Teilen.",
-          "wishTitle": "Aus dem Vorrat etwas Neues machen",
-          "planTitle": "Vorratsküche zu zweit",
+          "title": "Schokofondue aus der Tasse",
+          "description": "Schmelzt etwas Schokolade und dippt Obst, Kekse oder was ihr sonst gern dazu esst. Probiert auch die Lieblingskombination der anderen Person.",
+          "wishTitle": "Schokofondue aus der Tasse machen",
+          "planTitle": "Schokofondue zu zweit",
           "prerequisites": [
-            "Küche und genügend geeignete Vorräte vorhanden."
+            "Schokolade, passende Zutaten und eine Möglichkeit zum sanften Schmelzen."
           ]
         },
         "en": {
-          "title": "The cupboard decides",
-          "description": "Pick one ingredient each from what you have. Find a dish that makes sense with both and cook a small portion to share.",
-          "wishTitle": "Make something new from the cupboard",
-          "planTitle": "Cooking from the cupboard",
+          "title": "Chocolate fondue in a mug",
+          "description": "Melt some chocolate and dip fruit, biscuits or whatever you like with it. Try the other person’s favourite combination too.",
+          "wishTitle": "Make chocolate fondue in a mug",
+          "planTitle": "Chocolate fondue for two",
           "prerequisites": [
-            "A kitchen and pantry ingredients you can cook with."
+            "Chocolate, things to dip and a way to melt it gently."
           ]
         }
       }
@@ -251,54 +251,54 @@
     },
     {
       "id": "eimir-date-008",
-      "minutes": 25,
-      "budgetEurForTwo": 6,
+      "minutes": 35,
+      "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "food_drink",
       "copy": {
         "de": {
-          "title": "Der Sonntagsbecher",
-          "description": "Schichtet Joghurt oder eine pflanzliche Alternative, Obst und Knuspriges in zwei Gläser. Esst die erste Schicht langsam und den letzten Löffel gleichzeitig.",
-          "wishTitle": "Ein Löffeldessert zusammen machen",
-          "planTitle": "Dessert im Glas",
+          "title": "Brunch per Video",
+          "description": "Macht euch an zwei Orten etwas zum Frühstück. Ruft euch an, wenn beide am Tisch sitzen, und esst zusammen. Die Uhrzeit darf an beiden Orten verschieden sein.",
+          "wishTitle": "Zusammen per Video brunchen",
+          "planTitle": "Brunch per Video",
           "prerequisites": [
-            "Zwei Gläser und Löffel vorhanden."
+            "Je ein Frühstück aus vorhandenen Zutaten und ein Zugang für den Anruf."
           ]
         },
         "en": {
-          "title": "Sunday in a glass",
-          "description": "Layer yogurt or a plant-based alternative, fruit and a crunchy topping in two glasses. Take your time with the first layer and have the last spoonful together.",
-          "wishTitle": "Make a layered dessert together",
-          "planTitle": "Dessert in a glass",
+          "title": "Brunch by video",
+          "description": "Each make yourselves something for breakfast where you are. Call once you are both at the table and eat together. The time of day may differ between your places.",
+          "wishTitle": "Have brunch together by video",
+          "planTitle": "Video brunch",
           "prerequisites": [
-            "Two glasses and spoons."
+            "A breakfast from what you have at each place and a way to call."
           ]
         }
       }
     },
     {
       "id": "eimir-date-009",
-      "minutes": 45,
+      "minutes": 30,
       "budgetEurForTwo": 12,
       "placeType": "home",
       "category": "food_drink",
       "copy": {
         "de": {
-          "title": "Nudelbar mit halber Karte",
-          "description": "Kocht eine Portion Nudeln pro Person. Teilt die Basis auf und macht aus derselben Pfanne zwei kleine Soßen: eine mild, eine mit einer kräftigen Note.",
-          "wishTitle": "Zwei Nudelsoßen nebeneinander probieren",
-          "planTitle": "Unsere kleine Nudelbar",
+          "title": "Nachos vom Blech",
+          "description": "Überbackt eine Portion Nachos für zwei. Stellt eure Lieblingsdips dazu und esst direkt vom Blech, sobald es abgekühlt ist.",
+          "wishTitle": "Nachos vom Blech machen",
+          "planTitle": "Nachos vom Blech",
           "prerequisites": [
-            "Küche, Öl und Grundgewürze vorhanden."
+            "Ofen und passende Zutaten für zwei. Mit Backpapier ist das Aufräumen schnell erledigt."
           ]
         },
         "en": {
-          "title": "A pasta bar for two",
-          "description": "Cook one portion of pasta each. Split it up and use the same pan to make two small sauces: one mellow and one with a bold flavor.",
-          "wishTitle": "Try two pasta sauces side by side",
-          "planTitle": "Our little pasta bar",
+          "title": "Sheet-pan nachos",
+          "description": "Bake a tray of nachos for two. Put your favourite dips next to it and eat straight from the tray once it has cooled.",
+          "wishTitle": "Make sheet-pan nachos",
+          "planTitle": "Nacho night",
           "prerequisites": [
-            "A kitchen, oil and basic seasonings."
+            "An oven and suitable ingredients for two. Baking paper makes clearing up quick."
           ]
         }
       }
@@ -440,27 +440,27 @@
     },
     {
       "id": "eimir-date-015",
-      "minutes": 40,
+      "minutes": 45,
       "budgetEurForTwo": 20,
       "placeType": "out",
       "category": "food_drink",
       "copy": {
         "de": {
-          "title": "Mittagspause am Imbiss",
-          "description": "Sucht einen Imbiss mit offener Küche und bestellt je ein kleines Gericht. Setzt euch so, dass ihr sehen könnt, wie eure beiden Gerichte entstehen.",
-          "wishTitle": "Einen guten Imbiss ausprobieren",
-          "planTitle": "Zwei Gerichte am Tresen",
+          "title": "Zwei Vorspeisen zum Teilen",
+          "description": "Verabredet euch an einem Ort, an dem ihr gern zusammensitzt. Sucht zwei kleine Gerichte aus, die ihr beide probieren wollt, und stellt sie in die Mitte.",
+          "wishTitle": "Zwei Vorspeisen teilen gehen",
+          "planTitle": "Vorspeisen zum Teilen",
           "prerequisites": [
-            "Kurze Wartezeit und Sitzplätze mit Blick in die Küche; zwei Gerichte samt etwaiger Gebühren für insgesamt höchstens 20 €."
+            "Vorher Speisekarte prüfen. Zwei Gerichte und mögliche Pflichtgetränke müssen ins Budget passen."
           ]
         },
         "en": {
-          "title": "Lunch at the counter",
-          "description": "Find a lunch counter with an open kitchen and order a small dish each. Sit where you can both see your dishes being made.",
-          "wishTitle": "Try a new lunch counter together",
-          "planTitle": "Lunch for two at the counter",
+          "title": "Two starters to share",
+          "description": "Meet somewhere you like sitting together. Pick two small dishes you both want to try and put them in the middle.",
+          "wishTitle": "Share two starters",
+          "planTitle": "Starters to share",
           "prerequisites": [
-            "A short wait and seats facing the kitchen. Two dishes with any fees must total €20 or less."
+            "Check the menu first. Two dishes and any required drinks must fit the budget."
           ]
         }
       }
@@ -473,48 +473,48 @@
       "category": "food_drink",
       "copy": {
         "de": {
-          "title": "Auf ein Glas vom Trinkbrunnen",
-          "description": "Nehmt eure Trinkflaschen mit und sucht einen öffentlichen Trinkbrunnen. Füllt nach, stoßt an und merkt euch den Platz für euren nächsten warmen Tag.",
-          "wishTitle": "Einen Trinkbrunnen bei uns finden",
-          "planTitle": "Trinkbrunnenrunde",
+          "title": "Das erste Frühstück draußen",
+          "description": "Packt euch etwas vom Frühstück ein und esst es an einem nahen Platz, solange es morgens noch ruhig ist. Vielleicht seid ihr dort sonst nie um diese Zeit.",
+          "wishTitle": "Draußen frühstücken",
+          "planTitle": "Frühstück draußen",
           "prerequisites": [
-            "Saubere Trinkflaschen und öffentlicher Brunnen mit ausgewiesenem Trinkwasser in Reichweite."
+            "Vorhandenes Frühstück und ein öffentlicher, gut erreichbarer Sitzplatz."
           ]
         },
         "en": {
-          "title": "A toast at the water fountain",
-          "description": "Take your bottles and find a public drinking fountain. Fill up, clink bottles and remember the spot for the next warm day.",
-          "wishTitle": "Find a local drinking fountain",
-          "planTitle": "Drinking fountain outing",
+          "title": "Breakfast outside",
+          "description": "Pack some breakfast and eat it at a nearby spot while the morning is still quiet. Perhaps you are never there at this time otherwise.",
+          "wishTitle": "Have breakfast outside",
+          "planTitle": "Breakfast outside",
           "prerequisites": [
-            "Clean bottles and a working public fountain marked as drinking water nearby."
+            "Breakfast from what you have and a public, easy-to-reach place to sit."
           ]
         }
       }
     },
     {
       "id": "eimir-date-017",
-      "minutes": 35,
-      "budgetEurForTwo": 8,
+      "minutes": 30,
+      "budgetEurForTwo": 14,
       "placeType": "out",
       "category": "food_drink",
       "copy": {
         "de": {
-          "title": "Die ungewohnte Supermarkt-Ecke",
-          "description": "Schaut in ein Regal, an dem ihr sonst vorbeigeht. Wählt einen verzehrfertigen Snack zum Teilen und überlegt beim Probieren, was zuhause gut dazu passen würde.",
-          "wishTitle": "Einen ungewohnten Snack probieren",
-          "planTitle": "Snack aus einem anderen Regal",
+          "title": "Das Lieblingsessen am anderen Stand",
+          "description": "Wenn euch ein Gericht sowieso schmeckt, probiert es mal an einem neuen Imbiss. Nehmt eine Portion zum Teilen und tauscht euch beim Essen aus.",
+          "wishTitle": "Das Lieblingsessen an einem neuen Stand probieren",
+          "planTitle": "Lieblingsessen am neuen Stand",
           "prerequisites": [
-            "Zutaten und Verträglichkeit schon vor dem Kauf prüfen."
+            "Ein offener Imbiss in der Nähe und eine Zutatenauswahl, die für beide passt."
           ]
         },
         "en": {
-          "title": "The aisle you always skip",
-          "description": "Look at a shelf you usually pass by. Choose a ready-to-eat snack to share and, as you try it, think about what you’d serve it with at home.",
-          "wishTitle": "Try an unfamiliar snack together",
-          "planTitle": "A snack from a different aisle",
+          "title": "Your favourite dish at a new stall",
+          "description": "If there is a dish you both like anyway, try it at a new takeaway. Get one portion to share and talk about it while you eat.",
+          "wishTitle": "Try our favourite dish at a new stall",
+          "planTitle": "Favourite dish, new stall",
           "prerequisites": [
-            "Read the ingredients and check it works for both before buying."
+            "An open takeaway nearby with a choice that suits you both."
           ]
         }
       }
@@ -629,27 +629,27 @@
     },
     {
       "id": "eimir-date-022",
-      "minutes": 40,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "creative",
       "copy": {
         "de": {
-          "title": "Ein Heft aus einem Blatt",
-          "description": "Faltet ein Blatt wie eine Ziehharmonika in sechs Felder. Füllt sie mit Bildern oder kurzen Sätzen zu „Was wir an einem freien Tag tun würden“.",
-          "wishTitle": "Ein Miniheft zusammen machen",
-          "planTitle": "Sechs Seiten für einen freien Tag",
+          "title": "Das Cover eurer erfundenen Band",
+          "description": "Wenn ihr beide eine Band wärt, wie würde sie heißen? Entwerft ihr erstes Cover mit Papier oder Handy. Es darf ruhig so aussehen, wie die Musik klingen würde.",
+          "wishTitle": "Ein Cover für unsere Band entwerfen",
+          "planTitle": "Cover unserer Band",
           "prerequisites": [
-            "Ein Blatt und Stifte vorhanden."
+            "Papier und Stift oder eine vorhandene Zeichen-App. Auch im Anruf möglich."
           ]
         },
         "en": {
-          "title": "A zine from a single sheet",
-          "description": "Fold a sheet of paper into six accordion panels. Fill them with pictures or lines about what you’d do on a day off together.",
-          "wishTitle": "Make a little zine together",
-          "planTitle": "Six pages for a day off",
+          "title": "The cover of your made-up band",
+          "description": "If you two were a band, what would it be called? Design its first cover on paper or on your phone. It may look the way the music would sound.",
+          "wishTitle": "Design a cover for our band",
+          "planTitle": "Our band cover",
           "prerequisites": [
-            "A sheet of paper and pens."
+            "Paper and pen or a drawing app you already have. Works on a call too."
           ]
         }
       }
@@ -683,27 +683,27 @@
     },
     {
       "id": "eimir-date-024",
-      "minutes": 35,
-      "budgetEurForTwo": 4,
+      "minutes": 25,
+      "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "creative",
       "copy": {
         "de": {
-          "title": "Drucken mit dem Gemüseende",
-          "description": "Taucht die Schnittfläche übrig gebliebener Gemüsestücke in abwaschbare Farbe. Druckt damit abwechselnd eine Bordüre um ein Blatt und hängt sie zum Trocknen auf.",
-          "wishTitle": "Mit Küchenresten ein Muster drucken",
-          "planTitle": "Gemüsestempel zu zweit",
+          "title": "Blumen, die gerade in der Küche wachsen",
+          "description": "Schneidet oder faltet aus alten Umschlägen ein paar Papierblumen. Stellt eure schrägste Kreation in eine Tasse und lasst sie dort, solange sie euch freut.",
+          "wishTitle": "Papierblumen für die Küche basteln",
+          "planTitle": "Papierblumen",
           "prerequisites": [
-            "Küchenreste, Papier und abwaschbare Bastelfarbe; Arbeitsfläche abdecken."
+            "Altes Papier, Schere und eine Tasse. Klebeband hilft bei Bedarf."
           ]
         },
         "en": {
-          "title": "Stamps from vegetable scraps",
-          "description": "Dip the cut ends of leftover vegetables in washable paint. Take turns printing a border around a sheet of paper, then hang it up to dry.",
-          "wishTitle": "Print a pattern with kitchen scraps",
-          "planTitle": "Vegetable stamp printing",
+          "title": "Flowers growing in the kitchen",
+          "description": "Cut or fold a few paper flowers from old envelopes. Put your oddest one in a mug and leave it there as long as it makes you happy.",
+          "wishTitle": "Make paper flowers for the kitchen",
+          "planTitle": "Paper flowers",
           "prerequisites": [
-            "Vegetable scraps, paper and washable craft paint. Cover the work surface."
+            "Old paper, scissors and a mug. Tape helps if needed."
           ]
         }
       }
@@ -737,27 +737,27 @@
     },
     {
       "id": "eimir-date-026",
-      "minutes": 40,
+      "minutes": 15,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "creative",
       "copy": {
         "de": {
-          "title": "Die Teefleck-Zeichnung",
-          "description": "Tupft abgekühlten schwarzen Tee auf zwei Blätter. Tauscht die Blätter und ergänzt die getrockneten Flecken mit Linien, bis daraus je eine Szene wird.",
-          "wishTitle": "Aus einem Teefleck ein Bild machen",
-          "planTitle": "Zeichnen mit Teeflecken",
+          "title": "Ein Aufkleber für euren Insider",
+          "description": "Macht aus einer Redewendung von euch ein kleines Bild. Speichert es als Bild für euren Chat oder malt es auf einen Zettel, der bei euch an den Kühlschrank kommt.",
+          "wishTitle": "Einen Aufkleber für unseren Insider malen",
+          "planTitle": "Unser Insider-Aufkleber",
           "prerequisites": [
-            "Teerest, saugfähiges Papier und Stifte vorhanden."
+            "Papier und Stift oder ein vorhandenes digitales Zeichenwerkzeug."
           ]
         },
         "en": {
-          "title": "Tea stain drawings",
-          "description": "Dab cooled black tea onto two sheets. Swap sheets and add lines around the dry marks until each becomes a scene.",
-          "wishTitle": "Turn a tea stain into a picture",
-          "planTitle": "Tea stain drawing session",
+          "title": "A sticker for your inside joke",
+          "description": "Turn one of your sayings into a small picture. Save it as an image for your chat or draw it on a note for your fridge.",
+          "wishTitle": "Draw a sticker for our inside joke",
+          "planTitle": "Our inside-joke sticker",
           "prerequisites": [
-            "Leftover tea, absorbent paper and pens."
+            "Paper and pen or a digital drawing tool you already have."
           ]
         }
       }
@@ -765,26 +765,26 @@
     {
       "id": "eimir-date-027",
       "minutes": 35,
-      "budgetEurForTwo": 0,
+      "budgetEurForTwo": 8,
       "placeType": "home",
       "category": "creative",
       "copy": {
         "de": {
-          "title": "Schubladenstillleben",
-          "description": "Holt drei Gegenstände aus verschiedenen Schubladen. Baut ein Stillleben, verändert nur das Licht und fotografiert dieselbe Anordnung zweimal.",
-          "wishTitle": "Ein Stillleben fotografieren",
-          "planTitle": "Drei Dinge in zwei Lichtstimmungen",
+          "title": "Ein Anhänger für deinen Schlüssel",
+          "description": "Macht mit Schnur und wenigen Perlen je einen einfachen Schlüsselanhänger. Wählt die Farben füreinander und schenkt euch die Anhänger, wenn sie fertig sind.",
+          "wishTitle": "Schlüsselanhänger füreinander machen",
+          "planTitle": "Schlüsselanhänger",
           "prerequisites": [
-            "Smartphone mit Kamera und eine bewegliche Lampe vorhanden."
+            "Zwei vorhandene Schlüsselringe. Schnur und wenige Perlen aus dem eigenen Vorrat oder günstig besorgen."
           ]
         },
         "en": {
-          "title": "Drawer still life",
-          "description": "Take three things from different drawers and arrange a still life. Change only the lighting, then photograph the same arrangement again.",
-          "wishTitle": "Photograph a still life together",
-          "planTitle": "Three objects in two kinds of light",
+          "title": "A charm for your keys",
+          "description": "Each make a simple key charm with string and a few beads. Choose the colours for each other and swap the charms when they are done.",
+          "wishTitle": "Make key charms for each other",
+          "planTitle": "Key charms",
           "prerequisites": [
-            "A phone camera and a lamp you can move."
+            "Two key rings you have. String and a few beads from your own stock or bought cheaply."
           ]
         }
       }
@@ -845,27 +845,27 @@
     },
     {
       "id": "eimir-date-030",
-      "minutes": 40,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "creative",
       "copy": {
         "de": {
-          "title": "Webstück aus Restpapier",
-          "description": "Schneidet zwei Seiten Altpapier in Streifen. Verwebt helle und dunkle Stücke zu einer kleinen Fläche und rahmt sie mit einem breiten Reststreifen ein.",
-          "wishTitle": "Ein Papierbild weben",
-          "planTitle": "Unser Papiergeflecht",
+          "title": "Ein Lesezeichen für dich",
+          "description": "Schneidet aus Karton ein Lesezeichen für die andere Person. Zeichnet darauf etwas, bei dem sie sofort an euch denken wird. Tauscht eure Lesezeichen aus.",
+          "wishTitle": "Lesezeichen füreinander machen",
+          "planTitle": "Lesezeichen füreinander",
           "prerequisites": [
-            "Altpapier in zwei Farben, Schere und Klebeband vorhanden."
+            "Restkarton, Schere und ein Stift."
           ]
         },
         "en": {
-          "title": "Weave with scrap paper",
-          "description": "Cut two sheets of scrap paper into strips. Weave the light and dark pieces into a small panel and frame it with one wide strip.",
-          "wishTitle": "Weave a paper picture together",
-          "planTitle": "Our paper weaving",
+          "title": "A bookmark for you",
+          "description": "Cut a bookmark from card for the other person. Draw something on it that will make them think of you straight away. Swap your bookmarks.",
+          "wishTitle": "Make bookmarks for each other",
+          "planTitle": "Bookmarks for each other",
           "prerequisites": [
-            "Scrap paper in two colors, scissors and tape."
+            "Leftover card, scissors and a pen."
           ]
         }
       }
@@ -899,27 +899,27 @@
     },
     {
       "id": "eimir-date-032",
-      "minutes": 35,
+      "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "creative",
       "copy": {
         "de": {
-          "title": "Schatten mit Nebenrolle",
-          "description": "Sucht eine sonnenhelle Wand. Formt mit euren Händen eine Figur, deren Schatten mit einem vorhandenen Schatten zusammenspielt, und haltet die Szene fest.",
-          "wishTitle": "Zusammen eine Schattenszene bauen",
-          "planTitle": "Schattenspiel unterwegs",
+          "title": "Eine Runde im offenen Atelier",
+          "description": "Sucht einen kostenlosen Mitmach-Termin in eurer Nähe. Probiert zusammen eine kurze Technik aus, die für euch beide neu ist. Ein kleines gemeinsames Stück reicht.",
+          "wishTitle": "Ins offene Atelier gehen",
+          "planTitle": "Offenes Atelier",
           "prerequisites": [
-            "Direktes Licht, frei zugängliche Wand und Kamera."
+            "Kostenloser, zugänglicher Kurztermin mit Material vor Ort. Anmeldung und Dauer vorher prüfen."
           ]
         },
         "en": {
-          "title": "A supporting role for a shadow",
-          "description": "Find a sunlit wall. Make a hand shadow that interacts with a shadow already there, and capture the scene.",
-          "wishTitle": "Make a shadow scene together",
-          "planTitle": "Shadows on a wall",
+          "title": "A round at an open studio",
+          "description": "Look for a free drop-in session near you. Try a short technique together that is new to you both. One small shared piece is enough.",
+          "wishTitle": "Visit an open studio",
+          "planTitle": "Open studio",
           "prerequisites": [
-            "Direct light, a wall you can approach and a camera."
+            "A free, accessible short session with materials provided. Check booking and length beforehand."
           ]
         }
       }
@@ -983,24 +983,24 @@
       "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
-      "category": "creative",
+      "category": "play",
       "copy": {
         "de": {
-          "title": "Tastkarte für einen Platz",
-          "description": "Zeichnet einen einfachen Umriss eines Platzes. Markiert auf eurem Blatt, wo sich der Boden glatt, rau oder federnd anfühlt, und gebt jeder Oberfläche ein Zeichen.",
-          "wishTitle": "Einen Ort mit Texturen kartieren",
-          "planTitle": "Unsere Tastkarte",
+          "title": "Ein Outfit für eine erfundene Einladung",
+          "description": "Denkt euch eine Einladung aus, etwa zu einer Filmpremiere im Jahr 2080. Sucht im Secondhandladen ein Outfit dafür. Anprobieren dürft ihr, wenn ihr Lust habt.",
+          "wishTitle": "Ein Outfit für eine erfundene Einladung suchen",
+          "planTitle": "Outfit-Suche",
           "prerequisites": [
-            "Papier und Stifte; ebener, frei zugänglicher Platz."
+            "Secondhandladen mit freiem Zugang und einer passenden Auswahl. Kein Kauf nötig."
           ]
         },
         "en": {
-          "title": "A map of textures",
-          "description": "Draw the outline of a public space. Mark where the ground feels smooth, rough or springy, and invent a symbol for each surface.",
-          "wishTitle": "Map a place by feel",
-          "planTitle": "Our texture map",
+          "title": "An outfit for a made-up invitation",
+          "description": "Invent an invitation, say to a film premiere in 2080. Look for an outfit for it in a second-hand shop. Try things on if you feel like it.",
+          "wishTitle": "Find an outfit for a made-up invitation",
+          "planTitle": "Outfit hunt",
           "prerequisites": [
-            "Paper and pens, and a level public space."
+            "A second-hand shop you can browse freely. No purchase needed."
           ]
         }
       }
@@ -1013,48 +1013,48 @@
       "category": "creative",
       "copy": {
         "de": {
-          "title": "Ein Bild aus drei Steinen",
-          "description": "Legt aus drei losen Steinen ein flaches Motiv auf den Boden und verändert es abwechselnd. Fotografiert euer letztes Motiv und legt die Steine dorthin zurück, wo sie lagen.",
-          "wishTitle": "Ein vergängliches Bild aus Steinen legen",
-          "planTitle": "Drei Steine, ein Bild",
+          "title": "Ein kleines Ortswappen für euch",
+          "description": "Entwerft auf einer Bank ein Wappen für einen Lieblingsplatz. Nehmt zwei Dinge hinein, die ihr dort wirklich mögt. Es kann am Ende auch ein völlig schiefer Entwurf sein.",
+          "wishTitle": "Ein Wappen für unseren Lieblingsplatz entwerfen",
+          "planTitle": "Unser Ortswappen",
           "prerequisites": [
-            "Kamera und ein Ort, an dem ihr lose Steine verwenden dürft; Pflanzen und Tiere in Ruhe lassen."
+            "Papier, Stift und ein gut erreichbarer Sitzplatz am Ort."
           ]
         },
         "en": {
-          "title": "Three stones, one picture",
-          "description": "Lay three loose stones flat in a pattern and take turns changing it. Photograph your final version, then put the stones back where you found them.",
-          "wishTitle": "Make a temporary picture with stones",
-          "planTitle": "Three-stone artwork",
+          "title": "A little coat of arms for you",
+          "description": "Sit on a bench and design a coat of arms for a favourite spot. Put in two things you really like there. It may well end up completely lopsided.",
+          "wishTitle": "Design a coat of arms for our spot",
+          "planTitle": "Our coat of arms",
           "prerequisites": [
-            "Use loose stones only where permitted and leave plants and wildlife undisturbed."
+            "Paper, pen and an easy-to-reach place to sit there."
           ]
         }
       }
     },
     {
       "id": "eimir-date-037",
-      "minutes": 50,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
-      "category": "creative",
+      "category": "culture",
       "copy": {
         "de": {
-          "title": "Die Doppelseite im Lesesaal",
-          "description": "Findet in einem offenen Lesesaal je ein Bild mit einer überraschenden Farbe. Skizziert nur die Farbfelder und kombiniert sie zu einer gemeinsamen Doppelseite.",
-          "wishTitle": "Eine Farbpalette zusammen entwerfen",
-          "planTitle": "Farbskizzen im Lesesaal",
+          "title": "Die Sonntagszeitung für zwei",
+          "description": "Sucht in einer Bibliothek eine verfügbare Zeitung oder Zeitschrift aus. Jede Person zeigt etwas, das sie unter normalen Umständen nie gelesen hätte.",
+          "wishTitle": "Zusammen Zeitung in der Bibliothek lesen",
+          "planTitle": "Zeitung für zwei",
           "prerequisites": [
-            "Frei zugänglicher Lesesaal; Papier und Farbstifte vorhanden."
+            "Offene Bibliothek mit frei lesbarer Auswahl an Zeitungen oder Zeitschriften. Geht auch an anderen Tagen."
           ]
         },
         "en": {
-          "title": "Color studies in the reading room",
-          "description": "Find one picture each with an unexpected color in a public reading room. Sketch just the blocks of color and combine them on a two-page spread.",
-          "wishTitle": "Design a color palette together",
-          "planTitle": "Reading room color sketches",
+          "title": "The Sunday paper for two",
+          "description": "Pick a newspaper or magazine in a library. Each of you shows something you would never have read under normal circumstances.",
+          "wishTitle": "Read the paper together at the library",
+          "planTitle": "Paper for two",
           "prerequisites": [
-            "A free public reading room, paper and colored pencils."
+            "An open library with newspapers or magazines to read freely. Works on other days too."
           ]
         }
       }
@@ -1062,26 +1062,26 @@
     {
       "id": "eimir-date-038",
       "minutes": 35,
-      "budgetEurForTwo": 7,
+      "budgetEurForTwo": 8,
       "placeType": "out",
       "category": "creative",
       "copy": {
         "de": {
-          "title": "Kreideweg vor dem Regen",
-          "description": "Zeichnet auf einer erlaubten Fläche mit abwaschbarer Kreide ein Labyrinth mit zwei Einstiegen. Jede Person verfolgt den Weg der anderen bis zur gemeinsamen Mitte.",
-          "wishTitle": "Zusammen ein Kreidelabyrinth zeichnen",
-          "planTitle": "Unser Kreidelabyrinth",
+          "title": "Der schrägste Postkartengruß",
+          "description": "Sucht vor Ort zwei skurrile Postkarten aus. Schreibt darauf die absurdeste Urlaubsnachricht für euren eigenen Ort und steckt die Karten einander zu.",
+          "wishTitle": "Schräge Postkarten schreiben",
+          "planTitle": "Postkartengruß",
           "prerequisites": [
-            "Trockene, ausdrücklich freigegebene Fläche abseits von Verkehr und Laufwegen."
+            "Laden oder Marktstand mit Einzelkarten im Budget. Stift mitbringen, Porto ist nicht nötig."
           ]
         },
         "en": {
-          "title": "A chalk maze before the rain",
-          "description": "Use washable chalk on a permitted surface to draw a maze with two entrances. Follow each other’s path to the shared center.",
-          "wishTitle": "Draw a chalk maze together",
-          "planTitle": "Our chalk maze",
+          "title": "The oddest postcard greeting",
+          "description": "Pick two quirky postcards in a shop. Write the most absurd holiday message about your own town on them and slip them to each other.",
+          "wishTitle": "Write odd postcards to each other",
+          "planTitle": "Postcard greetings",
           "prerequisites": [
-            "A dry surface where chalk is permitted, away from traffic and footpaths."
+            "A shop or stall with single cards within budget. Bring a pen; no postage needed."
           ]
         }
       }
@@ -1091,24 +1091,24 @@
       "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "out",
-      "category": "creative",
+      "category": "culture",
       "copy": {
         "de": {
-          "title": "Wind als Regie",
-          "description": "Sucht einen Platz, an dem der Wind Stoff, Wasser oder Zweige bewegt. Filmt drei kurze Szenen und ordnet sie von der leisesten bis zur stärksten Bewegung.",
-          "wishTitle": "Den Wind in drei Bildern festhalten",
-          "planTitle": "Drei Szenen mit Wind",
+          "title": "Kleines Theater unter freiem Himmel",
+          "description": "Sucht euch eine kostenlose kurze Aufführung im Freien aus. Setzt euch so, dass ihr gut seht, und erzählt euch hinterher, welche Figur euch im Kopf geblieben ist.",
+          "wishTitle": "Ein Theater unter freiem Himmel ansehen",
+          "planTitle": "Freilufttheater",
           "prerequisites": [
-            "Smartphone; ein sicherer öffentlicher Platz bei leichtem Wind."
+            "Kurze Freiluftaufführung mit freiem Eintritt. Zeiten, Wetter und Sitzplätze vorher prüfen."
           ]
         },
         "en": {
-          "title": "Directed by the wind",
-          "description": "Find somewhere the breeze moves fabric, water or branches. Film three short shots and put them in order from the faintest movement to the strongest.",
-          "wishTitle": "Capture the wind in three shots",
-          "planTitle": "Three scenes with wind",
+          "title": "Little open-air theatre",
+          "description": "Choose a short free outdoor performance. Sit where you can see well, and tell each other afterwards which character stuck in your mind.",
+          "wishTitle": "Watch open-air theatre",
+          "planTitle": "Open-air theatre",
           "prerequisites": [
-            "A phone and a safe public spot in a light breeze."
+            "A short open-air show with free entry. Check times, weather and seating first."
           ]
         }
       }
@@ -1175,21 +1175,21 @@
       "category": "play",
       "copy": {
         "de": {
-          "title": "Der stumme Turmbau",
-          "description": "Stapelt abwechselnd leichte Alltagsdinge zu einem Turm. Redet erst, wenn er von allein steht, und einigt euch dann auf das beste Fundament für Runde zwei.",
-          "wishTitle": "Einen Turm ohne Worte bauen",
-          "planTitle": "Stummer Turmbau zu zweit",
+          "title": "Scharade mit euren Alltagsszenen",
+          "description": "Spielt eine kleine Szene nach, die nur ihr gut kennt. Die andere Person rät, welcher Moment gemeint ist. Danach tauscht ihr die Rollen.",
+          "wishTitle": "Scharade mit unseren Alltagsszenen spielen",
+          "planTitle": "Scharade zu zweit",
           "prerequisites": [
-            "Leichte, bruchsichere Dinge und ein freier Boden oder Tisch."
+            "Platz zum Spielen im Sitzen oder Stehen. Per Video geht es ebenfalls."
           ]
         },
         "en": {
-          "title": "A tower without words",
-          "description": "Take turns stacking light objects. Wait until the tower stands on its own before you talk, then agree on a better base for round two.",
-          "wishTitle": "Build a tower without speaking",
-          "planTitle": "Silent tower building",
+          "title": "Charades with your everyday scenes",
+          "description": "Act out a short scene only the two of you know well. The other person guesses which moment it is. Then swap roles.",
+          "wishTitle": "Play charades with our scenes",
+          "planTitle": "Charades for two",
           "prerequisites": [
-            "Light, unbreakable objects and a clear floor or table."
+            "Room to play sitting or standing. Works by video too."
           ]
         }
       }
@@ -1202,21 +1202,21 @@
       "category": "play",
       "copy": {
         "de": {
-          "title": "Was fehlt auf dem Tablett?",
-          "description": "Legt zehn Dinge auf ein Tablett und schaut sie euch an. Eine Person entfernt heimlich etwas, die andere nennt das fehlende Stück. Tauscht danach die Rollen.",
-          "wishTitle": "Ein eigenes Gedächtnisspiel machen",
-          "planTitle": "Was fehlt? Das Tablettspiel",
+          "title": "Einer beschreibt, einer zeichnet",
+          "description": "Eine Person denkt sich ein harmloses Fantasiewesen aus und beschreibt es. Die andere zeichnet es, ohne das Ergebnis zu verraten. Dann schaut ihr, was aus der Beschreibung geworden ist.",
+          "wishTitle": "Beschreiben und zeichnen spielen",
+          "planTitle": "Beschreiben und zeichnen",
           "prerequisites": [
-            "Kleine Alltagsgegenstände und ein Tablett oder Tuch."
+            "Papier und Stift oder eine vorhandene Zeichen-App. Auch am Telefon spielbar."
           ]
         },
         "en": {
-          "title": "What’s missing from the tray?",
-          "description": "Put ten objects on a tray and look closely. One of you secretly removes an item and the other names what’s gone. Then switch roles.",
-          "wishTitle": "Make our own memory game",
-          "planTitle": "What’s missing? The tray game",
+          "title": "One describes, one draws",
+          "description": "One person invents a harmless fantasy creature and describes it. The other draws it without showing the result. Then look at what the description became.",
+          "wishTitle": "Play describe and draw",
+          "planTitle": "Describe and draw",
           "prerequisites": [
-            "Small everyday objects and a tray or cloth."
+            "Paper and pen or a drawing app you have. Can be played on the phone too."
           ]
         }
       }
@@ -1360,21 +1360,21 @@
       "category": "play",
       "copy": {
         "de": {
-          "title": "Der Knopf soll schwimmen",
-          "description": "Faltet zwei Boote aus Alufolie. Setzt sie in eine Schüssel mit Wasser und ladet abwechselnd Knöpfe ein. Baut das zweite Boot um, wenn ihr den Trick entdeckt.",
-          "wishTitle": "Zwei schwimmende Boote bauen",
-          "planTitle": "Bootsbau in der Wasserschüssel",
+          "title": "Koop-Spiel auf dem Sofa",
+          "description": "Holt ein Spiel heraus, das ihr gemeinsam gegen das Spiel gewinnen könnt. Legt direkt los, wenn ihr die Regeln kennt, oder wählt eine kurze Einsteigerrunde.",
+          "wishTitle": "Ein Koop-Spiel spielen",
+          "planTitle": "Koop-Spiel auf dem Sofa",
           "prerequisites": [
-            "Ein Rest Alufolie, eine Schüssel und kleine Knöpfe oder Münzen vorhanden."
+            "Ein schon verfügbares kooperatives Brett-, Karten- oder Videospiel für zwei."
           ]
         },
         "en": {
-          "title": "Keep the buttons afloat",
-          "description": "Fold two boats from foil. Float them in a bowl and take turns adding buttons. Rebuild the second boat once you spot what keeps the first one afloat.",
-          "wishTitle": "Build two boats that float",
-          "planTitle": "Bowl boatbuilding",
+          "title": "Co-op game on the sofa",
+          "description": "Get out a game you win together against the game. Start straight away if you know the rules, or choose a short starter round.",
+          "wishTitle": "Play a co-op game",
+          "planTitle": "Co-op game night",
           "prerequisites": [
-            "Leftover foil, a bowl and a few small buttons or coins."
+            "A cooperative board, card or video game for two that you already have."
           ]
         }
       }
@@ -1489,81 +1489,81 @@
     },
     {
       "id": "eimir-date-054",
-      "minutes": 35,
+      "minutes": 40,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "play",
       "copy": {
         "de": {
-          "title": "Preise raten vorm Schaufenster",
-          "description": "Sucht je zwei ausgestellte Dinge aus. Ratet den Preis, bevor ihr das Schild lest; einen Punkt gibt es für den kleineren Abstand zum echten Preis.",
-          "wishTitle": "Ein Schaufenster-Quiz spielen",
-          "planTitle": "Preiseraten im Viertel",
+          "title": "Ein kleines Kartenspiel auf großer Bank",
+          "description": "Nehmt ein Kartenspiel mit und spielt eine Runde an einem schönen Platz. Wer gerade nicht dran ist, darf schon mal die Aussicht genießen.",
+          "wishTitle": "Draußen Karten spielen",
+          "planTitle": "Kartenspiel draußen",
           "prerequisites": [
-            "Schaufenster mit sichtbaren Preisen; genug Platz, ohne den Gehweg zu versperren."
+            "Vorhandenes Kartenspiel und ein windgeschützter, frei nutzbarer Tisch oder eine breite Bank."
           ]
         },
         "en": {
-          "title": "Window-shopping price quiz",
-          "description": "Pick two displayed items each. Guess the price before you look at the tag. Whoever gets closer earns the point.",
-          "wishTitle": "Play a window-shopping quiz",
-          "planTitle": "Guess the price in the neighborhood",
+          "title": "A little card game on a big bench",
+          "description": "Take a pack of cards and play a round somewhere nice. Whoever is not playing may enjoy the view in the meantime.",
+          "wishTitle": "Play cards outside",
+          "planTitle": "Cards outside",
           "prerequisites": [
-            "Shop windows with visible prices and enough room to keep the sidewalk clear."
+            "A pack of cards you have and a sheltered, free-to-use table or wide bench."
           ]
         }
       }
     },
     {
       "id": "eimir-date-055",
-      "minutes": 35,
+      "minutes": 40,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "play",
       "copy": {
         "de": {
-          "title": "Wer nimmt den letzten Stein?",
-          "description": "Legt zwölf Spielsteine auf einen Tisch. Nehmt abwechselnd einen, zwei oder drei. Wer den letzten nimmt, gewinnt. Beginnt die zweite Runde in anderer Reihenfolge.",
-          "wishTitle": "Draußen ein kleines Strategiespiel spielen",
-          "planTitle": "Der letzte Spielstein",
+          "title": "Die gemeinsame Schatzkarte",
+          "description": "Sucht einen einfachen Geocache in der Nähe und zieht gemeinsam los. Schon die Suche ist das Date. Gebt euch einen Zeitpunkt, an dem ihr umkehrt, falls er sich gut versteckt.",
+          "wishTitle": "Zusammen einen Geocache suchen",
+          "planTitle": "Schatzsuche",
           "prerequisites": [
-            "Zwölf eigene Spielsteine oder saubere Deckel und ein frei nutzbarer Tisch."
+            "Ein kurzer, öffentlich zugänglicher Cache, eine kostenlose Karte und ein für euch gut nutzbarer Weg."
           ]
         },
         "en": {
-          "title": "Who takes the last piece?",
-          "description": "Put twelve counters on a table. Take turns removing one, two or three. Whoever takes the last one wins. Swap who goes first in round two.",
-          "wishTitle": "Play a little strategy game outside",
-          "planTitle": "The last counter",
+          "title": "Your shared treasure map",
+          "description": "Find a simple geocache nearby and set off together. The search itself is the date. Agree a time to turn back in case it is well hidden.",
+          "wishTitle": "Go geocaching together",
+          "planTitle": "Treasure hunt",
           "prerequisites": [
-            "Twelve counters or clean bottle caps and a public table."
+            "A short, publicly accessible cache, a free map and a route that works well for you."
           ]
         }
       }
     },
     {
       "id": "eimir-date-056",
-      "minutes": 25,
-      "budgetEurForTwo": 0,
+      "minutes": 45,
+      "budgetEurForTwo": 16,
       "placeType": "out",
       "category": "play",
       "copy": {
         "de": {
-          "title": "Münze auf den Punkt",
-          "description": "Legt einen Papierkreis auf einen Tisch. Schiebt je fünfmal dieselbe Münze darauf zu und versucht im zweiten Durchgang, genau im Kreis zu landen.",
-          "wishTitle": "Ein kleines Treffspiel erfinden",
-          "planTitle": "Münzschieben am Tisch",
+          "title": "Eine Partie Billard zu zweit",
+          "description": "Sucht euch einen freien Billardtisch und spielt entspannt eine Partie. Wer neu dabei ist, darf Extraversuche machen. Der lustigste Stoß des Abends zählt auch.",
+          "wishTitle": "Eine Partie Billard spielen",
+          "planTitle": "Billard zu zweit",
           "prerequisites": [
-            "Eigene Münze, Papierkreis und freier, öffentlicher Tisch."
+            "Billardtisch für 30–40 Minuten im Budget. Leihqueues und möglichen Mindestverzehr einrechnen."
           ]
         },
         "en": {
-          "title": "Slide a coin to the spot",
-          "description": "Put a paper circle on a table. Take five turns each sliding the same coin toward it, then see if you can land right inside on your next round.",
-          "wishTitle": "Invent a little target game",
-          "planTitle": "Coin sliding at a table",
+          "title": "A game of pool for two",
+          "description": "Find a free pool table and play a relaxed game. Whoever is new to it gets extra tries. The funniest shot of the evening counts too.",
+          "wishTitle": "Play a game of pool",
+          "planTitle": "Pool for two",
           "prerequisites": [
-            "A coin, a paper circle and a free public table."
+            "A pool table for 30–40 minutes within budget. Include cue hire and any minimum spend."
           ]
         }
       }
@@ -1597,27 +1597,27 @@
     },
     {
       "id": "eimir-date-058",
-      "minutes": 40,
-      "budgetEurForTwo": 0,
+      "minutes": 30,
+      "budgetEurForTwo": 20,
       "placeType": "out",
       "category": "play",
       "copy": {
         "de": {
-          "title": "Domino mit Richtungswechsel",
-          "description": "Legt an einem Tisch eine gemeinsame Dominokette. Jede Person darf einmal eine Kurve einsetzen; versucht, vor dem Ende wieder in die Nähe des ersten Steins zu kommen.",
-          "wishTitle": "Draußen eine Dominokette legen",
-          "planTitle": "Domino am Picknicktisch",
+          "title": "Eine Runde Riesenrad",
+          "description": "Wenn ihr beide gern hoch hinauswollt, teilt euch eine Gondel. Schaut, ob ihr von oben etwas erkennt, das zu eurem Alltag gehört.",
+          "wishTitle": "Riesenrad fahren",
+          "planTitle": "Riesenrad",
           "prerequisites": [
-            "Vorhandene Dominosteine und ebener, frei nutzbarer Tisch."
+            "Geöffnetes Riesenrad in Reichweite, Tickets für zwei im Budget und keine lange Warteschlange."
           ]
         },
         "en": {
-          "title": "Dominoes around the bend",
-          "description": "Build a shared domino line on a table. Each of you can add one bend. See if you can get close to your starting tile with the last one.",
-          "wishTitle": "Lay a domino line outdoors",
-          "planTitle": "Picnic table dominoes",
+          "title": "A ride on the Ferris wheel",
+          "description": "If you both like heights, share a gondola. Look whether you can spot something from up there that belongs to your everyday life.",
+          "wishTitle": "Ride the Ferris wheel",
+          "planTitle": "Ferris wheel",
           "prerequisites": [
-            "Dominoes you already own and a flat public table."
+            "An open Ferris wheel within reach, tickets for two within budget and no long queue."
           ]
         }
       }
@@ -1627,24 +1627,24 @@
       "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
-      "category": "play",
+      "category": "discovery",
       "copy": {
         "de": {
-          "title": "Die Stadt rechnet mit",
-          "description": "Sammelt drei Zahlen von öffentlichen Schildern oder Uhren. Eine Person nennt das Ergebnis einer Rechnung mit den Zahlen, etwa einer Summe. Die andere sucht den Rechenweg.",
-          "wishTitle": "Ein Zahlenrätsel unterwegs lösen",
-          "planTitle": "Das Zahlenrätsel im Viertel",
+          "title": "Links oder rechts entscheidet ihr abwechselnd",
+          "description": "Nehmt auf einem vertrauten Weg abwechselnd eine andere Abzweigung. Bleibt auf Wegen, auf denen ihr euch wohlfühlt, und geht zurück, sobald ihr Lust habt.",
+          "wishTitle": "Abwechselnd die Abzweigung wählen",
+          "planTitle": "Links oder rechts",
           "prerequisites": [
-            "Notiz-App oder Papier."
+            "Sichere kurze Runde, erreichbarer Rückweg. Mit zwei oder drei Abzweigungen gut machbar."
           ]
         },
         "en": {
-          "title": "Street math",
-          "description": "Collect three numbers from public signs or clocks. One person uses them in a calculation, such as a sum, and shares the result. The other works out how they got it.",
-          "wishTitle": "Solve a number puzzle out and about",
-          "planTitle": "Neighborhood numbers puzzle",
+          "title": "Take turns choosing left or right",
+          "description": "On a familiar route, take turns choosing a different turning. Stay on paths where you feel comfortable, and head back whenever you like.",
+          "wishTitle": "Take turns choosing the way",
+          "planTitle": "Left or right",
           "prerequisites": [
-            "A notes app or paper."
+            "A short, safe round with an easy way back. Two or three turnings work well."
           ]
         }
       }
@@ -1678,27 +1678,27 @@
     },
     {
       "id": "eimir-date-061",
-      "minutes": 25,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "nature",
       "copy": {
         "de": {
-          "title": "Wolken auf Wanderschaft",
-          "description": "Wählt von eurem Fenster aus zwei feste Punkte als Bildrand. Schaut zweimal mit zehn Minuten Abstand hin und vergleicht, wie weit dieselbe Wolke gewandert ist.",
-          "wishTitle": "Gemeinsam den Himmel beobachten",
-          "planTitle": "Wolken am Fenster",
+          "title": "Der Mond in euren zwei Fenstern",
+          "description": "Wenn ihr getrennt unterwegs seid und beide den Mond sehen könnt, schaut einen Moment gleichzeitig hin. Schickt euch aus eurem Fenster einen kurzen Gruß.",
+          "wishTitle": "Gleichzeitig zum Mond schauen",
+          "planTitle": "Mond aus zwei Fenstern",
           "prerequisites": [
-            "Freier Blick auf ziehende Wolken."
+            "Eine Nacht mit sichtbarem Mond für beide und ein Fenster oder erreichbarer Platz davor."
           ]
         },
         "en": {
-          "title": "Clouds on the move",
-          "description": "Pick two fixed points to frame the view from your window. Look twice, ten minutes apart, and see how far the same cloud has traveled.",
-          "wishTitle": "Watch the sky together",
-          "planTitle": "Cloud watching at the window",
+          "title": "The moon in your two windows",
+          "description": "When you are apart and can both see the moon, look at it at the same moment. Send each other a short greeting from your window.",
+          "wishTitle": "Look at the moon at the same time",
+          "planTitle": "Moon from two windows",
           "prerequisites": [
-            "A clear view of moving clouds."
+            "A night with the moon visible for both and a window or a reachable spot in front of one."
           ]
         }
       }
@@ -1733,53 +1733,53 @@
     {
       "id": "eimir-date-063",
       "minutes": 30,
-      "budgetEurForTwo": 0,
+      "budgetEurForTwo": 12,
       "placeType": "home",
       "category": "nature",
       "copy": {
         "de": {
-          "title": "Blattsprechstunde",
-          "description": "Seht zwei Zimmerpflanzen genauer an: Sind die Blätter fest, ist die Erde feucht? Legt je einen sinnvollen Pflegeschritt fest und erledigt ihn zusammen.",
-          "wishTitle": "Zimmerpflanzen gemeinsam pflegen",
-          "planTitle": "Pflanzen-Sprechstunde",
+          "title": "Eure erste Blumeninsel",
+          "description": "Sät zusammen einen Topf mit standortgeeigneten Blüten. Sucht eine Farbe, auf die ihr euch freut, und schaut in den nächsten Wochen, wann sich das erste Grün zeigt.",
+          "wishTitle": "Zusammen Blumen säen",
+          "planTitle": "Unsere Blumeninsel",
           "prerequisites": [
-            "Zwei eigene Zimmerpflanzen; Pflegehinweise der Arten beachten."
+            "Passender Topf und heller Platz vorausgesetzt. Saatgut und Erde einplanen. Die Blüte kommt später."
           ]
         },
         "en": {
-          "title": "A check-in with the plants",
-          "description": "Take a closer look at two houseplants: are their leaves firm, is the soil damp? Pick one useful thing to do for each and do it together.",
-          "wishTitle": "Look after our houseplants together",
-          "planTitle": "Houseplant check-in",
+          "title": "Your first flower island",
+          "description": "Sow a pot with flowers that suit your spot. Pick a colour you look forward to and watch over the next weeks for the first green.",
+          "wishTitle": "Sow flowers together",
+          "planTitle": "Our flower island",
           "prerequisites": [
-            "Two houseplants you own. Follow the care needs of each plant."
+            "A suitable pot and a bright spot. Plan for seeds and soil. The flowers come later."
           ]
         }
       }
     },
     {
       "id": "eimir-date-064",
-      "minutes": 35,
+      "minutes": 40,
       "budgetEurForTwo": 0,
-      "placeType": "home",
+      "placeType": "out",
       "category": "nature",
       "copy": {
         "de": {
-          "title": "Spinnennetz im Seitenlicht",
-          "description": "Sucht ein Spinnennetz, das ihr vom Fenster aus gut seht. Folgt mit dem Blick einem Faden vom Rand zur Mitte und zeigt euch den Bereich mit den engsten Maschen.",
-          "wishTitle": "Ein Spinnennetz aus der Nähe betrachten",
-          "planTitle": "Spinnennetz am Fenster anschauen",
+          "title": "Der erste blühende Weg",
+          "description": "Sucht eine kurze Route, an der ihr in dieser Jahreszeit gern die Blüten anschauen möchtet. Bleibt bei der stehen, die einer von euch schon von früher kennt.",
+          "wishTitle": "Einen blühenden Weg gehen",
+          "planTitle": "Blühender Weg",
           "prerequisites": [
-            "Sichtbares Netz in Fensternähe; weder Netz noch Tiere stören."
+            "Eine blühende, frei zugängliche Strecke in der Nähe. Jahreszeit und Zugänglichkeit prüfen."
           ]
         },
         "en": {
-          "title": "A spiderweb in side light",
-          "description": "Find a web you can see clearly from the window. Follow one thread from the edge to the center and show each other where the gaps are smallest.",
-          "wishTitle": "Take a close look at a spiderweb",
-          "planTitle": "Looking at a spiderweb from home",
+          "title": "The first blooming path",
+          "description": "Pick a short route where you would like to look at the blossoms this season. Stop at the one one of you already knows from before.",
+          "wishTitle": "Walk a blooming path",
+          "planTitle": "Blooming path",
           "prerequisites": [
-            "A visible web near a window. Leave the web and any spiders undisturbed."
+            "A blooming, freely accessible route nearby. Check the season and accessibility."
           ]
         }
       }
@@ -1813,108 +1813,108 @@
     },
     {
       "id": "eimir-date-066",
-      "minutes": 20,
+      "minutes": 30,
       "budgetEurForTwo": 0,
       "placeType": "home",
-      "category": "nature",
+      "category": "relaxation",
       "copy": {
         "de": {
-          "title": "Regen am Glas",
-          "description": "Stellt ein Glas mit Eiswasser neben ein Glas mit Wasser in Zimmertemperatur. Beobachtet, wo sich die ersten Tropfen bilden, und zeichnet ihre Wege mit dem Finger nach.",
-          "wishTitle": "Zusammen Kondenswasser beobachten",
-          "planTitle": "Zwei Gläser, kleine Tropfen",
+          "title": "Kino auf dem Balkon",
+          "description": "Schaut zur Dämmerung vom Balkon, Fenster oder Hauseingang aus einfach eine Weile nach draußen. Macht es euch bequem und bleibt, bis entweder die Lichter angehen oder ihr genug habt.",
+          "wishTitle": "Vom Balkon in die Dämmerung schauen",
+          "planTitle": "Balkonkino",
           "prerequisites": [
-            "Zwei Gläser und Eis aus dem eigenen Gefrierfach."
+            "Ein Platz mit Blick nach draußen und eine bequeme Sitzgelegenheit. Kein Balkon nötig."
           ]
         },
         "en": {
-          "title": "Rain on a glass",
-          "description": "Put a glass of ice water beside a glass of room-temperature water. See where droplets form first and trace their paths with a finger.",
-          "wishTitle": "Watch condensation together",
-          "planTitle": "Two glasses, tiny drops",
+          "title": "Cinema on the balcony",
+          "description": "At dusk, simply look outside for a while from a balcony, window or doorway. Get comfortable and stay until the lights come on or you have had enough.",
+          "wishTitle": "Watch the dusk from the balcony",
+          "planTitle": "Balcony cinema",
           "prerequisites": [
-            "Two glasses and ice from your freezer."
+            "A spot with a view outside and a comfortable seat. No balcony needed."
           ]
         }
       }
     },
     {
       "id": "eimir-date-067",
-      "minutes": 25,
+      "minutes": 30,
       "budgetEurForTwo": 0,
       "placeType": "home",
-      "category": "nature",
+      "category": "food_drink",
       "copy": {
         "de": {
-          "title": "Die Straßen im Blatt",
-          "description": "Haltet ein Salatblatt oder ein anderes essbares Blatt aus der Küche gegen das Licht. Folgt den Adern vom Stiel bis zum Rand. Wo verzweigt sich die breiteste?",
-          "wishTitle": "Blattadern aus der Nähe anschauen",
-          "planTitle": "Blattkarte gegen das Licht",
+          "title": "Dein Essen für einen langen Tag",
+          "description": "Zeigt einander, welches einfache Essen euch nach einem langen Tag zuverlässig freut. Macht heute eines davon mit dem, was da ist. Das andere ist beim nächsten Mal dran.",
+          "wishTitle": "Unser Essen für lange Tage kochen",
+          "planTitle": "Essen für einen langen Tag",
           "prerequisites": [
-            "Essbares Blatt aus dem Vorrat und eine Lampe oder ein helles Fenster."
+            "Passende vorhandene Zutaten. Ein einfaches Gericht oder ein kalter Snack funktioniert gut."
           ]
         },
         "en": {
-          "title": "The roads inside a leaf",
-          "description": "Hold a lettuce leaf or another edible leaf up to the light. Follow the veins from stem to edge. Where does the widest one split?",
-          "wishTitle": "Take a closer look at leaf veins",
-          "planTitle": "A leaf held to the light",
+          "title": "Your food for a long day",
+          "description": "Tell each other which simple meal reliably cheers you up after a long day. Make one of them today from what you have. The other one is next time.",
+          "wishTitle": "Cook our long-day food",
+          "planTitle": "Long-day dinner",
           "prerequisites": [
-            "An edible leaf from the kitchen and a lamp or bright window."
+            "Suitable ingredients you already have. A simple dish or a cold snack works well."
           ]
         }
       }
     },
     {
       "id": "eimir-date-068",
-      "minutes": 25,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
-      "category": "nature",
+      "category": "connection",
       "copy": {
         "de": {
-          "title": "Auf welchem Dach der Regen klingt",
-          "description": "Öffnet bei leichtem Regen kurz ein geschütztes Fenster. Versucht zu unterscheiden, wo die Tropfen auf Metall, Blätter oder Stein fallen, und vergleicht eure Eindrücke.",
-          "wishTitle": "Regen aus dem Fenster hören",
-          "planTitle": "Regen auf drei Oberflächen",
+          "title": "Ein guter Moment zum Zurückrufen",
+          "description": "Verabredet euch zu einem kurzen Anruf an einem Zeitpunkt, der beiden wirklich gut passt. Bringt beide etwas mit, das ihr im Alltag fast vergessen hättet zu erzählen.",
+          "wishTitle": "Uns zu einem Anruf verabreden",
+          "planTitle": "Verabredeter Anruf",
           "prerequisites": [
-            "Leichter Regen und ein geschütztes Fenster mit Blick auf verschiedene Oberflächen."
+            "Telefon oder Videoanruf. Zwei freie Zeitfenster können sich auch für nur zehn Minuten überschneiden."
           ]
         },
         "en": {
-          "title": "Which roof makes that sound?",
-          "description": "Crack open a sheltered window during light rain. Try to tell where drops are hitting metal, leaves or stone and compare what you noticed.",
-          "wishTitle": "Listen to the rain from home",
-          "planTitle": "Rain on three surfaces",
+          "title": "A good moment to call back",
+          "description": "Arrange a short call at a time that really suits you both. Each bring something you nearly forgot to tell in everyday life.",
+          "wishTitle": "Arrange a call together",
+          "planTitle": "Arranged call",
           "prerequisites": [
-            "Light rain and a sheltered window overlooking a few different surfaces."
+            "Phone or video call. Two free slots can overlap for just ten minutes too."
           ]
         }
       }
     },
     {
       "id": "eimir-date-069",
-      "minutes": 30,
+      "minutes": 15,
       "budgetEurForTwo": 0,
       "placeType": "home",
-      "category": "nature",
+      "category": "play",
       "copy": {
         "de": {
-          "title": "Salzkristalle unter der Lupe",
-          "description": "Legt eine Prise Zucker und eine Prise Salz nebeneinander auf einen dunklen Teller. Schaut euch beide mit der Lupe an: Welche Formen und Kanten könnt ihr entdecken?",
-          "wishTitle": "Salz und Zucker aus der Nähe vergleichen",
-          "planTitle": "Kristalle auf einem dunklen Teller",
+          "title": "Bilder-Duell im selben Chat",
+          "description": "Eine Person stellt eine harmlose Frage wie „Was ist unser Gesicht am Montagmorgen?“. Beide antworten gleichzeitig mit einem eigenen Bild oder einem Emoji. Wer mag, stellt die nächste Frage.",
+          "wishTitle": "Ein Bilder-Duell im Chat spielen",
+          "planTitle": "Bilder-Duell",
           "prerequisites": [
-            "Salz, Zucker, dunkler Teller und Lupe oder Handy mit Nahaufnahme."
+            "Geht in eurem vorhandenen Chat oder nebeneinander am Handy. Fotos bleiben freiwillig."
           ]
         },
         "en": {
-          "title": "Salt crystals up close",
-          "description": "Put a pinch of sugar and a pinch of salt on a dark plate. Look at each with a magnifier. What shapes and edges can you find?",
-          "wishTitle": "Compare salt and sugar up close",
-          "planTitle": "Crystals on a dark plate",
+          "title": "Picture duel in the same chat",
+          "description": "One person asks a harmless question such as “What is our Monday morning face?”. Both answer at once with a picture or an emoji. Whoever likes asks the next one.",
+          "wishTitle": "Play a picture duel in our chat",
+          "planTitle": "Picture duel",
           "prerequisites": [
-            "Salt, sugar, a dark plate and a magnifier or phone with a close-up setting."
+            "Works in your existing chat or next to each other on your phones. Photos stay optional."
           ]
         }
       }
@@ -2002,81 +2002,81 @@
     },
     {
       "id": "eimir-date-073",
-      "minutes": 30,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "nature",
       "copy": {
         "de": {
-          "title": "Wo das Wasser abbiegt",
-          "description": "Schaut von einem sicheren Ufer oder einer Brücke auf die Strömung. Folgt einem Blatt, das schon treibt, und sucht die Stelle, an der es die Richtung ändert.",
-          "wishTitle": "Zusammen die Strömung beobachten",
-          "planTitle": "Ein Blatt auf Reisen",
+          "title": "Ein paar Minuten am Wasser",
+          "description": "Sucht einen zugänglichen Sitzplatz an einem Bach, See oder Kanal. Bleibt dort, wo es euch gut gefällt. Wenn ihr etwas erzählen mögt, habt ihr Zeit dafür.",
+          "wishTitle": "Ein paar Minuten am Wasser sitzen",
+          "planTitle": "Am Wasser",
           "prerequisites": [
-            "Öffentliche Brücke oder gesichertes Ufer; auf dem Weg bleiben."
+            "Nahes Gewässer mit sicherem öffentlichem Ufer oder Platz oberhalb des Wassers."
           ]
         },
         "en": {
-          "title": "Where the water turns",
-          "description": "Watch the current from a safe bank or bridge. Follow a leaf already floating by and look for the spot where it changes direction.",
-          "wishTitle": "Watch the current together",
-          "planTitle": "A leaf on the water",
+          "title": "A few minutes by the water",
+          "description": "Find an accessible place to sit by a stream, lake or canal. Stay where you like it. If you feel like telling each other something, there is time for it.",
+          "wishTitle": "Sit by the water for a while",
+          "planTitle": "By the water",
           "prerequisites": [
-            "A public bridge or protected riverbank. Stay on the path."
+            "Water nearby with a safe public bank or a spot above the water."
           ]
         }
       }
     },
     {
       "id": "eimir-date-074",
-      "minutes": 35,
+      "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "nature",
       "copy": {
         "de": {
-          "title": "Knospen auf Augenhöhe",
-          "description": "Sucht auf einem kurzen Weg zwei verschiedene Bäume mit Knospen auf Augenhöhe. Vergleicht Form und Farbe und merkt euch, welchen ihr im Frühling wiedersehen wollt.",
-          "wishTitle": "Die ersten Knospen zusammen entdecken",
-          "planTitle": "Knospenrunde",
+          "title": "Herbst unter den bunten Bäumen",
+          "description": "Geht im Herbst dorthin, wo ihr gern durch buntes Laub kommt. Sucht euch am Ende eine Bank und schaut noch ein bisschen nach oben, bevor ihr umkehrt.",
+          "wishTitle": "Unter bunten Herbstbäumen spazieren",
+          "planTitle": "Herbstspaziergang",
           "prerequisites": [
-            "Spätwinter oder Frühjahr; gut erreichbare öffentliche Bäume am Weg."
+            "Ein öffentlicher Weg mit Herbstbäumen. Bei Nässe eine griffige Route wählen."
           ]
         },
         "en": {
-          "title": "Buds at eye level",
-          "description": "On a short route, find two different trees with buds at eye level. Compare their shape and color and choose one to come back to in spring.",
-          "wishTitle": "Spot the first buds together",
-          "planTitle": "A walk to see the buds",
+          "title": "Autumn under the colourful trees",
+          "description": "In autumn, go where you like walking through colourful leaves. Find a bench at the end and look up a little longer before you turn back.",
+          "wishTitle": "Walk under the autumn trees",
+          "planTitle": "Autumn walk",
           "prerequisites": [
-            "Late winter or spring and public trees you can approach from the path."
+            "A public path with autumn trees. Choose a grippy route when it is wet."
           ]
         }
       }
     },
     {
       "id": "eimir-date-075",
-      "minutes": 35,
-      "budgetEurForTwo": 0,
+      "minutes": 50,
+      "budgetEurForTwo": 15,
       "placeType": "out",
       "category": "nature",
       "copy": {
         "de": {
-          "title": "Wohin der Falter fliegt",
-          "description": "Bleibt an einer blühenden Stelle stehen und verfolgt mit den Augen einen vorbeifliegenden Falter. Merkt euch, wo er landet, und erzählt, was er dort gefunden haben könnte.",
-          "wishTitle": "Gemeinsam einen Schmetterling beobachten",
-          "planTitle": "Kurze Falterpause am Blütenrand",
+          "title": "Erdbeeren selbst pflücken",
+          "description": "Geht zu einem offenen Erdbeerfeld und pflückt so viel, wie ihr danach wirklich essen wollt. Sucht euch gemeinsam den besten Platz für die erste Schale.",
+          "wishTitle": "Erdbeeren pflücken gehen",
+          "planTitle": "Erdbeerfeld",
           "prerequisites": [
-            "Warmer, trockener Tag und blühende Pflanzen am öffentlichen Weg; Falter nicht anfassen oder verfolgen."
+            "Geöffnetes Selbstpflückfeld in der Nähe. Eintritt, Mindestmenge und Kilopreis vorher prüfen."
           ]
         },
         "en": {
-          "title": "Where the butterfly goes",
-          "description": "Stop by some flowers and follow a passing butterfly with your eyes. Notice where it lands and talk about what it might have found there.",
-          "wishTitle": "Watch a butterfly together",
-          "planTitle": "A butterfly pause by the flowers",
+          "title": "Pick your own strawberries",
+          "description": "Go to an open strawberry field and pick as many as you really want to eat afterwards. Find the best spot for the first bowl together.",
+          "wishTitle": "Go strawberry picking",
+          "planTitle": "Strawberry field",
           "prerequisites": [
-            "A warm, dry day and flowers by a public path. Don’t touch or chase butterflies."
+            "An open pick-your-own field nearby. Check entry, minimum amount and price per kilo first."
           ]
         }
       }
@@ -2164,27 +2164,27 @@
     },
     {
       "id": "eimir-date-079",
-      "minutes": 30,
+      "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "nature",
       "copy": {
         "de": {
-          "title": "Ein Quadrat Wiese",
-          "description": "Wählt vom Weg aus einen kleinen Ausschnitt einer Wiese. Schaut erst auf die Grashalme, dann darunter: Was bewegt sich, wenn ihr eine Weile ruhig schaut?",
-          "wishTitle": "Gemeinsam genauer in eine Wiese schauen",
-          "planTitle": "Ein Quadrat Wiese beobachten",
+          "title": "Eine Runde am Wildgehege",
+          "description": "Besucht ein kleines frei zugängliches Wildgehege und bleibt zusammen dort stehen, wo sich gerade etwas tut. Kommt an einem anderen Tag wieder, wenn sich die Tiere verstecken.",
+          "wishTitle": "Zum Wildgehege gehen",
+          "planTitle": "Wildgehege",
           "prerequisites": [
-            "Erreichbarer Wiesenrand; vom Weg aus schauen und nichts betreten."
+            "Frei zugängliches Gehege mit geeignetem Weg. Abstand halten und nur füttern, wenn es erlaubt ist."
           ]
         },
         "en": {
-          "title": "One square of meadow",
-          "description": "Pick a small patch of meadow you can see from the path. Look at the grass tops, then below them. What moves if you watch quietly for a while?",
-          "wishTitle": "Take a closer look at a meadow",
-          "planTitle": "Watch one square of meadow",
+          "title": "A round at the wildlife enclosure",
+          "description": "Visit a small, freely accessible wildlife enclosure and stop together where something is happening. Come back another day if the animals hide.",
+          "wishTitle": "Visit the wildlife enclosure",
+          "planTitle": "Wildlife enclosure",
           "prerequisites": [
-            "A meadow beside an accessible path. Watch from the path."
+            "A freely accessible enclosure with a suitable path. Keep your distance and feed only where allowed."
           ]
         }
       }
@@ -2194,24 +2194,24 @@
       "minutes": 30,
       "budgetEurForTwo": 0,
       "placeType": "out",
-      "category": "nature",
+      "category": "play",
       "copy": {
         "de": {
-          "title": "Frost im ersten Licht",
-          "description": "Geht an einem frostigen Morgen zu einer sonnigen Wiese. Vergleicht unterwegs, wo der Reif zuerst schmilzt: am Rand in der Sonne oder im Schatten daneben.",
-          "wishTitle": "Reif im Morgenlicht sehen",
-          "planTitle": "Morgenrunde bei Frost",
+          "title": "Ein Schneemann für die Fensterbank",
+          "description": "Baut aus frischem Schnee einen kleinen Schneemann, kaum größer als eine Tasse. Gebt ihm gemeinsam einen Ausdruck. Ein Foto ist genug, wenn er bald schmilzt.",
+          "wishTitle": "Einen kleinen Schneemann bauen",
+          "planTitle": "Mini-Schneemann",
           "prerequisites": [
-            "Frostiger Morgen, helle Phase und ein geräumter oder griffiger Weg."
+            "Formbarer Schnee, warme Kleidung und ein privater Platz oder geeigneter öffentlicher Randbereich."
           ]
         },
         "en": {
-          "title": "Frost in the morning light",
-          "description": "On a frosty morning, head toward a sunny patch of grass. Compare where the frost melts first: the sunny edge or the shade beside it.",
-          "wishTitle": "See frost in the morning light",
-          "planTitle": "A frosty morning outing",
+          "title": "A snowman for the windowsill",
+          "description": "Build a little snowman from fresh snow, hardly bigger than a mug. Give it an expression together. A photo is enough when it melts soon.",
+          "wishTitle": "Build a tiny snowman",
+          "planTitle": "Tiny snowman",
           "prerequisites": [
-            "A frosty morning after sunrise and a clear path with good footing."
+            "Packable snow, warm clothes and a private spot or a suitable public edge area."
           ]
         }
       }
@@ -2326,27 +2326,27 @@
     },
     {
       "id": "eimir-date-085",
-      "minutes": 30,
+      "minutes": 25,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "culture",
       "copy": {
         "de": {
-          "title": "Drei Bilder für eine Wand",
-          "description": "Blättert durch einen Kunstband oder alte Kalender. Wählt unabhängig je ein Bild und findet ein drittes, das aus beiden eine kleine Ausstellung macht.",
-          "wishTitle": "Eine Mini-Ausstellung zusammenstellen",
-          "planTitle": "Drei Bilder für unsere Ausstellung",
+          "title": "Küchentischtheater für zwei",
+          "description": "Sucht einen kurzen Dialog aus einem Stück, das ihr schon zur Hand habt. Verteilt die Rollen und lest die Szene laut. Wer nochmal will, darf die Rollen tauschen.",
+          "wishTitle": "Eine Szene am Küchentisch lesen",
+          "planTitle": "Küchentischtheater",
           "prerequisites": [
-            "Kunstdrucke, Kalender oder ein Bildband vorhanden."
+            "Ein zugänglicher kurzer Theaterdialog in einem eigenen Buch oder einer freien Ausgabe. Auch im Anruf möglich."
           ]
         },
         "en": {
-          "title": "Three pictures for one wall",
-          "description": "Look through an art book or old calendars. Each pick a picture, then find a third that brings your two picks together into a little exhibition.",
-          "wishTitle": "Put together a tiny exhibition",
-          "planTitle": "Three pictures for our exhibition",
+          "title": "Kitchen-table theatre for two",
+          "description": "Pick a short dialogue from a play you already have to hand. Share out the roles and read the scene aloud. If you want another go, swap roles.",
+          "wishTitle": "Read a scene at the kitchen table",
+          "planTitle": "Kitchen-table theatre",
           "prerequisites": [
-            "Art prints, calendars or a picture book you already own."
+            "A short play dialogue in your own book or a free edition. Works on a call too."
           ]
         }
       }
@@ -2359,21 +2359,21 @@
       "category": "culture",
       "copy": {
         "de": {
-          "title": "Beim Radio gelandet",
-          "description": "Dreht am Radio oder wechselt zu einem freien Sender, den ihr sonst nie hört. Hört zehn Minuten hinein und nennt je einen Moment, der euch überrascht hat.",
-          "wishTitle": "Einen neuen Radiosender entdecken",
-          "planTitle": "Hörpause auf einer anderen Frequenz",
+          "title": "Die beste Lachnummer dieser Woche",
+          "description": "Sucht euch je einen kurzen Comedyclip aus, den ihr der anderen Person gerne zeigen würdet. Schaut beide nacheinander. Mögt ihr denselben Humor oder ganz verschiedenen?",
+          "wishTitle": "Uns unsere lustigsten Clips zeigen",
+          "planTitle": "Lachnummern der Woche",
           "prerequisites": [
-            "Radio oder frei verfügbarer Stream ohne Abo."
+            "Zwei legal verfügbare Clips, jeweils höchstens fünf Minuten. Bei Distanz die Links vorab teilen."
           ]
         },
         "en": {
-          "title": "Land on a new radio station",
-          "description": "Tune to a free station you normally skip. Listen for ten minutes and each name one thing that took you by surprise.",
-          "wishTitle": "Discover a new radio station",
-          "planTitle": "A listening break on a new frequency",
+          "title": "The best laugh of the week",
+          "description": "Each pick a short comedy clip you would like to show the other person. Watch both, one after the other. Do you share a sense of humour or have very different ones?",
+          "wishTitle": "Show each other our funniest clips",
+          "planTitle": "Laughs of the week",
           "prerequisites": [
-            "A radio or a free stream with no subscription."
+            "Two legally available clips, five minutes each at most. If apart, share the links first."
           ]
         }
       }
@@ -2407,27 +2407,27 @@
     },
     {
       "id": "eimir-date-088",
-      "minutes": 30,
+      "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "culture",
       "copy": {
         "de": {
-          "title": "Kochbuch ohne Kochlöffel",
-          "description": "Sucht in einem Kochbuch je ein Gericht mit einer Tradition, die ihr nicht kennt. Lest die Einführung, falls es eine gibt, und erklärt euch, was ihr gerne probieren würdet.",
-          "wishTitle": "Eine neue Küchentradition kennenlernen",
-          "planTitle": "Zwei Geschichten aus dem Kochbuch",
+          "title": "Ein Livekonzert, zwei Sofas",
+          "description": "Findet einen kostenlosen offiziellen Konzertstream, den ihr beide hören wollt. Macht es euch an euren eigenen Orten gemütlich und hört zur selben Zeit hinein.",
+          "wishTitle": "Zusammen ein Livekonzert streamen",
+          "planTitle": "Konzert auf zwei Sofas",
           "prerequisites": [
-            "Kochbuch mit Hintergrundtexten vorhanden oder geliehen."
+            "Offizieller Stream, der für beide abspielbar ist. Für 30 Minuten Musik verabreden."
           ]
         },
         "en": {
-          "title": "Cookbook without the cooking",
-          "description": "Find a dish each from a cooking tradition that’s new to you. Read any background notes, then tell each other what you’d most like to try.",
-          "wishTitle": "Learn about another cooking tradition",
-          "planTitle": "Two stories from a cookbook",
+          "title": "One live concert, two sofas",
+          "description": "Find a free official concert stream you both want to hear. Get cosy where you each are and tune in at the same time.",
+          "wishTitle": "Stream a live concert together",
+          "planTitle": "Concert on two sofas",
           "prerequisites": [
-            "A cookbook with background notes that you own or borrowed."
+            "An official stream both of you can play. Agree on 30 minutes of music."
           ]
         }
       }
@@ -2461,27 +2461,27 @@
     },
     {
       "id": "eimir-date-090",
-      "minutes": 30,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "culture",
       "copy": {
         "de": {
-          "title": "Ein Instrument, zwei Stimmen",
-          "description": "Hört zwei kurze Stücke für dasselbe Instrument. Achtet darauf, wie unterschiedlich laut, schnell oder rau es klingen kann, und nennt eure liebste Stelle.",
-          "wishTitle": "Ein Instrument genauer hören",
-          "planTitle": "Zwei Stücke für ein Instrument",
+          "title": "Karaoke mit eurem schwierigsten Refrain",
+          "description": "Wählt ein Lied, bei dem beide mitsingen würden. Singt den Refrain zusammen, auch wenn euch nur die Hälfte einfällt. Wer sich versingt, macht einfach weiter.",
+          "wishTitle": "Zusammen Karaoke singen",
+          "planTitle": "Karaoke zu zweit",
           "prerequisites": [
-            "Zwei schon verfügbare Aufnahmen desselben Instruments."
+            "Ein vorhandener oder frei verfügbarer legaler Musiktitel. Kein Mikrofon nötig."
           ]
         },
         "en": {
-          "title": "One instrument, two voices",
-          "description": "Listen to two short pieces for the same instrument. Notice how loud, fast or rough it can sound, then each pick a favorite moment.",
-          "wishTitle": "Listen more closely to an instrument",
-          "planTitle": "Two pieces for one instrument",
+          "title": "Karaoke with your hardest chorus",
+          "description": "Choose a song you would both sing along to. Sing the chorus together, even if you only remember half. Whoever slips up just carries on.",
+          "wishTitle": "Sing karaoke together",
+          "planTitle": "Karaoke for two",
           "prerequisites": [
-            "Two recordings for the same instrument that you can already access."
+            "A song you have or a freely available legal track. No microphone needed."
           ]
         }
       }
@@ -2623,54 +2623,54 @@
     },
     {
       "id": "eimir-date-096",
-      "minutes": 35,
+      "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "culture",
       "copy": {
         "de": {
-          "title": "Was die Fassade verrät",
-          "description": "Betrachtet zwei öffentliche Fassaden von der gegenüberliegenden Seite. Sucht an jeder eine Form, die mehrfach vorkommt, und überlegt, wozu sie gedacht ist.",
-          "wishTitle": "Hausfassaden gemeinsam lesen",
-          "planTitle": "Zwei Fassaden im Vergleich",
+          "title": "Ein Hörspaziergang durch die Geschichte",
+          "description": "Wählt einen kurzen offiziellen Audioweg über einen Ort in eurer Nähe. Hört an eurem liebsten Halt noch ein Stück weiter, wenn ihr wissen wollt, wie es dort früher aussah.",
+          "wishTitle": "Einen Hörspaziergang machen",
+          "planTitle": "Hörspaziergang",
           "prerequisites": [
-            "Zwei nahe Fassaden und sicherer öffentlicher Blickpunkt."
+            "Kostenloser Audioweg mit kurzer frei zugänglicher Route. Vorab laden, falls dort kein Empfang ist."
           ]
         },
         "en": {
-          "title": "What the façades reveal",
-          "description": "Look at two building fronts from across the street. On each, find one shape that repeats and talk about what purpose it might serve.",
-          "wishTitle": "Read building façades together",
-          "planTitle": "Compare two façades",
+          "title": "An audio walk through history",
+          "description": "Choose a short official audio walk about a place near you. At your favourite stop, listen a little longer if you want to know how it used to look.",
+          "wishTitle": "Take an audio walk",
+          "planTitle": "Audio walk",
           "prerequisites": [
-            "Two buildings close together and safe public places to view them from."
+            "A free audio walk on a short, freely accessible route. Download it first if there is no signal."
           ]
         }
       }
     },
     {
       "id": "eimir-date-097",
-      "minutes": 35,
-      "budgetEurForTwo": 0,
+      "minutes": 40,
+      "budgetEurForTwo": 10,
       "placeType": "out",
       "category": "culture",
       "copy": {
         "de": {
-          "title": "Zwei Platten am Hörplatz",
-          "description": "Sucht im Plattenladen je eine Aufnahme, die ihr nicht kennt. Hört an der Station kurz hinein und entscheidet, welche ihr später ganz hören möchtet.",
-          "wishTitle": "Neue Musik im Plattenladen hören",
-          "planTitle": "Zwei Funde vom Plattenregal",
+          "title": "Die Platte mit dem seltsamen Cover",
+          "description": "Sucht in einem Secondhandladen oder auf einem Plattenmarkt die Platte, deren Cover euch am neugierigsten macht. Hört später hinein, wenn ihr die Musik legal findet.",
+          "wishTitle": "Nach Platten mit seltsamem Cover stöbern",
+          "planTitle": "Plattenstöbern",
           "prerequisites": [
-            "Plattenladen mit frei nutzbarer Hörstation; kein Kauf nötig."
+            "Laden oder Markt mit freiem Zugang. Bis zu 10 € nur bei einem Spontankauf. Ein Abspielgerät ist dafür sinnvoll."
           ]
         },
         "en": {
-          "title": "Two records at the listening station",
-          "description": "Each choose a recording you don’t know. Play a little at the listening station and decide which one you’d like to hear all the way through later.",
-          "wishTitle": "Hear something new at a record shop",
-          "planTitle": "Two finds from the record rack",
+          "title": "The record with the strange cover",
+          "description": "In a second-hand shop or at a record fair, look for the record whose cover makes you most curious. Listen to it later if you can find the music legally.",
+          "wishTitle": "Browse for odd record covers",
+          "planTitle": "Record browsing",
           "prerequisites": [
-            "A record shop with a free listening station and no purchase required."
+            "A shop or fair open to browse. Up to €10 only for an impulse buy. A player helps."
           ]
         }
       }
@@ -2731,27 +2731,27 @@
     },
     {
       "id": "eimir-date-100",
-      "minutes": 30,
+      "minutes": 50,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "culture",
       "copy": {
         "de": {
-          "title": "Ein Denkmal von der Rückseite",
-          "description": "Geht um ein öffentliches Denkmal herum. Schaut erst von hinten, lest dann die Inschrift und sagt, welches Detail ihr nach dem Lesen anders seht.",
-          "wishTitle": "Ein Denkmal genauer anschauen",
-          "planTitle": "Zwei Blickwinkel auf ein Denkmal",
+          "title": "Zu zweit zu einer Lesung",
+          "description": "Sucht euch eine kostenlose kurze Lesung zu einem Thema aus, das euch beide neugierig macht. Nehmt euch danach ein paar Minuten, um noch zusammen zu bleiben.",
+          "wishTitle": "Zusammen zu einer Lesung gehen",
+          "planTitle": "Lesung zu zweit",
           "prerequisites": [
-            "Frei zugängliches Denkmal mit lesbarer Inschrift und sicherem Weg herum."
+            "Zugängliche Lesung mit freiem Eintritt. Länge, Sitzplätze und mögliche Anmeldung vorab prüfen."
           ]
         },
         "en": {
-          "title": "A monument from behind",
-          "description": "Walk around a public monument. Look at it from the back first, then read the inscription and say which detail you see differently afterward.",
-          "wishTitle": "Take a closer look at a monument",
-          "planTitle": "Two views of the same monument",
+          "title": "Off to a reading together",
+          "description": "Choose a short free reading on a topic you are both curious about. Take a few minutes afterwards to stay together a little longer.",
+          "wishTitle": "Go to a reading together",
+          "planTitle": "Reading for two",
           "prerequisites": [
-            "A public monument with a readable inscription and a safe way around it."
+            "An accessible reading with free entry. Check length, seating and any booking first."
           ]
         }
       }
@@ -2839,27 +2839,27 @@
     },
     {
       "id": "eimir-date-104",
-      "minutes": 25,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "movement",
       "copy": {
         "de": {
-          "title": "Vier Karten, vier Richtungen",
-          "description": "Legt vier Papierkarten als Richtungszeichen auf einen Tisch. Eine Person zeigt auf eine Karte, die andere macht einen kleinen Schritt in die Richtung. Wechselt nach fünf Zeichen.",
-          "wishTitle": "Ein Richtungsduett ausprobieren",
-          "planTitle": "Schritte nach Papierzeichen",
+          "title": "Wohnzimmerbowling",
+          "description": "Stellt leere Plastikflaschen auf und rollt einen weichen Ball darauf zu. Macht es enger oder leichter, bis ihr beide Treffer habt, über die ihr euch freut.",
+          "wishTitle": "Wohnzimmerbowling spielen",
+          "planTitle": "Wohnzimmerbowling",
           "prerequisites": [
-            "Rutschfester freier Boden; im Sitzen mit Handbewegungen ebenso spielbar."
+            "Leere Plastikflaschen, ein weicher Ball und freie Rollbahn ohne Zerbrechliches."
           ]
         },
         "en": {
-          "title": "Directions in a few steps",
-          "description": "Set four direction cards on a table. One of you points to a card and the other takes a little step that way. Switch after five signals.",
-          "wishTitle": "Try a direction duet",
-          "planTitle": "Steps to paper signals",
+          "title": "Living room bowling",
+          "description": "Set up empty plastic bottles and roll a soft ball at them. Make it tighter or easier until you both get hits you are happy about.",
+          "wishTitle": "Play living room bowling",
+          "planTitle": "Living room bowling",
           "prerequisites": [
-            "A clear floor with good grip. You can also play seated with hand movements."
+            "Empty plastic bottles, a soft ball and a clear lane with nothing fragile."
           ]
         }
       }
@@ -2893,54 +2893,54 @@
     },
     {
       "id": "eimir-date-106",
-      "minutes": 30,
+      "minutes": 25,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "movement",
       "copy": {
         "de": {
-          "title": "Drei Stationen im Zimmer",
-          "description": "Wählt drei leichte Aufgaben, etwa einen Stuhl berühren, über eine Linie steigen und einen Gegenstand hochheben. Probiert die Runde erst einzeln, dann gleichzeitig.",
-          "wishTitle": "Einen kleinen Bewegungsparcours machen",
-          "planTitle": "Unser Drei-Stationen-Parcours",
+          "title": "Unser erster gemeinsamer Tanzschritt",
+          "description": "Sucht euch einen einfachen Schritt aus, den ihr beide noch nicht kennt. Lernt ihn langsam mit einer kurzen Anleitung und probiert ihn einmal zur Musik.",
+          "wishTitle": "Einen Tanzschritt lernen",
+          "planTitle": "Unser Tanzschritt",
           "prerequisites": [
-            "Freie Strecke ohne Stolperstellen; Platz für beide oder Seitentausch statt gleichzeitig."
+            "Kurze frei zugängliche Anleitung und Platz für zwei. Nur Schritte im eigenen Wohlfühltempo."
           ]
         },
         "en": {
-          "title": "Three stations in one room",
-          "description": "Pick three easy tasks, such as touching a chair, stepping over a line and picking up an object. Try the circuit one at a time, then together.",
-          "wishTitle": "Make a small movement circuit",
-          "planTitle": "Our three-station circuit",
+          "title": "Your first dance step together",
+          "description": "Pick a simple step neither of you knows yet. Learn it slowly with a short tutorial and try it once to music.",
+          "wishTitle": "Learn a dance step together",
+          "planTitle": "Our dance step",
           "prerequisites": [
-            "A clear route without trip hazards. Leave space for both or swap sides instead of moving at once."
+            "A short, freely available tutorial and room for two. Only steps at your own comfortable pace."
           ]
         }
       }
     },
     {
       "id": "eimir-date-107",
-      "minutes": 20,
-      "budgetEurForTwo": 0,
+      "minutes": 15,
+      "budgetEurForTwo": 3,
       "placeType": "home",
       "category": "movement",
       "copy": {
         "de": {
-          "title": "Eine Minute im Gleichgewicht",
-          "description": "Probiert nebeneinander zwei kurze Standvarianten, etwa Fußspitze an Ferse oder ein leicht gehobener Fuß. Vergleicht, was euch mit Blick auf einen festen Punkt leichter fällt.",
-          "wishTitle": "Gemeinsam das Gleichgewicht üben",
-          "planTitle": "Kleine Balanceübungen zu zweit",
+          "title": "Ballonvolley im Sitzen",
+          "description": "Klatscht einen Luftballon sanft hin und her, auch im Sitzen. Versucht gemeinsam, dass er lange in der Luft bleibt. Nehmt ihn runter, wenn ihr genug habt.",
+          "wishTitle": "Ballonvolley spielen",
+          "planTitle": "Ballonvolley",
           "prerequisites": [
-            "Fester Boden und stabile Stütze in Griffweite; bei Bedarf abstützen oder im Sitzen üben."
+            "Luftballon, freier Bereich und keine Unverträglichkeit gegenüber dem Material."
           ]
         },
         "en": {
-          "title": "A minute of balance",
-          "description": "Try two short stances side by side, such as heel to toe or lifting one foot a little. See what feels easier when you focus on a fixed point.",
-          "wishTitle": "Practice balance together",
-          "planTitle": "A little balance practice for two",
+          "title": "Seated balloon volley",
+          "description": "Tap a balloon gently back and forth, sitting down if you like. Try together to keep it in the air for a long time. Bring it down when you have had enough.",
+          "wishTitle": "Play balloon volley",
+          "planTitle": "Balloon volley",
           "prerequisites": [
-            "Firm floor and sturdy support within reach. Hold on or try seated movements if preferred."
+            "A balloon, a clear area and no intolerance to the material."
           ]
         }
       }
@@ -2950,24 +2950,24 @@
       "minutes": 25,
       "budgetEurForTwo": 0,
       "placeType": "home",
-      "category": "movement",
+      "category": "play",
       "copy": {
         "de": {
-          "title": "Handtuchball am Boden",
-          "description": "Rollt einen Ball aus einem kleinen Handtuch. Setzt euch so, dass ihr ihn einander mit den Füßen zuschieben könnt. Legt nach ein paar Pässen eine breite Ziellinie fest.",
-          "wishTitle": "Ein Ballspiel im Sitzen ausprobieren",
-          "planTitle": "Handtuchball mit Fußpässen",
+          "title": "Ein Rätsel, das ihr zusammen knackt",
+          "description": "Nehmt ein kurzes Logik- oder Krimirätsel. Lest abwechselnd die Hinweise vor und denkt gemeinsam laut darüber nach. Die Auflösung darf euch am Ende überraschen.",
+          "wishTitle": "Zusammen ein Rätsel knacken",
+          "planTitle": "Rätselrunde",
           "prerequisites": [
-            "Kleines Handtuch, zwei standfeste Stühle und glatter Boden."
+            "Ein schon verfügbares oder frei lesbares Rätsel für zwei mit Auflösung. Auch per Anruf machbar."
           ]
         },
         "en": {
-          "title": "Towel ball on the floor",
-          "description": "Roll a small towel into a ball. Sit facing each other and pass it back and forth with your feet. After a few passes, mark a wide goal line.",
-          "wishTitle": "Try a seated ball game",
-          "planTitle": "Towel ball foot passes",
+          "title": "A puzzle you crack together",
+          "description": "Take a short logic or crime puzzle. Read the clues aloud in turns and think it through out loud together. The solution may surprise you in the end.",
+          "wishTitle": "Crack a puzzle together",
+          "planTitle": "Puzzle round",
           "prerequisites": [
-            "A small towel, two sturdy chairs and a smooth floor."
+            "A puzzle for two with a solution, one you have or can read freely. Works on a call too."
           ]
         }
       }
@@ -2997,27 +2997,27 @@
     },
     {
       "id": "eimir-date-110",
-      "minutes": 25,
+      "minutes": 30,
       "budgetEurForTwo": 0,
       "placeType": "home",
-      "category": "movement",
+      "category": "creative",
       "copy": {
         "de": {
-          "title": "Luftzeichnen in groß",
-          "description": "Zeichnet abwechselnd mit dem ganzen Arm einen großen Buchstaben in die Luft. Erratet ihn und setzt die Buchstaben am Ende zu einem Wort zusammen.",
-          "wishTitle": "Große Bewegungen spielerisch ausprobieren",
-          "planTitle": "Ein Wort aus Luftbuchstaben",
+          "title": "Eine kleine Faltbox für einen Lieblingsfund",
+          "description": "Faltet zusammen eine Schachtel aus einem Blatt. Legt etwas Kleines hinein, das eine Geschichte von euch hat, und gebt der Schachtel einen Platz.",
+          "wishTitle": "Eine Faltbox für einen Lieblingsfund falten",
+          "planTitle": "Faltbox",
           "prerequisites": [
-            "Armlänge Platz zu beiden Seiten; im Sitzen oder Stehen möglich."
+            "Festes Papier und eine frei verfügbare Faltanleitung. Ein vorhandener Gegenstand genügt."
           ]
         },
         "en": {
-          "title": "Big letters in the air",
-          "description": "Take turns tracing a big letter in the air with your arm. Guess each letter, then put them together into a word.",
-          "wishTitle": "Play with big movements together",
-          "planTitle": "A word made of air letters",
+          "title": "A little folded box for a favourite find",
+          "description": "Fold a box from one sheet together. Put something small inside that has a story of yours, and give the box a place.",
+          "wishTitle": "Fold a box for a favourite find",
+          "planTitle": "Folded box",
           "prerequisites": [
-            "An arm’s length of space on both sides. Works seated or standing."
+            "Sturdy paper and freely available folding instructions. Any small object will do."
           ]
         }
       }
@@ -3132,27 +3132,27 @@
     },
     {
       "id": "eimir-date-115",
-      "minutes": 30,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "movement",
       "copy": {
         "de": {
-          "title": "Eine Treppe, viele Pausen",
-          "description": "Sucht eine kurze öffentliche Treppe. Geht einen Abschnitt im angenehmsten Tempo, pausiert und nehmt danach einen zweiten. Der Handlauf ist willkommen.",
-          "wishTitle": "Eine kleine Treppenrunde machen",
-          "planTitle": "Treppenrunde im eigenen Tempo",
+          "title": "Ein paar Tore zu zweit",
+          "description": "Sucht ein freies Tor oder stellt zwei eigene Markierungen auf einer erlaubten Fläche auf. Einer passt zu, der andere schießt. Tauscht, wenn ihr wollt.",
+          "wishTitle": "Ein paar Tore schießen",
+          "planTitle": "Tore zu zweit",
           "prerequisites": [
-            "Breite Treppe mit Handlauf ohne Gedränge; bei Bedarf durch eine flache Rampe ersetzen."
+            "Ein Ball und eine freie Fläche außerhalb von Verkehr und Laufwegen."
           ]
         },
         "en": {
-          "title": "One staircase, plenty of breaks",
-          "description": "Find a short public staircase. Do one section at a comfortable pace, rest, then try a second. Use the handrail if you like.",
-          "wishTitle": "Take a short staircase outing",
-          "planTitle": "Stairs at our own pace",
+          "title": "A few goals for two",
+          "description": "Find a free goal or set up two markers of your own in a permitted space. One passes, the other shoots. Swap when you like.",
+          "wishTitle": "Shoot a few goals",
+          "planTitle": "Goals for two",
           "prerequisites": [
-            "Wide stairs with a handrail and no crowd. A gentle ramp also works."
+            "A ball and an open space away from traffic and footpaths."
           ]
         }
       }
@@ -3267,27 +3267,27 @@
     },
     {
       "id": "eimir-date-120",
-      "minutes": 35,
+      "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "movement",
       "copy": {
         "de": {
-          "title": "Drei Pässe, ein Schritt",
-          "description": "Beginnt mit kurzen, weichen Würfen auf einer freien Wiese. Geht nach drei sicheren Pässen einen Schritt auseinander und bleibt bei dem Abstand, der Spaß macht.",
-          "wishTitle": "Draußen eine Frisbee werfen",
-          "planTitle": "Frisbee-Pässe zu zweit",
+          "title": "Zwei Bahnen Discgolf für den Anfang",
+          "description": "Sucht einen frei nutzbaren Discgolfkurs. Spielt auf kurzen Bahnen ein paar Würfe und freut euch gemeinsam, wenn eine Scheibe nah am Korb landet.",
+          "wishTitle": "Discgolf ausprobieren",
+          "planTitle": "Discgolf",
           "prerequisites": [
-            "Eigene weiche Wurfscheibe und freie Wiese abseits anderer Menschen."
+            "Öffentlich nutzbarer Platz, kurze Bahnen und eigene Scheibe. Vor jedem Wurf freie Bahn prüfen."
           ]
         },
         "en": {
-          "title": "Three passes, one step",
-          "description": "Start with short, gentle throws in an open field. After three clean passes, take a step apart. Stick with the distance that’s still fun.",
-          "wishTitle": "Throw a flying disc outside",
-          "planTitle": "Flying disc passes for two",
+          "title": "Two holes of disc golf to start",
+          "description": "Find a disc golf course that is free to use. Play a few throws on short holes and celebrate together when a disc lands close to the basket.",
+          "wishTitle": "Try disc golf",
+          "planTitle": "Disc golf",
           "prerequisites": [
-            "Your own soft flying disc and a clear field away from other people."
+            "A publicly usable course, short holes and your own disc. Check the lane is clear before every throw."
           ]
         }
       }
@@ -3402,27 +3402,27 @@
     },
     {
       "id": "eimir-date-125",
-      "minutes": 25,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "relaxation",
       "copy": {
         "de": {
-          "title": "Das Zimmer wird leiser",
-          "description": "Dimmt eine Lampe und räumt nur weg, was euch direkt im Blick stört. Wählt danach einen Platz, von dem aus der Raum für beide einladend aussieht.",
-          "wishTitle": "Einen ruhigen Platz zuhause einrichten",
-          "planTitle": "Kleine Lichtpause",
+          "title": "Aufwärmen nach dem Heimkommen",
+          "description": "Holt eine Decke oder einen warmen Pulli und setzt euch nach dem Heimkommen dicht zusammen, wenn euch danach ist. Die Jacken bleiben einfach da, wo ihr sie abgelegt habt.",
+          "wishTitle": "Uns nach dem Heimkommen aufwärmen",
+          "planTitle": "Aufwärmen",
           "prerequisites": [
-            "Eine vorhandene sanfte Lichtquelle; genug Licht für sichere Wege lassen."
+            "Eine bequeme Sitzgelegenheit. Nähe ist freiwillig, nebeneinander sitzen reicht."
           ]
         },
         "en": {
-          "title": "Make the room quieter",
-          "description": "Use a softer light and clear away only what’s distracting right in front of you. Then pick a place to sit where the room feels inviting for both of you.",
-          "wishTitle": "Make a quiet spot at home",
-          "planTitle": "A softer-light break",
+          "title": "Warming up after coming home",
+          "description": "Get a blanket or a warm jumper and sit close together after coming home, if you feel like it. The jackets just stay where you dropped them.",
+          "wishTitle": "Warm up together after coming home",
+          "planTitle": "Warming up",
           "prerequisites": [
-            "A soft light you already have. Keep paths bright enough to move safely."
+            "A comfortable seat. Closeness is optional; sitting next to each other is enough."
           ]
         }
       }
@@ -3456,51 +3456,55 @@
     },
     {
       "id": "eimir-date-127",
-      "minutes": 25,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "relaxation",
       "copy": {
         "de": {
-          "title": "Zwei Stoffe zum Einkuscheln",
-          "description": "Holt zwei Stoffe, etwa eine Decke und einen weichen Pulli. Probiert sie auf dem Schoß oder an den Schultern aus und richtet euch den bequemeren Platz ein.",
-          "wishTitle": "Es sich zuhause nebeneinander bequem machen",
-          "planTitle": "Sofapause mit weichen Stoffen",
+          "title": "Lies mir noch eine Seite vor",
+          "description": "Sucht eine kurze Stelle aus etwas, das ihr gern lest. Eine Person liest der anderen vor. Wer zuhört, muss dazu nichts sagen und darf einfach gemütlich liegen bleiben.",
+          "wishTitle": "Einander vorlesen",
+          "planTitle": "Vorleserunde",
           "prerequisites": [
-            "Zwei vertraute Stoffe und ein bequemer Sitzplatz."
+            "Ein eigener oder frei verfügbarer Text. Vorlesen geht auch per Anruf."
           ]
         },
         "en": {
-          "title": "Two soft things to get cozy with",
-          "description": "Bring two textures, such as a blanket and a soft sweater. Try them on your lap or shoulders and get settled with whichever feels nicer.",
-          "wishTitle": "Get comfortable next to each other at home",
-          "planTitle": "A sofa break with soft fabrics",
+          "title": "Read me one more page",
+          "description": "Pick a short passage from something you like reading. One person reads it to the other. The listener need not say anything and may just lie there comfortably.",
+          "wishTitle": "Read aloud to each other",
+          "planTitle": "Reading aloud",
           "prerequisites": [
-            "Two familiar fabrics and a comfortable place to sit."
+            "A text of your own or one freely available. Reading aloud works on a call too."
           ]
         }
       }
     },
     {
       "id": "eimir-date-128",
-      "minutes": 15,
+      "minutes": 25,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "relaxation",
       "copy": {
         "de": {
-          "title": "Drei ruhige Atemzüge",
-          "description": "Setzt euch bequem hin und nehmt drei Atemzüge in eurem eigenen Rhythmus wahr. Bleibt dann noch einen Moment bei demselben Fensterblick oder Lichtpunkt sitzen.",
-          "wishTitle": "Einen ruhigen Moment miteinander teilen",
-          "planTitle": "Drei Atemzüge und ein Blick",
-          "prerequisites": []
+          "title": "Ein Album von Anfang an",
+          "description": "Legt ein Album auf, das einer von euch schon lange gern hört. Macht es euch bequem und bleibt bei den ersten Liedern, solange es sich für beide gut anfühlt.",
+          "wishTitle": "Ein Album von Anfang an hören",
+          "planTitle": "Album von Anfang an",
+          "prerequisites": [
+            "Ein Album, das ihr bereits legal hören könnt. Lautstärke zusammen wählen."
+          ]
         },
         "en": {
-          "title": "Three easy breaths",
-          "description": "Sit comfortably and notice three breaths at your own pace. Stay another moment and share the same view from the window or the same spot of light.",
-          "wishTitle": "Share a quiet moment",
-          "planTitle": "Three breaths and one view",
-          "prerequisites": []
+          "title": "An album from the start",
+          "description": "Put on an album one of you has long loved. Get comfortable and stay with the first songs as long as it feels good for you both.",
+          "wishTitle": "Listen to an album from the start",
+          "planTitle": "Album from the start",
+          "prerequisites": [
+            "An album you can already listen to legally. Choose the volume together."
+          ]
         }
       }
     },
@@ -3560,27 +3564,27 @@
     },
     {
       "id": "eimir-date-131",
-      "minutes": 30,
-      "budgetEurForTwo": 0,
+      "minutes": 50,
+      "budgetEurForTwo": 18,
       "placeType": "out",
       "category": "relaxation",
       "copy": {
         "de": {
-          "title": "Eine Bank mit Rückendeckung",
-          "description": "Sucht eine Bank mit Rückenlehne und setzt euch nebeneinander. Lehnt euch an und schaut eine Weile in dieselbe Richtung, ohne etwas Bestimmtes suchen zu müssen.",
-          "wishTitle": "Draußen eine Sitzpause teilen",
-          "planTitle": "Bankpause zu zweit",
+          "title": "Eine kurze Fahrt aufs Wasser",
+          "description": "Nehmt eine kurze öffentliche Fähre, wenn eure Strecke es hergibt. Sucht euch einen Platz mit Blick nach draußen und lasst das Ufer eine Weile vorbeiziehen.",
+          "wishTitle": "Eine kurze Fährfahrt machen",
+          "planTitle": "Fährfahrt",
           "prerequisites": [
-            "Ruhige, öffentliche Bank mit Lehne."
+            "Kurze Fährstrecke mit Rückfahrt im Zeitfenster. Barrierefreiheit und Gesamtpreis für zwei vorab prüfen."
           ]
         },
         "en": {
-          "title": "A bench to lean back on",
-          "description": "Find a bench with a backrest and sit side by side. Lean back and look in the same direction for a while, with nothing in particular to look for.",
-          "wishTitle": "Share a sitting break outdoors",
-          "planTitle": "A bench break for two",
+          "title": "A short trip on the water",
+          "description": "Take a short public ferry if your route allows it. Find a seat with a view outside and let the shore drift by for a while.",
+          "wishTitle": "Take a short ferry ride",
+          "planTitle": "Ferry ride",
           "prerequisites": [
-            "A quiet public bench with a backrest."
+            "A short ferry route with a return trip in the time window. Check accessibility and the total for two first."
           ]
         }
       }
@@ -3695,27 +3699,27 @@
     },
     {
       "id": "eimir-date-136",
-      "minutes": 25,
-      "budgetEurForTwo": 0,
+      "minutes": 30,
+      "budgetEurForTwo": 7,
       "placeType": "out",
-      "category": "relaxation",
+      "category": "play",
       "copy": {
         "de": {
-          "title": "Zwei Linien im Sand",
-          "description": "Setzt euch nebeneinander an einen sandigen Platz. Zieht mit einem Finger zwei langsame Linien, lasst sie sich irgendwo treffen und streicht den Sand wieder glatt.",
-          "wishTitle": "Eine kleine Sandpause zu zweit machen",
-          "planTitle": "Zwei Linien im Sand ziehen",
+          "title": "Riesenseifenblasen zu zweit",
+          "description": "Probiert auf einer freien Wiese große Seifenblasen aus. Eine Person zieht die Blase, die andere läuft mit oder schaut, wie weit sie es schafft. Danach tauscht ihr.",
+          "wishTitle": "Riesenseifenblasen machen",
+          "planTitle": "Riesenseifenblasen",
           "prerequisites": [
-            "Frei zugänglicher Sandplatz, an dem ihr sitzen dürft; saubere Stelle abseits von Laufwegen."
+            "Seifenblasenlösung und großer Ring, freie erlaubte Fläche abseits von Wegen und bei wenig Wind."
           ]
         },
         "en": {
-          "title": "Two lines in the sand",
-          "description": "Sit side by side on a sandy spot. Draw two slow lines with your fingers, let the lines meet somewhere, then smooth the sand flat again.",
-          "wishTitle": "Take a small break in the sand together",
-          "planTitle": "Draw two lines in the sand",
+          "title": "Giant bubbles for two",
+          "description": "Try big bubbles on an open meadow. One person draws the bubble, the other runs along or watches how far it gets. Then swap.",
+          "wishTitle": "Make giant bubbles",
+          "planTitle": "Giant bubbles",
           "prerequisites": [
-            "A clean, free sandy spot where sitting is allowed, away from foot traffic."
+            "Bubble mix and a large wand, an open permitted space away from paths and little wind."
           ]
         }
       }
@@ -3749,27 +3753,27 @@
     },
     {
       "id": "eimir-date-138",
-      "minutes": 30,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "relaxation",
       "copy": {
         "de": {
-          "title": "Für die leisere Seite des Platzes",
-          "description": "Setzt euch zuerst an die offene Seite eines Platzes und dann, wenn möglich, hinter eine Mauer oder Hecke. Bleibt dort, wo ihr euch besser entspannen könnt.",
-          "wishTitle": "Einen stillen Sitzplatz im Viertel finden",
-          "planTitle": "Zwei Sitzplätze, eine Ruhepause",
+          "title": "Unter den Lichterketten",
+          "description": "Geht in der Dämmerung an einen nahen Ort, an dem heute Lichter hängen. Bleibt stehen, wo es euch am besten gefällt, und nehmt euch Zeit für den Anblick.",
+          "wishTitle": "Unter Lichterketten spazieren",
+          "planTitle": "Lichterglanz",
           "prerequisites": [
-            "Zwei öffentliche Sitze nah beieinander, einer etwas abgeschirmt."
+            "Naher, frei zugänglicher Ort mit Beleuchtung. Bei starkem Andrang einen anderen Platz suchen."
           ]
         },
         "en": {
-          "title": "Find the quieter side of the square",
-          "description": "Sit first on the open side of a square, then behind a wall or hedge if you can. Stay on whichever side makes it easier to unwind.",
-          "wishTitle": "Find a quiet place to sit in the neighborhood",
-          "planTitle": "Two seats, one quiet break",
+          "title": "Under the fairy lights",
+          "description": "At dusk, go to a nearby place where lights are hung today. Stop where you like it best and take your time to look.",
+          "wishTitle": "Walk under the fairy lights",
+          "planTitle": "Fairy lights",
           "prerequisites": [
-            "Two public seats close together, with one a little sheltered."
+            "A nearby, freely accessible place with lights. Find another spot if it gets crowded."
           ]
         }
       }
@@ -3803,27 +3807,27 @@
     },
     {
       "id": "eimir-date-140",
-      "minutes": 30,
+      "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "relaxation",
       "copy": {
         "de": {
-          "title": "Die Geräusche kommen von selbst",
-          "description": "Haltet an einem ruhigen, öffentlichen Platz inne. Hört erst auf das nächste Geräusch und dann auf ein weiter entferntes. Teilt danach nur das, was schön zu hören war.",
-          "wishTitle": "Draußen zusammen leise zuhören",
-          "planTitle": "Kleine Hörpause unterwegs",
+          "title": "Dabeisitzen am Lagerfeuer",
+          "description": "Wenn es in eurer Nähe ein offenes Lagerfeuer gibt, setzt euch eine Weile dazu. Ihr könnt einfach schauen und einander erzählen, woran euch das Feuer erinnert.",
+          "wishTitle": "Am Lagerfeuer sitzen",
+          "planTitle": "Lagerfeuer",
           "prerequisites": [
-            "Ruhiger, verkehrsarmer Ort zum Sitzen oder Stehen."
+            "Organisierter Termin mit freiem Zugang und sicheren Sitzplätzen außerhalb des Rauchzugs."
           ]
         },
         "en": {
-          "title": "Let the sounds come to you",
-          "description": "Pause in a quiet public spot. Listen for a sound nearby and then one farther away. Share only what was pleasant to hear.",
-          "wishTitle": "Listen quietly together outdoors",
-          "planTitle": "A quiet listening break",
+          "title": "Sitting by the campfire",
+          "description": "If there is an open campfire near you, sit with it for a while. You can just watch and tell each other what the fire reminds you of.",
+          "wishTitle": "Sit by a campfire",
+          "planTitle": "Campfire",
           "prerequisites": [
-            "A calm place with little traffic where you can sit or stand."
+            "An organised event with free access and safe seats out of the smoke."
           ]
         }
       }
@@ -3857,24 +3861,28 @@
     },
     {
       "id": "eimir-date-142",
-      "minutes": 20,
+      "minutes": 15,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "connection",
       "copy": {
         "de": {
-          "title": "Das ist mir heute an dir aufgefallen",
-          "description": "Erzählt einander, welche kleine Geste der anderen Person euch zuletzt gutgetan hat. Sagt so konkret wie möglich, was ihr daran gemocht habt.",
-          "wishTitle": "Einander eine schöne Beobachtung sagen",
-          "planTitle": "Zwei schöne Beobachtungen vom Tag",
-          "prerequisites": []
+          "title": "Die erste gute Nachricht gehört dir",
+          "description": "Hebt euch heute eine kleine gute Nachricht füreinander auf. Erzählt sie euch beim Wiedersehen oder am Telefon und gebt euch Zeit, zusammen ein bisschen froh darüber zu sein.",
+          "wishTitle": "Uns eine gute Nachricht aufheben",
+          "planTitle": "Gute Nachricht",
+          "prerequisites": [
+            "Eine echte Kleinigkeit genügt. Auch als kurze Sprachnachricht möglich."
+          ]
         },
         "en": {
-          "title": "One thing I noticed about you today",
-          "description": "Tell each other about one small thing the other person did recently that made you feel good. Be specific about what you appreciated.",
-          "wishTitle": "Tell each other something lovely we noticed",
-          "planTitle": "Two good things we noticed today",
-          "prerequisites": []
+          "title": "The first good news is yours",
+          "description": "Save a small piece of good news for each other today. Tell it when you see each other or on the phone, and take time to be glad about it together.",
+          "wishTitle": "Save good news for each other",
+          "planTitle": "Good news",
+          "prerequisites": [
+            "A real little thing is enough. Works as a short voice message too."
+          ]
         }
       }
     },
@@ -3913,18 +3921,22 @@
       "category": "connection",
       "copy": {
         "de": {
-          "title": "So klingt ein freier Morgen",
-          "description": "Beschreibt einander einen idealen freien Morgen in drei Sätzen. Findet die Stelle, an der sich eure Vorstellungen treffen, und merkt sie euch.",
-          "wishTitle": "Herausfinden, was für uns ein schöner freier Morgen ist",
-          "planTitle": "Drei Sätze über unseren freien Morgen",
-          "prerequisites": []
+          "title": "Was wollten wir schon lange zusammen machen?",
+          "description": "Holt einen kleinen gemeinsamen Wunsch hervor, der immer wieder liegen bleibt. Wenn ihr beide Lust darauf habt, macht heute den ersten Teil davon, den ihr direkt anfangen könnt.",
+          "wishTitle": "Einen alten gemeinsamen Wunsch anfangen",
+          "planTitle": "Lange gewünscht",
+          "prerequisites": [
+            "Eine kurze Aktivität, die sich mit vorhandenen Dingen jetzt beginnen lässt und bei der niemand etwas zusagen muss."
+          ]
         },
         "en": {
-          "title": "What a morning off sounds like",
-          "description": "Use three sentences each to describe your ideal start to a day off. Notice where your ideas meet and remember that part.",
-          "wishTitle": "Find out what makes a good morning off for us",
-          "planTitle": "Three sentences about our morning off",
-          "prerequisites": []
+          "title": "What have we long wanted to do together?",
+          "description": "Bring out a small shared wish that keeps getting put off. If you both feel like it, do the first part of it today that you can start right away.",
+          "wishTitle": "Start an old shared wish",
+          "planTitle": "Long wished for",
+          "prerequisites": [
+            "A short activity you can start now with what you have, where no one has to commit to anything."
+          ]
         }
       }
     },
@@ -4034,24 +4046,28 @@
     },
     {
       "id": "eimir-date-149",
-      "minutes": 30,
+      "minutes": 25,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "connection",
       "copy": {
         "de": {
-          "title": "Eins von diesen Dingen behalten wir",
-          "description": "Probiert zwei kurze Begrüßungen für zuhause, etwa ein bestimmtes Lied oder einen Satz an der Tür. Wählt diejenige, die ihr gern wiederholen würdet.",
-          "wishTitle": "Ein kleines Willkommen für uns finden",
-          "planTitle": "Unser Begrüßungsritual ausprobieren",
-          "prerequisites": []
+          "title": "Schau mit mir, wofür ich mitfiebere",
+          "description": "Zeig der anderen Person einen kurzen Moment aus einem Sport oder Wettbewerb, der dich begeistert. Erzähl dabei nur das, was den Moment für dich besonders macht.",
+          "wishTitle": "Einander zeigen, wofür wir mitfiebern",
+          "planTitle": "Mitfiebern",
+          "prerequisites": [
+            "Eine legal verfügbare kurze Szene. Beim nächsten Mal kann die andere Person etwas Eigenes zeigen."
+          ]
         },
         "en": {
-          "title": "Let’s keep one of these",
-          "description": "Try two little ways to greet each other at home, such as a particular song or something to say at the door. Pick the one you’d like to do again.",
-          "wishTitle": "Find a little welcome of our own",
-          "planTitle": "Try out our hello ritual",
-          "prerequisites": []
+          "title": "Watch what I root for with me",
+          "description": "Show the other person a short moment from a sport or contest that thrills you. Only explain what makes the moment special for you.",
+          "wishTitle": "Show each other what we root for",
+          "planTitle": "Rooting together",
+          "prerequisites": [
+            "A short, legally available clip. Next time the other person can show something of their own."
+          ]
         }
       }
     },
@@ -4192,54 +4208,54 @@
     },
     {
       "id": "eimir-date-155",
-      "minutes": 25,
-      "budgetEurForTwo": 0,
-      "placeType": "out",
-      "category": "connection",
-      "copy": {
-        "de": {
-          "title": "Zwei Blicke Rücken an Rücken",
-          "description": "Setzt euch so hin, dass ihr in unterschiedliche Richtungen schaut. Beschreibt einander ein Detail, das die andere Person nicht sieht, und wechselt dann die Blickrichtung.",
-          "wishTitle": "Einander einen anderen Ausblick schenken",
-          "planTitle": "Ausblick aus zwei Richtungen",
-          "prerequisites": [
-            "Zwei Sitzplätze nah beieinander; Berührung ist nicht nötig."
-          ]
-        },
-        "en": {
-          "title": "Two views, back to back",
-          "description": "Sit facing in different directions. Describe one detail the other person can’t see, then turn around to share both views.",
-          "wishTitle": "Give each other a different view",
-          "planTitle": "A view in two directions",
-          "prerequisites": [
-            "Two nearby seats. There’s no need to touch."
-          ]
-        }
-      }
-    },
-    {
-      "id": "eimir-date-156",
       "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "connection",
       "copy": {
         "de": {
-          "title": "Zusammen etwas weitergeben",
-          "description": "Wählt je eine gute, saubere Sache, die ihr nicht mehr braucht. Bringt sie zu einem passenden öffentlichen Tauschregal und schaut, ob ihr Platz dafür findet.",
-          "wishTitle": "Gemeinsam etwas Sinnvolles weitergeben",
-          "planTitle": "Ein kurzer Weg zum Tauschregal",
+          "title": "Schick ausgehen für null Euro",
+          "description": "Zieht etwas an, worin ihr euch gut fühlt, und verabredet euch so, als würdet ihr ausgehen. Ein Getränk von zu Hause auf einer schönen Bank reicht als Ziel.",
+          "wishTitle": "Schick ausgehen für null Euro",
+          "planTitle": "Schick ausgehen",
           "prerequisites": [
-            "Offenes Tauschregal in Reichweite, das eure Gegenstände annimmt; bei Platzmangel wieder mitnehmen."
+            "Vorhandene Kleidung und Getränke. Ein öffentlicher, erreichbarer Sitzplatz in der Nähe."
           ]
         },
         "en": {
-          "title": "Pass something on together",
-          "description": "Each choose one clean, useful thing you no longer need. Take them to a suitable community swap shelf and see if there’s room for them.",
-          "wishTitle": "Pass on something useful together",
-          "planTitle": "A short trip to the swap shelf",
+          "title": "Dressing up to go out for nothing",
+          "description": "Put on something you feel good in and meet as if you were going out. A drink from home on a nice bench is destination enough.",
+          "wishTitle": "Dress up and go out for free",
+          "planTitle": "Dressed-up evening",
           "prerequisites": [
-            "An open swap shelf nearby that accepts your items. Take them home if there’s no space."
+            "Clothes and drinks you have. A public, reachable place to sit nearby."
+          ]
+        }
+      }
+    },
+    {
+      "id": "eimir-date-156",
+      "minutes": 50,
+      "budgetEurForTwo": 20,
+      "placeType": "out",
+      "category": "movement",
+      "copy": {
+        "de": {
+          "title": "Eine kleine Runde auf dem Eis",
+          "description": "Wenn ihr beide Lust auf Schlittschuhlaufen habt, dreht bei ruhiger Auslastung ein paar Runden und macht zwischendurch zusammen Pause.",
+          "wishTitle": "Schlittschuh laufen gehen",
+          "planTitle": "Eislaufen",
+          "prerequisites": [
+            "Nahe Eisbahn im Zeitfenster. Gesamtpreis für Eintritt und etwaige Leihschuhe für zwei vorher prüfen."
+          ]
+        },
+        "en": {
+          "title": "A little round on the ice",
+          "description": "If you both feel like skating, do a few laps when it is quiet and take breaks together in between.",
+          "wishTitle": "Go ice skating",
+          "planTitle": "Ice skating",
+          "prerequisites": [
+            "An ice rink nearby within the time window. Check the total for entry and any skate hire for two first."
           ]
         }
       }
@@ -4279,21 +4295,21 @@
       "category": "connection",
       "copy": {
         "de": {
-          "title": "Zwei Gutscheine für Kleinigkeiten",
-          "description": "Schreibt unterwegs je eine kleine Einladung für später auf, etwa zehn Minuten Vorlesen. Tauscht die Zettel und sagt, wann die Einladung passen könnte.",
-          "wishTitle": "Einander etwas Kleines anbieten",
-          "planTitle": "Zwei Einladungen auf Papier",
+          "title": "Ein Rendezvous mit zwei Überraschungen",
+          "description": "Verabredet euch für einen kurzen Spaziergang. Jede Person bringt eine Überraschung mit, die nichts kostet, etwa eine gute Geschichte, einen Liedlink oder eine kleine Zeichnung.",
+          "wishTitle": "Ein Rendezvous mit zwei Überraschungen",
+          "planTitle": "Rendezvous mit Überraschung",
           "prerequisites": [
-            "Zettel und Stifte; kostenfreie, freiwillige Einladungen. Einlösen ist ein eigenes Date."
+            "Kurzer öffentlicher Weg oder erreichbarer Treffpunkt. Überraschungen können auch sehr klein sein."
           ]
         },
         "en": {
-          "title": "Two vouchers for little things",
-          "description": "While you’re out, each write down a small invitation for later, such as ten minutes of reading aloud. Swap notes and say when it might suit you.",
-          "wishTitle": "Offer each other something small",
-          "planTitle": "Two invitations on paper",
+          "title": "A date with two surprises",
+          "description": "Arrange a short walk. Each of you brings a surprise that costs nothing, such as a good story, a song link or a little drawing.",
+          "wishTitle": "Go on a date with two surprises",
+          "planTitle": "Surprise date",
           "prerequisites": [
-            "Paper and pens. Keep the invitations free and optional. The activity itself is for another day."
+            "A short public path or a reachable meeting point. Surprises can be very small."
           ]
         }
       }
@@ -4327,27 +4343,27 @@
     },
     {
       "id": "eimir-date-160",
-      "minutes": 25,
+      "minutes": 45,
       "budgetEurForTwo": 0,
       "placeType": "out",
-      "category": "connection",
+      "category": "discovery",
       "copy": {
         "de": {
-          "title": "Ein Zeichen für „schön hier“",
-          "description": "Findet bei einer kurzen Runde ein kleines Handzeichen für „Hier möchte ich bleiben“. Probiert es an zwei Haltepunkten aus und bleibt am schöneren noch kurz stehen.",
-          "wishTitle": "Ein gemeinsames Zeichen erfinden",
-          "planTitle": "Unser Zeichen für eine kleine Pause",
+          "title": "Eine kleine Runde übers Straßenfest",
+          "description": "Sucht euch auf einem nahen freien Straßenfest den Teil aus, auf den ihr beide Lust habt. Bleibt dort, wo es am schönsten ist, und geht, bevor es euch zu voll wird.",
+          "wishTitle": "Über ein Straßenfest bummeln",
+          "planTitle": "Straßenfest",
           "prerequisites": [
-            "Kurze öffentliche Runde mit zwei Stellen, an denen ihr gut anhalten könnt."
+            "Termin mit freiem Eintritt und erreichbarem Zugang. Geld ist nur nötig, wenn ihr etwas kaufen möchtet."
           ]
         },
         "en": {
-          "title": "A sign for “I like it here”",
-          "description": "On a short outing, invent a little hand signal for “I’d like to stay here.” Try it at two stopping points and linger a moment at the nicer one.",
-          "wishTitle": "Invent a signal of our own",
-          "planTitle": "Our sign for a little pause",
+          "title": "A little round at the street festival",
+          "description": "At a nearby free street festival, choose the part you both feel like. Stay where it is nicest, and leave before it gets too busy for you.",
+          "wishTitle": "Wander round a street festival",
+          "planTitle": "Street festival",
           "prerequisites": [
-            "A short public route with two good places to stop."
+            "An event with free entry and easy access. Money is only needed if you want to buy something."
           ]
         }
       }
@@ -4468,21 +4484,21 @@
       "category": "memories",
       "copy": {
         "de": {
-          "title": "Das Rezept mit der Randnotiz",
-          "description": "Nehmt das Rezept für ein Gericht, das ihr schon zusammen gekocht habt. Schreibt daneben, was ihr anders gemacht habt und wer damals zuerst probiert hat.",
-          "wishTitle": "Ein gemeinsames Rezept mit einer Erinnerung ergänzen",
-          "planTitle": "Unsere Randnotiz im Rezeptbuch",
+          "title": "Ein Bild aus der Zeit vor euch",
+          "description": "Zeigt euch je ein Foto aus einer Zeit, in der ihr euch noch gar nicht kanntet. Erzählt dazu etwas, das man auf dem Bild allein nie erraten würde.",
+          "wishTitle": "Uns Bilder aus der Zeit vor uns zeigen",
+          "planTitle": "Bilder von früher",
           "prerequisites": [
-            "Ein bereits vorhandenes Rezept auf Papier oder digital."
+            "Eigene Fotos, die ihr gern teilt. Auch im Anruf oder zeitversetzt möglich."
           ]
         },
         "en": {
-          "title": "The recipe with a note in the margin",
-          "description": "Find a recipe you’ve made before. Write down what you actually did differently and who took the first taste that time.",
-          "wishTitle": "Add a memory to a recipe we’ve shared",
-          "planTitle": "Our note in the recipe book",
+          "title": "A picture from before you",
+          "description": "Each show a photo from a time when you did not know each other yet. Tell something about it that nobody could guess from the picture alone.",
+          "wishTitle": "Show each other photos from before us",
+          "planTitle": "Photos from before",
           "prerequisites": [
-            "A recipe you already have, on paper or digital."
+            "Photos of your own you are happy to share. Works on a call or at different times too."
           ]
         }
       }
@@ -4516,24 +4532,28 @@
     },
     {
       "id": "eimir-date-167",
-      "minutes": 25,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "memories",
       "copy": {
         "de": {
-          "title": "Gut, dass es anders kam",
-          "description": "Erzählt einander von einem kleinen gemeinsamen Plan, der auf angenehme Weise anders lief. Jede Person sucht den Augenblick, an dem der Tag eine Wendung nahm.",
-          "wishTitle": "Über eine gute Planänderung lachen",
-          "planTitle": "Wie der Tag anders wurde",
-          "prerequisites": []
+          "title": "Eure Geschichte in sechzig Sekunden",
+          "description": "Nehmt für euch eine Minute auf, in der ihr einen gemeinsamen Moment erzählt. Lasst ruhig beide Stimmen drauf. Hört sie nach einer Weile zusammen wieder an.",
+          "wishTitle": "Unsere Geschichte in einer Minute aufnehmen",
+          "planTitle": "Unsere Minute",
+          "prerequisites": [
+            "Aufnahmegerät oder vorhandene Sprachmemo-App. Speichern und Teilen nur, wenn beide möchten."
+          ]
         },
         "en": {
-          "title": "Good thing it went differently",
-          "description": "Remember a little plan that changed for the better. Each pick the moment you think sent the day in a new direction.",
-          "wishTitle": "Laugh about a plan that changed for the better",
-          "planTitle": "How the day took a turn",
-          "prerequisites": []
+          "title": "Your story in sixty seconds",
+          "description": "Record a minute for yourselves in which you tell a shared moment. Let both voices be on it. Listen to it together again after a while.",
+          "wishTitle": "Record our story in a minute",
+          "planTitle": "Our minute",
+          "prerequisites": [
+            "A recorder or voice memo app you have. Save and share only if you both want to."
+          ]
         }
       }
     },
@@ -4701,27 +4721,27 @@
     },
     {
       "id": "eimir-date-174",
-      "minutes": 35,
-      "budgetEurForTwo": 0,
+      "minutes": 40,
+      "budgetEurForTwo": 14,
       "placeType": "out",
       "category": "memories",
       "copy": {
         "de": {
-          "title": "Die Adresse auf dem alten Ticket",
-          "description": "Nehmt ein altes Ticket von einem schönen gemeinsamen Erlebnis mit. Stellt euch vor den Eingang von damals und sucht die Stelle, an der ihr euch davor oder danach getroffen habt.",
-          "wishTitle": "An einen Ort von einem alten Ticket zurückkehren",
-          "planTitle": "Wieder vor dem alten Eingang",
+          "title": "Wie am Tisch von damals",
+          "description": "Setzt euch noch einmal in das Café, in dem ihr einen Abend oder Nachmittag gern verbracht habt. Wenn der Platz frei ist, wählt denselben Tisch und bestellt etwas Kleines.",
+          "wishTitle": "Ins Café von damals gehen",
+          "planTitle": "Café von damals",
           "prerequisites": [
-            "Altes Ticket oder Foto davon; Ort in Reichweite und von öffentlichem Grund einsehbar."
+            "Ein noch geöffnetes Café in Reichweite. Zwei kleine Bestellungen müssen ins Budget passen."
           ]
         },
         "en": {
-          "title": "The address on the old ticket",
-          "description": "Bring a ticket from a good time you had together. Find the old entrance and spot where you met up before or after the event.",
-          "wishTitle": "Return to a place from an old ticket",
-          "planTitle": "Back outside the old entrance",
+          "title": "Like at the table back then",
+          "description": "Sit once more in the café where you liked spending an evening or afternoon. If the spot is free, choose the same table and order something small.",
+          "wishTitle": "Go back to our old café",
+          "planTitle": "Our old café",
           "prerequisites": [
-            "An old ticket or a photo of it, and a nearby place you can see from public ground."
+            "A café within reach that is still open. Two small orders must fit the budget."
           ]
         }
       }
@@ -4782,27 +4802,27 @@
     },
     {
       "id": "eimir-date-177",
-      "minutes": 40,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "memories",
       "copy": {
         "de": {
-          "title": "Was auf dem alten Plan noch steht",
-          "description": "Vergleicht vor Ort eine alte Karte mit einem aktuellen öffentlichen Plan. Wählt eine Stelle, die ihr von früher kennt, und schaut, was sich auf dem kurzen Weg dorthin verändert hat.",
-          "wishTitle": "Alte und neue Karte eines vertrauten Orts vergleichen",
-          "planTitle": "Von der alten Karte zum neuen Ort",
+          "title": "Stellt ein altes Paarfoto nach",
+          "description": "Sucht ein altes Foto von euch beiden aus und stellt draußen eure damalige Pose nach. Der Ort darf heute ein völlig anderer sein. Legt die Bilder hinterher nebeneinander.",
+          "wishTitle": "Ein altes Paarfoto nachstellen",
+          "planTitle": "Foto nachstellen",
           "prerequisites": [
-            "Alter Plan vorhanden; aktueller kostenloser Ortsplan und ein nahes, öffentlich zugängliches Ziel."
+            "Eigenes Foto, Smartphone mit Selbstauslöser und ein erreichbarer öffentlicher Ort. Nur wenn beide ein Foto möchten."
           ]
         },
         "en": {
-          "title": "What’s still on the old map",
-          "description": "Compare an old map with a current public map on site. Pick a place you remember, then see what has changed on the short route there.",
-          "wishTitle": "Compare old and new maps of a familiar place",
-          "planTitle": "From the old map to the present",
+          "title": "Recreate an old couple photo",
+          "description": "Pick an old photo of you both and recreate your pose outside. The place may be completely different today. Put the two pictures next to each other afterwards.",
+          "wishTitle": "Recreate an old photo of us",
+          "planTitle": "Photo recreation",
           "prerequisites": [
-            "An old map, a free current map and a nearby public destination."
+            "A photo of your own, a phone with a timer and a reachable public place. Only if you both want a photo."
           ]
         }
       }
@@ -4863,54 +4883,54 @@
     },
     {
       "id": "eimir-date-180",
-      "minutes": 30,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "memories",
       "copy": {
         "de": {
-          "title": "Derselbe Ort in einer anderen Jahreszeit",
-          "description": "Setzt euch an einen Platz, den ihr aus verschiedenen Jahreszeiten kennt. Jede Person erzählt kurz von einem früheren Besuch und nennt einen Unterschied zu heute.",
-          "wishTitle": "Einen gemeinsamen Ort im Wechsel der Jahreszeiten erleben",
-          "planTitle": "Unser Platz, zwei Jahreszeiten",
+          "title": "Der kleine Jahrestag, den nur ihr kennt",
+          "description": "Verabredet euch draußen für einen Moment, den ihr gern feiern würdet, auch wenn er in keinem Kalender steht. Stoßt unterwegs mit etwas Mitgebrachtem darauf an.",
+          "wishTitle": "Unseren kleinen Jahrestag feiern",
+          "planTitle": "Unser kleiner Jahrestag",
           "prerequisites": [
-            "Naher, öffentlich zugänglicher Ort mit mehreren gemeinsamen Besuchen."
+            "Kleiner gemeinsamer Anlass und ein öffentlich zugänglicher Treffpunkt in Reichweite."
           ]
         },
         "en": {
-          "title": "The same place in another season",
-          "description": "Sit somewhere you know in different seasons. Each tell a short story about an earlier visit and name one thing that’s different today.",
-          "wishTitle": "See a shared spot in a different season",
-          "planTitle": "Our spot in two seasons",
+          "title": "The little anniversary only you know",
+          "description": "Meet outside for a moment you would like to celebrate, even if it is in no calendar. Raise a toast to it with something you brought along.",
+          "wishTitle": "Celebrate our little anniversary",
+          "planTitle": "Our little anniversary",
           "prerequisites": [
-            "A nearby public place you’ve been to together more than once."
+            "A small shared occasion and a publicly accessible meeting point within reach."
           ]
         }
       }
     },
     {
       "id": "eimir-date-181",
-      "minutes": 30,
+      "minutes": 25,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "discovery",
       "copy": {
         "de": {
-          "title": "Ein Quadratmeter, den ihr kaum kennt",
-          "description": "Wählt eine kleine, sichere Ecke zuhause, die ihr selten bewusst anschaut. Zeigt euch je ein bislang übersehenes Detail und erklärt, wozu es da sein könnte.",
-          "wishTitle": "Eine vertraute Ecke neu entdecken",
-          "planTitle": "Ein Quadratmeter zuhause",
+          "title": "Deine Ecke ist für mich neu",
+          "description": "Zeigt euch aus euren Wohnungen oder Zimmern je einen Ausschnitt, den die andere Person sonst nicht sieht. Erzählt, was ihr dort gerne macht oder warum der Platz so aussieht.",
+          "wishTitle": "Einander unsere Ecken zeigen",
+          "planTitle": "Deine Ecke",
           "prerequisites": [
-            "Eine gut erreichbare Ecke; nichts abmontieren oder verschieben, was befestigt ist."
+            "Anruf, Foto oder ein gemeinsamer Blick in den Raum. Nur zeigen, was sich privat genug anfühlt."
           ]
         },
         "en": {
-          "title": "One square meter you barely know",
-          "description": "Pick a small, safe corner at home you rarely look at closely. Point out one detail each that you’d missed and guess what it might be for.",
-          "wishTitle": "Rediscover a familiar corner",
-          "planTitle": "One square meter at home",
+          "title": "Your corner is new to me",
+          "description": "Each show a corner of your flat or room that the other person does not usually see. Tell what you like doing there or why the place looks like that.",
+          "wishTitle": "Show each other our corners",
+          "planTitle": "Your corner",
           "prerequisites": [
-            "An easy-to-reach corner. Leave fixtures and anything attached in place."
+            "A call, a photo or a shared look into the room. Only show what feels private enough."
           ]
         }
       }
@@ -4944,54 +4964,54 @@
     },
     {
       "id": "eimir-date-183",
-      "minutes": 30,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "discovery",
       "copy": {
         "de": {
-          "title": "Die Funktion, die ihr nie benutzt",
-          "description": "Nehmt ein vertrautes, einfaches Alltagsgerät. Findet in seiner Anleitung eine nützliche, harmlose Funktion, die ihr kaum verwendet, und zeigt einander, wie sie geht.",
-          "wishTitle": "Ein vertrautes Gerät besser kennenlernen",
-          "planTitle": "Eine neue Alltagsfunktion ausprobieren",
+          "title": "Eine gemeinsame Schnupperstunde",
+          "description": "Wählt etwas, das keiner von euch schon kann und ihr beide gern ausprobieren wollt. Nehmt euch eine kurze kostenlose Einführung und macht den ersten Schritt gemeinsam.",
+          "wishTitle": "Zusammen etwas Neues ausprobieren",
+          "planTitle": "Schnupperstunde",
           "prerequisites": [
-            "Vorhandenes Gerät mit Anleitung, etwa eine Küchenwaage mit Tara oder ein Wecker mit Timer."
+            "Ein kostenloser Einstieg, der mit vorhandenen Dingen und in unter 30 Minuten machbar ist."
           ]
         },
         "en": {
-          "title": "The feature you never use",
-          "description": "Pick a simple everyday device. Find one useful, harmless feature in the manual that you rarely use and show each other how it works.",
-          "wishTitle": "Get to know an everyday device better",
-          "planTitle": "Try one new everyday function",
+          "title": "A taster hour together",
+          "description": "Choose something neither of you can do yet and you both want to try. Follow a short free introduction and take the first step together.",
+          "wishTitle": "Try something new together",
+          "planTitle": "Taster hour",
           "prerequisites": [
-            "A device you own with instructions, such as a scale with a tare button or an alarm clock with a timer."
+            "A free introduction you can do with what you have in under 30 minutes."
           ]
         }
       }
     },
     {
       "id": "eimir-date-184",
-      "minutes": 25,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "discovery",
       "copy": {
         "de": {
-          "title": "Woher die Tasse kommt",
-          "description": "Dreht zwei eurer Tassen um und schaut nach Namen, Symbolen oder Herkunftshinweisen. Versucht, eine Frage zu klären, etwa wofür ein abgebildetes Zeichen steht.",
-          "wishTitle": "Die Zeichen unter unseren Tassen verstehen",
-          "planTitle": "Spurensuche am Tassenboden",
+          "title": "Für einen Abend in einem anderen Jahrzehnt",
+          "description": "Sucht ein Jahrzehnt aus, das ihr gern kurz erleben würdet. Macht ein Getränk, spielt Musik oder sucht etwas zum Anziehen aus, das euch daran erinnert.",
+          "wishTitle": "Einen Abend in einem anderen Jahrzehnt verbringen",
+          "planTitle": "Abend im Jahrzehnt",
           "prerequisites": [
-            "Zwei vorhandene Tassen, davon mindestens eine mit Markierung; ggf. freies Nachschlagewerk."
+            "Vorhandene Dinge und gegebenenfalls legal verfügbare Musik. Eine Kleinigkeit reicht."
           ]
         },
         "en": {
-          "title": "Where the mug came from",
-          "description": "Turn over two mugs and look for names, marks or clues to where they came from. Try to answer one question, such as what a mark stands for.",
-          "wishTitle": "Understand the marks on our mugs",
-          "planTitle": "Clues on the bottom of a mug",
+          "title": "An evening in another decade",
+          "description": "Pick a decade you would like to visit briefly. Make a drink, play music or find something to wear that reminds you of it.",
+          "wishTitle": "Spend an evening in another decade",
+          "planTitle": "Decade evening",
           "prerequisites": [
-            "Two mugs you own, at least one with a mark. Use a free reference if needed."
+            "Things you have and, where needed, legally available music. One small thing is enough."
           ]
         }
       }
@@ -5004,21 +5024,21 @@
       "category": "discovery",
       "copy": {
         "de": {
-          "title": "Ein Tisch in neuen Maßeinheiten",
-          "description": "Schätzt die Länge eures Tisches in Löffeln oder Postkarten. Legt dann die gewählte Maßeinheit an und vergleicht die Schätzung mit dem Ergebnis.",
-          "wishTitle": "Einen Tisch anders vermessen",
-          "planTitle": "Unser Tisch in Löffellängen",
+          "title": "Ein virtueller Besuch, den ihr nie geplant hättet",
+          "description": "Öffnet einen kostenlosen digitalen Rundgang durch einen ungewöhnlichen öffentlichen Ort. Jede Person wählt eine Station, die sie gern entdecken würde, und ihr schaut gemeinsam hinein.",
+          "wishTitle": "Einen virtuellen Rundgang machen",
+          "planTitle": "Virtueller Besuch",
           "prerequisites": [
-            "Tisch und ein gleichbleibender Gegenstand als Maß."
+            "Ein frei zugänglicher Rundgang eines Museums oder öffentlichen Orts, den beide öffnen können."
           ]
         },
         "en": {
-          "title": "A table in new units",
-          "description": "Guess how many spoons or postcards long your table is. Then use the object to measure it and see how close your estimates were.",
-          "wishTitle": "Measure a table another way",
-          "planTitle": "Our table in spoon lengths",
+          "title": "A virtual visit you would never have planned",
+          "description": "Open a free digital tour of an unusual public place. Each of you picks a stop you would like to explore, and you look inside together.",
+          "wishTitle": "Take a virtual tour together",
+          "planTitle": "Virtual visit",
           "prerequisites": [
-            "A table and one object to use as the unit each time."
+            "A freely accessible tour of a museum or public place that you can both open."
           ]
         }
       }
@@ -5052,27 +5072,27 @@
     },
     {
       "id": "eimir-date-187",
-      "minutes": 35,
+      "minutes": 20,
       "budgetEurForTwo": 0,
       "placeType": "home",
       "category": "discovery",
       "copy": {
         "de": {
-          "title": "Zwei neue Wörter für ein Ding",
-          "description": "Wählt einen Gegenstand vor euch und schlagt in zwei Sprachen nach, die ihr noch nicht gut kennt. Probiert die Aussprache und merkt euch euer Lieblingswort.",
-          "wishTitle": "Gemeinsam Wörter in anderen Sprachen entdecken",
-          "planTitle": "Ein Ding, drei Namen",
+          "title": "Bei uns hat man das so gesagt",
+          "description": "Bringt eine Redewendung aus der Gegend oder Familie mit, in der ihr aufgewachsen seid. Sprecht sie so, wie ihr sie kennt, und erzählt, wann man sie bei euch benutzt hat.",
+          "wishTitle": "Uns Redewendungen von zu Hause erzählen",
+          "planTitle": "Redewendungen von zu Hause",
           "prerequisites": [
-            "Vorhandenes Wörterbuch oder frei zugängliche Quelle mit Aussprachehilfe."
+            "Geht mit Dialekt, einer Sprache oder einfach zwei verschiedenen Familienausdrücken. Auch zeitversetzt machbar."
           ]
         },
         "en": {
-          "title": "Two new words for one thing",
-          "description": "Pick an object in front of you and look up its name in two languages you don’t know well. Try saying the words and pick the one you most want to remember.",
-          "wishTitle": "Discover words in other languages together",
-          "planTitle": "One object, three names",
+          "title": "The way we used to say it",
+          "description": "Bring a saying from the region or family you grew up in. Say it the way you know it, and tell when people used it at home.",
+          "wishTitle": "Share sayings from home",
+          "planTitle": "Sayings from home",
           "prerequisites": [
-            "A dictionary you own or a free reference with pronunciation help."
+            "Works with a dialect, a language or simply two different family expressions. Also at different times."
           ]
         }
       }
@@ -5108,25 +5128,25 @@
       "id": "eimir-date-189",
       "minutes": 25,
       "budgetEurForTwo": 0,
-      "placeType": "home",
-      "category": "discovery",
+      "placeType": "out",
+      "category": "connection",
       "copy": {
         "de": {
-          "title": "Eine Tasche für eine freie Stunde",
-          "description": "Stellt euch einen freien Moment draußen vor. Packt zusammen eine kleine Tasche, in die nur drei Dinge kommen, und erklärt, warum jedes seinen Platz verdient.",
-          "wishTitle": "Eine kleine Tasche für spontane Auszeiten packen",
-          "planTitle": "Drei Dinge für eine freie Stunde",
+          "title": "Ein Spaziergang in zwei Städten",
+          "description": "Startet an euren beiden Orten eine kurze Runde und ruft euch dabei an. Sagt der anderen Person gelegentlich, was sie neben euch gerade sehen oder hören würde.",
+          "wishTitle": "Gleichzeitig in zwei Städten spazieren",
+          "planTitle": "Spaziergang in zwei Städten",
           "prerequisites": [
-            "Vorhandene Tasche und Dinge von zuhause; die Auszeit selbst ist ein späteres Date."
+            "In beiden Orten eine kurze sichere Runde. Am Telefon stehen bleiben, wenn ihr euch konzentrieren müsst."
           ]
         },
         "en": {
-          "title": "A bag for one free hour",
-          "description": "Picture a free hour outside. Pack a small bag with just three things between you and say why each earns its place.",
-          "wishTitle": "Pack a little bag for breaks together",
-          "planTitle": "Three things for a free hour",
+          "title": "A walk in two towns",
+          "description": "Each start a short walk where you are and call each other. Now and then tell the other person what they would see or hear beside you.",
+          "wishTitle": "Walk together in two towns",
+          "planTitle": "Walk in two towns",
           "prerequisites": [
-            "A bag and things you already have. Save the outing itself for another time."
+            "A short, safe route at both places. Stop walking when you need to concentrate on the call."
           ]
         }
       }
@@ -5214,27 +5234,27 @@
     },
     {
       "id": "eimir-date-193",
-      "minutes": 30,
+      "minutes": 35,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "discovery",
       "copy": {
         "de": {
-          "title": "Werkzeug ohne Werkzeugkasten",
-          "description": "Besucht eine öffentliche Fahrradstation. Schaut euch Piktogramme und ausleihbare Werkzeuge an und findet heraus, welche Aufgabe die Station am besten erklärt.",
-          "wishTitle": "Eine Fahrrad-Selbsthilfestation kennenlernen",
-          "planTitle": "Was die Werkzeugstation kann",
+          "title": "Ein Blick in die Nachbarschaftswerkstatt",
+          "description": "Sucht eine Werkstatt mit offenem Tag, an der euch ein Handwerk neugierig macht. Schaut euch vor Ort an, wie aus einem Rohstück etwas entsteht.",
+          "wishTitle": "In eine offene Werkstatt schauen",
+          "planTitle": "Offene Werkstatt",
           "prerequisites": [
-            "Kostenlose, öffentliche Station in der Nähe; nichts einstellen oder ausbauen."
+            "Ein angekündigter freier Kurzbesuch mit zugänglichem Bereich. Vorab Öffnung und Eintritt prüfen."
           ]
         },
         "en": {
-          "title": "Tools without the toolbox",
-          "description": "Visit a public bike repair station. Look at the icons and available tools and work out which job the station explains most clearly.",
-          "wishTitle": "Get to know a bike repair station",
-          "planTitle": "What a public repair station can do",
+          "title": "A look into the neighbourhood workshop",
+          "description": "Find a workshop with an open day for a craft you are curious about. Watch on site how a raw piece turns into something.",
+          "wishTitle": "Visit an open workshop",
+          "planTitle": "Open workshop",
           "prerequisites": [
-            "A free public station nearby. Leave all parts and settings as they are."
+            "An announced free short visit with an accessible area. Check opening times and entry first."
           ]
         }
       }
@@ -5322,108 +5342,108 @@
     },
     {
       "id": "eimir-date-197",
-      "minutes": 35,
-      "budgetEurForTwo": 0,
-      "placeType": "out",
-      "category": "discovery",
-      "copy": {
-        "de": {
-          "title": "Was eine Brücke verbindet",
-          "description": "Überquert eine kleine Brücke mit Fußweg. Schaut auf beiden Seiten, welche Wege hier zusammenkommen, und findet die nächste Verbindung, die ihr ausprobieren wollt.",
-          "wishTitle": "Eine Brücke als Wegverbindung entdecken",
-          "planTitle": "Zwei Seiten einer kleinen Brücke",
-          "prerequisites": [
-            "Kurze, frei zugängliche Brücke mit sicherem und geeignetem Fußweg."
-          ]
-        },
-        "en": {
-          "title": "What a bridge connects",
-          "description": "Cross a small bridge with a footpath. See which routes meet on each side and pick one connection to try another time.",
-          "wishTitle": "Discover where a bridge leads",
-          "planTitle": "Two sides of a little bridge",
-          "prerequisites": [
-            "A short public bridge with a safe footpath that suits you both."
-          ]
-        }
-      }
-    },
-    {
-      "id": "eimir-date-198",
-      "minutes": 35,
-      "budgetEurForTwo": 0,
-      "placeType": "out",
-      "category": "discovery",
-      "copy": {
-        "de": {
-          "title": "Über eine Grenze ohne Schranke",
-          "description": "Sucht auf einer öffentlichen Karte die Grenze zwischen zwei Vierteln oder Ortsteilen. Überquert sie auf dem nächsten sicheren Weg und schaut, ob sich etwas Sichtbares ändert.",
-          "wishTitle": "Die Grenze zwischen zwei Vierteln finden",
-          "planTitle": "Ein paar Schritte über die Viertelgrenze",
-          "prerequisites": [
-            "Kostenlose Karte und nahe, öffentlich begehbare Straße; keine Landesgrenze oder Privatfläche."
-          ]
-        },
-        "en": {
-          "title": "Cross a boundary without a gate",
-          "description": "Find the line between two neighborhoods on a public map. Cross it on the nearest safe route and see if anything visible changes.",
-          "wishTitle": "Find the line between two neighborhoods",
-          "planTitle": "A few steps across the neighborhood line",
-          "prerequisites": [
-            "A free map and a nearby public route. Skip international borders and private property."
-          ]
-        }
-      }
-    },
-    {
-      "id": "eimir-date-199",
       "minutes": 40,
       "budgetEurForTwo": 0,
       "placeType": "out",
       "category": "discovery",
       "copy": {
         "de": {
-          "title": "Der zweite Eingang",
-          "description": "Nehmt den Eingang eines Parks, den ihr selten benutzt. Findet von dort euren vertrauten Platz und merkt euch, welcher Zugang sich bequemer anfühlt.",
-          "wishTitle": "Einen Park über einen anderen Zugang kennenlernen",
-          "planTitle": "Runde durch das zweite Parktor",
+          "title": "Ein Besuch im offenen Gemeinschaftsgarten",
+          "description": "Schaut in einem Nachbarschaftsgarten vorbei, wenn er offen ist. Zeigt einander, welches Beet oder welche Ecke euch am meisten Lust aufs Wiederkommen macht.",
+          "wishTitle": "Einen Gemeinschaftsgarten besuchen",
+          "planTitle": "Gemeinschaftsgarten",
           "prerequisites": [
-            "Geöffneter öffentlicher Park mit zwei nahen Eingängen; beim vertrauten Platz umkehren."
+            "Ein öffentlich zugänglicher Gemeinschaftsgarten in Reichweite. Öffnung und Wege vorab prüfen."
           ]
         },
         "en": {
-          "title": "The other entrance",
-          "description": "Enter a park through a gate you rarely use. Find your usual spot from there and notice which entrance feels easier to get around from.",
-          "wishTitle": "Get to know a park from a different entrance",
-          "planTitle": "A loop through the other park gate",
+          "title": "A visit to an open community garden",
+          "description": "Drop in at a neighbourhood garden when it is open. Show each other which bed or corner makes you most want to come back.",
+          "wishTitle": "Visit a community garden",
+          "planTitle": "Community garden",
           "prerequisites": [
-            "An open public park with two entrances close together. Turn back at your familiar spot."
+            "A publicly accessible community garden within reach. Check opening times and paths first."
+          ]
+        }
+      }
+    },
+    {
+      "id": "eimir-date-198",
+      "minutes": 40,
+      "budgetEurForTwo": 10,
+      "placeType": "out",
+      "category": "discovery",
+      "copy": {
+        "de": {
+          "title": "Ein Gewürz, das ihr noch nie probiert habt",
+          "description": "Besucht einen Gewürzladen oder Marktstand. Sucht zusammen ein Gewürz aus, das ihr beide noch nicht kennt, und überlegt, woran ihr es zuhause gern ausprobieren würdet.",
+          "wishTitle": "Ein neues Gewürz aussuchen",
+          "planTitle": "Neues Gewürz",
+          "prerequisites": [
+            "Offener Laden oder Stand. Eine kleine Packung im Budget, Verträglichkeit vor dem Kauf prüfen."
+          ]
+        },
+        "en": {
+          "title": "A spice you have never tried",
+          "description": "Visit a spice shop or market stall. Choose a spice together that neither of you knows yet, and think about what you would like to try it in at home.",
+          "wishTitle": "Pick a new spice together",
+          "planTitle": "New spice",
+          "prerequisites": [
+            "An open shop or stall. One small pack within budget; check tolerance before buying."
+          ]
+        }
+      }
+    },
+    {
+      "id": "eimir-date-199",
+      "minutes": 45,
+      "budgetEurForTwo": 0,
+      "placeType": "out",
+      "category": "discovery",
+      "copy": {
+        "de": {
+          "title": "Die Skulptur, zu der ihr zusammen hinwollt",
+          "description": "Sucht auf der Karte eine frei zugängliche Skulptur aus, die ihr beide noch nie gesehen habt. Geht direkt hin und schaut, wie sie in echt im Raum wirkt.",
+          "wishTitle": "Zu einer Skulptur gehen",
+          "planTitle": "Skulptur entdecken",
+          "prerequisites": [
+            "Kurzer öffentlicher Weg zu einer kostenlos sichtbaren Skulptur. Sitzgelegenheit nach Bedarf prüfen."
+          ]
+        },
+        "en": {
+          "title": "The sculpture you want to see together",
+          "description": "Pick a freely accessible sculpture on the map that neither of you has seen. Go straight there and see how it looks in the space in real life.",
+          "wishTitle": "Go and see a sculpture",
+          "planTitle": "Sculpture visit",
+          "prerequisites": [
+            "A short public route to a sculpture that is free to see. Check for seating if needed."
           ]
         }
       }
     },
     {
       "id": "eimir-date-200",
-      "minutes": 30,
-      "budgetEurForTwo": 0,
+      "minutes": 60,
+      "budgetEurForTwo": 20,
       "placeType": "out",
-      "category": "discovery",
+      "category": "culture",
       "copy": {
         "de": {
-          "title": "Zwei Uhren auf derselben Runde",
-          "description": "Sucht zwei von der Straße aus sichtbare Uhren. Vergleicht ihre Anzeige mit derselben Referenz und merkt euch, welche ihr unterwegs am leichtesten ablesen könnt.",
-          "wishTitle": "Öffentliche Uhren in der Nähe entdecken",
-          "planTitle": "Zwei Uhren auf kurzer Strecke",
+          "title": "Eine Stunde unterm Planetariumshimmel",
+          "description": "Sucht euch eine kurze Vorstellung aus, auf die ihr euch beide freut. Bleibt nach der Show noch einen Augenblick zusammen und erzählt, welches Bild euch geblieben ist.",
+          "wishTitle": "Ins Planetarium gehen",
+          "planTitle": "Planetarium",
           "prerequisites": [
-            "Zwei sichtbare Uhren in Reichweite und eine Armbanduhr oder ein Handy als Referenz."
+            "Nahe Vorstellung bis 45 Min., zwei Tickets bis 20 €. Sitzplätze und mögliche Buchung vorher prüfen."
           ]
         },
         "en": {
-          "title": "Two clocks on one outing",
-          "description": "Find two clocks you can see from the street. Check each against the same reference and notice which is easiest to read while you’re out.",
-          "wishTitle": "Discover public clocks nearby",
-          "planTitle": "Two clocks on a short route",
+          "title": "An hour under the planetarium sky",
+          "description": "Choose a short show you both look forward to. Stay together for a moment after the show and tell each other which image stayed with you.",
+          "wishTitle": "Go to the planetarium",
+          "planTitle": "Planetarium",
           "prerequisites": [
-            "Two visible clocks nearby and a watch or phone as a reference."
+            "A show nearby of up to 45 minutes, two tickets up to €20. Check seating and booking first."
           ]
         }
       }

@@ -54,10 +54,11 @@ export default {
   selectedQuestion: 'Euer Impuls',
   questions: {
     happiness: {
-      warmWords: 'Welche lieben Worte habt ihr heute füreinander?',
+      warmWords: 'Welche Nachricht würdest du gerade gern bekommen?',
       ordinaryJoy: 'Was hat euren Alltag heute ein bisschen schöner gemacht?',
       laughter: 'Was hat euch zuletzt zusammen zum Lachen gebracht?',
-      appreciation: 'Was habt ihr heute aneinander besonders geschätzt?',
+      appreciation:
+        'Was hat die andere Person zuletzt so gemacht, wie es nur zu ihr passt?',
       smallMoment: 'Welcher kleine Augenblick von heute soll bleiben?',
       anticipation: 'Worauf freut ihr euch gerade zusammen?',
       kindness: 'Welche liebevolle Kleinigkeit hat dir heute gutgetan?',
@@ -70,13 +71,16 @@ export default {
       together: 'Was war heute zu zweit besonders schön?',
       lightness: 'Wann hat sich heute etwas ganz leicht angefühlt?',
       beingSeen: 'Wann habt ihr euch zuletzt richtig verstanden gefühlt?',
-      sharedTaste: 'Was habt ihr zuletzt zusammen so richtig genossen?',
+      sharedTaste:
+        'Was habt ihr zuletzt geteilt, das ihr sofort wieder bestellen oder machen würdet?',
       todayAgain:
         'Welchen Augenblick von heute würdest du gern noch einmal erleben?',
-      home: 'Was fühlt sich bei euch gerade nach Zuhause an?',
+      home: 'Wann kannst du beim anderen einfach so sein, wie dein Tag dich gerade lässt?',
       smallGesture: 'Welche kleine Geste von heute ist dir aufgefallen?',
-      gladNews: 'Welche gute Nachricht hat dich zuletzt gefreut?',
-      support: 'Wie habt ihr einander zuletzt den Rücken gestärkt?',
+      gladNews:
+        'Was ist dir gelungen, worüber ihr euch zusammen freuen könntet?',
+      support:
+        'Was tut dir an einem vollen Tag gut: ein offenes Ohr, Hilfe oder etwas Ruhe?',
       quietJoy: 'Welche stille Freude hattest du heute?',
       attention:
         'Was habt ihr zuletzt füreinander gemacht, das euch viel bedeutet?',
@@ -89,7 +93,8 @@ export default {
       smile: 'Wann habt ihr einander heute zum Lächeln gebracht?',
       newThing: 'Was habt ihr kürzlich zusammen neu entdeckt?',
       tastyMoment: 'Was hat euch zuletzt besonders gut geschmeckt?',
-      strength: 'Welche Stärke bewundert ihr gerade aneinander?',
+      strength:
+        'Welche Kleinigkeit kannst du zu zweit inzwischen besser genießen?',
       weather: 'Was hat dir heute draußen gefallen?',
       weekGlow: 'Was war bisher das Schönste an eurer Woche?',
       tellFirst: 'Was wolltet ihr einander heute unbedingt erzählen?',
@@ -100,16 +105,20 @@ export default {
       cosy: 'Wo ist es für euch gerade am gemütlichsten?',
       funnySide: 'Was bringt euch aneinander immer zum Schmunzeln?',
       courage: 'Was hast du dich zuletzt getraut?',
-      dream: 'Von welchem gemeinsamen Vorhaben träumst du gerade?',
+      dream:
+        'Wenn ihr bald eine Stunde nur für euch hättet, worauf hättet ihr Lust?',
       learnedToday: 'Was habt ihr in letzter Zeit voneinander gelernt?',
       luck: 'Wann hattet ihr zuletzt so richtig Glück?',
       wellDone: 'Was ist dir heute richtig gut gelungen?',
-      trust: 'Was könnt ihr einander einfach anvertrauen?',
-      morning: 'Was magst du an euren gemeinsamen Morgen am liebsten?',
+      trust:
+        'Woran merkst du im Alltag, dass du mit jedem Anliegen kommen kannst?',
+      morning:
+        'Wie würde ein richtig schöner Morgen für euch aussehen, zusammen oder aus der Ferne?',
       unexpectedJoy: 'Welche Freude kam heute ganz unerwartet?',
       beautiful: 'Was fandet ihr aneinander zuletzt besonders schön?',
       goodTalk: 'Welches Gespräch hat euch zuletzt gutgetan?',
-      freeTime: 'Was war eure letzte richtig schöne freie Stunde?',
+      freeTime:
+        'Woran hast du gemerkt, dass dir eure letzte gemeinsame Pause gutgetan hat?',
       helped: 'Was habt ihr einander zuletzt leichter gemacht?',
       habitLove: 'Welche kleine Gewohnheit von euch magst du besonders?',
       warmth: 'Was hat dir zuletzt das Herz gewärmt?',
@@ -127,19 +136,21 @@ export default {
       unexpected: 'Welcher ungeplante gemeinsame Tag wurde besonders schön?',
       oldSong: 'Welches Lied versetzt dich in eine frühere gemeinsame Zeit?',
       firstTrip:
-        'Was ist dir von eurem ersten gemeinsamen Ausflug im Gedächtnis geblieben?',
+        'Was ging dir durch den Kopf, kurz bevor ihr euch zum ersten Mal gesehen oder gehört habt?',
       rememberedWords: 'Welche Worte sind euch bis heute geblieben?',
       mishap: 'Über welche gemeinsame Panne könnt ihr heute lachen?',
       returnPlace:
         'An welchen gemeinsamen Ort würdest du gern noch einmal zurück?',
       firstImpression: 'Was war euer allererster Eindruck voneinander?',
-      ritual: 'Welche kleine Gewohnheit ist mit der Zeit zu eurer geworden?',
+      ritual: 'Welche kleine Gewohnheit ist bei euch ganz nebenbei entstanden?',
       sharedMeal:
         'Welche Geschichte verbindet euch mit einem gemeinsamen Essen?',
-      turningPoint: 'Wann habt ihr gemerkt, dass es etwas Besonderes ist?',
+      turningPoint:
+        'Wann hast du zum ersten Mal gedacht: Von diesem Menschen will ich mehr wissen?',
       season:
         'An welche gemeinsame Jahreszeit denkst du besonders gern zurück?',
-      firstHome: 'Wie fühlte sich euer erster gemeinsamer Ort zum Ankommen an?',
+      firstHome:
+        'Gab es einen Ort oder einen Anruf, bei dem du zum ersten Mal richtig angekommen bist?',
       brave: 'Was habt ihr euch zusammen zum ersten Mal getraut?',
       keepsake:
         'Welcher Gegenstand erinnert euch an eine schöne gemeinsame Zeit?',
@@ -165,7 +176,7 @@ export default {
       again:
         'Welchen früheren gemeinsamen Augenblick würdet ihr gern noch einmal erleben?',
       firstWinter: 'Was weißt du noch von eurem ersten gemeinsamen Winter?',
-      nightOut: 'Welcher Abend mit euch ging viel länger als geplant?',
+      nightOut: 'Welcher gemeinsame Abend ging viel länger als geplant?',
       gift: 'Welches Geschenk voneinander ist euch besonders geblieben?',
       goodDecision:
         'Welche gemeinsame Entscheidung war im Rückblick genau richtig?',
@@ -182,9 +193,11 @@ export default {
       film: 'Welcher Film oder welche Serie gehört zu eurer Geschichte?',
       family:
         'Wie war es, als ihr zum ersten Mal eure Leute kennengelernt habt?',
-      hardTime: 'Was hat euch durch eine schwere Zeit getragen?',
+      hardTime:
+        'Wann hat dir eine ganz kleine Geste einen langen Tag leichter gemacht?',
       weekend: 'Welches Wochenende zu zweit war fast perfekt?',
-      changed: 'Was hat sich durch euch beide schön verändert?',
+      changed:
+        'Was würdet ihr heute anders planen als bei euren ersten Verabredungen?',
       summerNight: 'Welche Sommernacht ist dir im Gedächtnis geblieben?',
       reunion: 'Auf welches Wiedersehen hast du dich am meisten gefreut?',
       kissed: 'Was wisst ihr noch von eurem ersten Kuss?',
@@ -194,75 +207,118 @@ export default {
       view: 'Welche Aussicht habt ihr nie vergessen?',
       moving:
         'Welche Geschichte gehört zu einem Umzug oder Neuanfang von euch?',
-      knewLove: 'Wann habt ihr ganz sicher gewusst, dass ihr euch liebt?',
+      knewLove:
+        'Welche kleine Sache hat dir am Anfang gezeigt, dass euch mehr verbindet?',
       dance: 'Wann habt ihr einmal ganz spontan zusammen getanzt?',
-      growth: 'Worüber würdet ihr von damals heute staunen?',
+      growth:
+        'Was hätte euch am Anfang an einem ganz gewöhnlichen Tag von heute überrascht?',
     },
   },
   personal: {
     happiness: {
-      warmWords: 'Welche lieben Worte möchtest du {{name}} heute sagen?',
-      appreciation: 'Was hast du heute an {{name}} besonders geschätzt?',
+      warmWords:
+        'Welche Nachricht würdest du gerade gern von {{name}} bekommen?',
       anticipation: 'Worauf freust du dich gerade mit {{name}}?',
-      comfort: 'Wann hast du dich heute bei {{name}} besonders wohlgefühlt?',
-      gratitude: 'Wofür bist du {{name}} gerade dankbar?',
-      surprise: 'Womit hat {{name}} dich zuletzt schön überrascht?',
       beingSeen:
         'Wann hast du dich zuletzt von {{name}} richtig verstanden gefühlt?',
-      home: 'Was fühlt sich bei {{name}} gerade nach Zuhause an?',
-      support: 'Wie hat {{name}} dir zuletzt den Rücken gestärkt?',
-      attention: 'Was hat {{name}} zuletzt gemacht, das dir viel bedeutet?',
-      charm: 'Was findest du an {{name}} gerade ganz besonders liebenswert?',
+      home: 'Wann kannst du bei {{name}} einfach so sein, wie dein Tag dich gerade lässt?',
       missed: 'Wann hast du {{name}} zuletzt ein bisschen vermisst?',
-      smile: 'Wann hat {{name}} dich heute zum Lächeln gebracht?',
-      strength: 'Welche Stärke bewunderst du gerade an {{name}}?',
       tellFirst: 'Was wolltest du {{name}} heute unbedingt erzählen?',
       closeness: 'Wann hast du dich {{name}} zuletzt besonders nah gefühlt?',
-      funnySide: 'Was bringt dich an {{name}} immer zum Schmunzeln?',
       learnedToday: 'Was hast du in letzter Zeit von {{name}} gelernt?',
-      trust: 'Was kannst du {{name}} einfach anvertrauen?',
-      beautiful: 'Was fandest du an {{name}} zuletzt besonders schön?',
+      trust: 'Woran merkst du, dass {{name}} gerade wirklich zuhört?',
       helped: 'Was hat {{name}} dir zuletzt leichter gemacht?',
-      celebrate: 'Was möchtest du heute an {{name}} feiern?',
+      ordinaryJoy:
+        'Was hat deinen Alltag mit {{name}} heute ein bisschen schöner gemacht?',
+      laughter: 'Was hat dich mit {{name}} zuletzt zum Lachen gebracht?',
+      appreciation: 'Wobei war {{name}} zuletzt so richtig typisch {{name}}?',
+      smallMoment:
+        'Welcher kleine Augenblick mit {{name}} soll von heute bleiben?',
+      teamwork: 'Was hast du zuletzt mit {{name}} gut zusammen geschafft?',
+      sharedTaste:
+        'Was hast du zuletzt mit {{name}} geteilt, das du sofort wieder bestellen oder machen würdest?',
+      gladNews:
+        'Was ist dir gelungen, worüber du dich mit {{name}} zusammen freuen könntest?',
+      support:
+        'Was tut dir an einem vollen Tag von {{name}} gut: ein offenes Ohr, Hilfe oder etwas Ruhe?',
+      insideJoke:
+        'Über welchen Insider kannst du mit {{name}} gerade immer wieder lachen?',
+      newThing: 'Was hast du kürzlich mit {{name}} neu entdeckt?',
+      strength:
+        'Welche Kleinigkeit kannst du mit {{name}} inzwischen besser genießen?',
+      easyTogether: 'Was geht mit {{name}} einfach leichter?',
+      smallWin: 'Welchen kleinen Erfolg möchtest du heute mit {{name}} feiern?',
+      cosy: 'Wo ist es für dich mit {{name}} gerade am gemütlichsten?',
+      dream:
+        'Wenn du bald eine Stunde nur mit {{name}} hättest, worauf hättest du Lust?',
+      morning:
+        'Wie würde ein richtig schöner Morgen mit {{name}} aussehen, zusammen oder aus der Ferne?',
+      goodTalk: 'Welches Gespräch mit {{name}} hat dir zuletzt gutgetan?',
+      freeTime:
+        'Woran hast du gemerkt, dass dir die letzte Pause mit {{name}} gutgetan hat?',
+      habitLove:
+        'Welche kleine Gewohnheit von dir und {{name}} magst du besonders?',
     },
     timeTravel: {
       unexpected: 'Welcher ungeplante Tag mit {{name}} wurde besonders schön?',
       rememberedWords:
         'Welche Worte von {{name}} sind dir bis heute geblieben?',
-      firstImpression: 'Was war dein allererster Eindruck von {{name}}?',
-      turningPoint:
-        'Wann hast du gemerkt, dass es mit {{name}} etwas Besonderes ist?',
-      keepsake:
-        'Welcher Gegenstand erinnert dich an eine schöne Zeit mit {{name}}?',
-      firstDate:
-        'Was weißt du noch von deiner ersten Verabredung mit {{name}}?',
-      perspective: 'Welche Erinnerung an {{name}} hütest du ganz für dich?',
       firstMessage: 'Wie hat das Schreiben mit {{name}} damals angefangen?',
-      nervous: 'Wann warst du wegen {{name}} so richtig aufgeregt?',
-      learning: 'Was hast du im Lauf der Zeit von {{name}} gelernt?',
-      again:
-        'Welchen früheren Augenblick mit {{name}} würdest du gern noch einmal erleben?',
       gift: 'Welches Geschenk von {{name}} ist dir besonders geblieben?',
-      heldHand: 'Wann hat {{name}} zum ersten Mal deine Hand gehalten?',
-      helpedThen: 'Wann war {{name}} früher genau im richtigen Augenblick da?',
-      surpriseThen: 'Welche Überraschung von {{name}} hast du nie vergessen?',
-      family:
-        'Wie war es, als {{name}} zum ersten Mal deine Leute kennengelernt hat?',
-      changed: 'Was hat sich bei dir durch {{name}} schön verändert?',
-      kissed: 'Was weißt du noch von deinem ersten Kuss mit {{name}}?',
-      cooked: 'Was hat {{name}} zum ersten Mal für dich gekocht oder gebacken?',
-      knewLove: 'Wann hast du ganz sicher gewusst, dass du {{name}} liebst?',
+      changed:
+        'Was würdest du mit {{name}} heute anders planen als bei euren ersten Verabredungen?',
+      firstMeeting:
+        'Welches Detail vom Kennenlernen mit {{name}} ist dir besonders geblieben?',
+      oldSong: 'Welches Lied versetzt dich in eine frühere Zeit mit {{name}}?',
+      firstTrip:
+        'Was ging dir durch den Kopf, kurz bevor du {{name}} zum ersten Mal gesehen oder gehört hast?',
+      mishap: 'Über welche Panne mit {{name}} kannst du heute lachen?',
+      returnPlace:
+        'An welchen Ort mit {{name}} würdest du gern noch einmal zurück?',
+      ritual:
+        'Welche kleine Gewohnheit ist bei dir und {{name}} ganz nebenbei entstanden?',
+      sharedMeal:
+        'Welche Geschichte verbindet dich und {{name}} mit einem gemeinsamen Essen?',
+      turningPoint:
+        'Wann hast du zum ersten Mal gedacht: Von {{name}} will ich mehr wissen?',
+      firstHome:
+        'Gab es einen Ort oder einen Anruf, bei dem du mit {{name}} zum ersten Mal richtig angekommen bist?',
+      brave: 'Was hast du dich mit {{name}} zum ersten Mal getraut?',
+      photoOutside:
+        'Welche schöne Erinnerung mit {{name}} hast du auf keinem Foto festgehalten?',
+      smallAdventure:
+        'Welches kleine Abenteuer mit {{name}} erzählst du am liebsten?',
+      lost: 'Wo hast du dich mit {{name}} einmal verlaufen oder verfahren?',
+      quietDay: 'An welchen unspektakulären Tag mit {{name}} denkst du gern?',
+      smell: 'Welcher Duft erinnert dich sofort an {{name}}?',
+      nightOut: 'Welcher Abend mit {{name}} ging viel länger als geplant?',
+      goodDecision:
+        'Welche Entscheidung mit {{name}} war im Rückblick genau richtig?',
+      laughTears: 'Wann hast du mit {{name}} einmal Tränen gelacht?',
+      oldPhoto: 'Welches alte Foto von dir und {{name}} magst du besonders?',
+      film: 'Welcher Film oder welche Serie gehört zu deiner Geschichte mit {{name}}?',
+      hardTime:
+        'Wann hat dir eine ganz kleine Geste von {{name}} einen langen Tag leichter gemacht?',
+      reunion:
+        'Auf welches Wiedersehen mit {{name}} hast du dich am meisten gefreut?',
+      nickname: 'Wie sind die Kosenamen zwischen dir und {{name}} entstanden?',
+      view: 'Welche Aussicht mit {{name}} hast du nie vergessen?',
+      knewLove:
+        'Welche kleine Sache hat dir am Anfang gezeigt, dass dich mit {{name}} mehr verbindet?',
+      dance: 'Wann hast du mit {{name}} einmal ganz spontan getanzt?',
+      growth:
+        'Was hätte dich am Anfang an einem ganz gewöhnlichen Tag mit {{name}} von heute überrascht?',
     },
   },
   more: 'Mehr anzeigen',
   prompts: {
     happiness: {
       first:
-        'Sagt euch eine kleine Sache, die ihr heute am anderen geschätzt habt.',
+        'Sagt euch, welche konkrete Kleinigkeit euch heute gutgetan hat. Eine Nachricht reicht auch.',
       second:
         'Sucht zusammen ein Lied aus und hört es ohne nebenbei aufs Handy zu schauen.',
       third:
-        'Macht eine kleine Pause zusammen. Ein Glas Wasser, ein Tee oder einfach kurz durchatmen.',
+        'Wenn ihr beide kurz Luft habt, macht es euch mit etwas zu trinken bequem. Das geht auch am Telefon.',
       fourth:
         'Zeigt euch einen Gegenstand, mit dem ihr eine schöne gemeinsame Erinnerung verbindet.',
       fifth: 'Erzählt euch etwas, das euch zuletzt zum Lachen gebracht hat.',
@@ -271,16 +327,17 @@ export default {
     },
     timeTravel: {
       first:
-        'Was ist euch von eurem ersten gemeinsamen Ausflug im Gedächtnis geblieben?',
+        'Zieht irgendein altes Foto hervor und erzählt einander, was kurz davor oder danach passiert ist.',
       second:
-        'Denkt an einen gewöhnlichen Tag zusammen. Welches kleine Detail würdet ihr gern behalten?',
+        'Erzählt einander dieselbe Erinnerung aus eurer Sicht. Welches Detail hatte nur eine Person im Kopf?',
       third:
-        'An welchem Ort würdet ihr einen gemeinsamen Moment gern noch einmal erleben?',
+        'Schickt euch ein Lied von früher und sagt in einem Satz, welcher Moment damit zurückkommt.',
       fourth:
-        'Welche gemeinsame Panne könnt ihr heute mit etwas Abstand erzählen?',
-      fifth: 'Welche kleine Gewohnheit ist mit der Zeit zu eurer geworden?',
+        'Sucht eine alte Nachricht, die euch zum Lächeln bringt. Lest sie vor, wenn ihr sie teilen mögt.',
+      fifth:
+        'Erzählt euch je eine Kleinigkeit von damals, die ihr gern mal wieder zusammen machen würdet.',
       sixth:
-        'Welche Erinnerung würdet ihr dem anderen gern aus eurer eigenen Sicht erzählen?',
+        'Sprecht euch eine kurze Sprachnachricht ein, als würdet ihr euch heute noch mal kennenlernen.',
     },
   },
   create: {

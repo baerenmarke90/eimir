@@ -26,7 +26,8 @@ def test_bundled_manifest_is_valid_and_every_file_is_webp() -> None:
     entries = images.manifest.entries()
     assert len(entries) == len(list((DATA / "images").glob("*.webp")))
     ideas = get_catalog().ideas("de")
-    assert len(entries) == len(ideas) + len({idea.category for idea in ideas})
+    assert set(images.manifest.images_by_idea_id) <= {idea.id for idea in ideas}
+    assert len(entries) == len(images.manifest.images_by_idea_id) + len(DateIdeaCategory)
     for entry in entries:
         head = (DATA / entry.file).read_bytes()[:12]
         assert head[:4] == b"RIFF" and head[8:12] == b"WEBP", entry.file
@@ -47,7 +48,8 @@ def test_lookup_prefers_the_idea_image_then_the_category_image() -> None:
     first = images.for_idea("eimir-date-001", DateIdeaCategory.FOOD_DRINK, "en")
     assert first.id == "eimir-date-001"
     assert first.alt == manifest.images_by_idea_id["eimir-date-001"].alt.en
-    # Every catalog idea has its own image; an id without one falls back to its category.
+    # Every catalog idea has its own image; an unknown idea falls back to its category.
+    assert set(manifest.images_by_idea_id) == {idea.id for idea in get_catalog().ideas("de")}
     fallback = images.for_idea("eimir-date-999", DateIdeaCategory.FOOD_DRINK, "de")
     assert fallback.id == "category-food_drink"
     assert images.read("category-unknown") is None

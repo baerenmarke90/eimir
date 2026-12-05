@@ -558,8 +558,8 @@
     },
     "wish-selection-date-ideas.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "Pro date ideas as typed candidates of the one shared selection (#465 within #1535): Free Wish-only round with the calm Pro hint and no catalog read, combined Wish/idea round, private choice and deliberate publication, common idea planned only through the existing composer with return, downgrade pause with a Wish-only replacement, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance."
+      "baselineTests": 13,
+      "reason": "Pro date ideas as typed candidates of the one shared selection (#465 within #1535): Free Wish-only round with the calm Pro hint and no catalog read, combined Wish/idea round, private choice and deliberate publication, common idea planned only through the existing composer with return, downgrade pause with a Wish-only replacement, and 320 (200 % text)/360/390/430/Expanded Light/Dark reflow and axe acceptance; the guided three-question entry in pick mode (`dateIdeas.guided`, #2589) with the three-idea result, picking under the candidate limit, show others, the way back to the filtered list, and 390/Expanded Light/Dark and reduced-motion reflow and axe acceptance."
     },
     "automatic-recaps.spec.ts": {
       "disposition": "PR_CRITICAL",

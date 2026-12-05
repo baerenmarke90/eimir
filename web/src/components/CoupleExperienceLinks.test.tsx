@@ -245,7 +245,12 @@ describe('Discover couple experiences (#1907 F4)', () => {
       ),
     );
     renderEntry();
-    await screen.findByText(coupleExperiences.questions.happiness.ordinaryJoy);
+    await screen.findByText(
+      coupleExperiences.personal.happiness.ordinaryJoy.replace(
+        '{{name}}',
+        'Alex',
+      ),
+    );
     expect(card().textContent).toContain(
       coupleExperiences.shared.partner.replace('{{name}}', 'Alex'),
     );
@@ -315,7 +320,9 @@ describe('Discover couple experiences (#1907 F4)', () => {
       giftedQuestionId: kind === 'HAPPINESS' ? 'laughter' : null,
     }));
     renderEntry();
-    await screen.findByText(coupleExperiences.questions.happiness.laughter);
+    await screen.findByText(
+      coupleExperiences.personal.happiness.laughter.replace('{{name}}', 'Alex'),
+    );
     expect(card().textContent).toContain(
       coupleExperiences.gift.label.replace('{{name}}', 'Alex'),
     );

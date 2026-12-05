@@ -70,16 +70,6 @@ CATEGORIES: tuple[QuoteCategory, ...] = (
         description="Nähe, Vertrauen und das Gefühl, zusammenzugehören.",
     ),
     QuoteCategory(
-        id="friendship",
-        name="Freundschaft",
-        description="Verbundenheit, Verständnis und gemeinsames Lachen.",
-    ),
-    QuoteCategory(
-        id="motivation",
-        name="Motivation & Erfolg",
-        description="Ermutigung zum Anfangen, Dranbleiben und Wachsen.",
-    ),
-    QuoteCategory(
         id="humor",
         name="Humor & Witzig",
         description="Leichte Gedanken und kleine Schmunzler für zwischendurch.",
@@ -88,21 +78,6 @@ CATEGORIES: tuple[QuoteCategory, ...] = (
         id="life",
         name="Lebensweisheiten",
         description="Gedanken über Zufriedenheit, Zeit und das, was bleibt.",
-    ),
-    QuoteCategory(
-        id="nature",
-        name="Natur & Ruhe",
-        description="Draußen sein, Stille finden und durchatmen.",
-    ),
-    QuoteCategory(
-        id="travel",
-        name="Reisen & Abenteuer",
-        description="Unterwegs sein, Neues entdecken und Neugier behalten.",
-    ),
-    QuoteCategory(
-        id="courage",
-        name="Mut & Neuanfang",
-        description="Der erste Schritt, Veränderung und Zuversicht.",
     ),
     QuoteCategory(
         id="selfcare",
@@ -114,9 +89,25 @@ CATEGORIES: tuple[QuoteCategory, ...] = (
         name="Gemeinsame Erlebnisse & Alltag",
         description="Kleine gemeinsame Momente, die den Alltag besonders machen.",
     ),
+    QuoteCategory(
+        id="general",
+        name="Allgemein",
+        description="Mut, Freundschaft, Natur und Unterwegssein.",
+    ),
 )
 
 CATEGORY_MAP: dict[str, QuoteCategory] = {category.id: category for category in CATEGORIES}
+
+# Retired category IDs and the current category that takes over their selection.
+# The 2026-12 copy review (#2586) folded "motivation" into "courage"; the Product
+# Owner then merged the small categories into "general".
+RETIRED_CATEGORY_SUCCESSORS: dict[str, str] = {
+    "motivation": "general",
+    "courage": "general",
+    "friendship": "general",
+    "nature": "general",
+    "travel": "general",
+}
 
 
 # --- V1 Curated Sources ---

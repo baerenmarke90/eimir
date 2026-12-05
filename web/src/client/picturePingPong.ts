@@ -133,7 +133,7 @@ export async function renderPictureBlob(
 }
 
 /** Three tap-only title suggestions, stable for one picture. */
-export const TITLE_SUGGESTION_COUNT = 6;
+export const TITLE_SUGGESTION_COUNT = 5;
 
 export function titleSuggestionIndexes(pictureId: string): number[] {
   let hash = 0;

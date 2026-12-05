@@ -19,17 +19,50 @@ export const WHO_OF_US_QUESTIONS_PER_ROUND = 5;
 /** The themed pool the remote game asks the server for (`questionSet`). */
 export const WHO_OF_US_QUESTION_SET = 2;
 
-/** One question of each pack in turn, so neighbours differ in theme. */
+/**
+ * Orders the pool so every round of consecutive questions spans different
+ * packs, also across the end of the pool where the rotation wraps around.
+ * A depth-first search tries the pack with the most questions left first;
+ * each pack keeps its own order. Same rule as `_interleave` on the server.
+ */
 function interleave(packs: Readonly<Record<string, readonly string[]>>) {
-  const lists = Object.values(packs);
-  const longest = Math.max(...lists.map((list) => list.length));
-  const pool: string[] = [];
-  for (let row = 0; row < longest; row += 1) {
-    for (const list of lists) {
-      if (row < list.length) pool.push(list[row]);
+  const remaining = new Map(
+    Object.entries(packs).map(([name, ids]) => [name, ids.length]),
+  );
+  const size = Object.values(packs).reduce((sum, ids) => sum + ids.length, 0);
+  const window = WHO_OF_US_QUESTIONS_PER_ROUND - 1;
+  const names: string[] = [];
+
+  const place = (): boolean => {
+    if (names.length === size) return true;
+    const wrapped = Math.max(0, names.length + 1 + window - size);
+    const taken = new Set([
+      ...names.slice(Math.max(0, names.length - window)),
+      ...names.slice(0, wrapped),
+    ]);
+    const candidates = [...remaining.entries()]
+      .filter(([name, left]) => left > 0 && !taken.has(name))
+      .sort((first, second) => second[1] - first[1])
+      .map(([name]) => name);
+    for (const name of candidates) {
+      names.push(name);
+      remaining.set(name, (remaining.get(name) ?? 0) - 1);
+      if (place()) return true;
+      names.pop();
+      remaining.set(name, (remaining.get(name) ?? 0) + 1);
     }
+    return false;
+  };
+
+  if (!place()) {
+    throw new Error('the packs cannot fill rounds of different themes');
   }
-  return pool;
+  const next = new Map(Object.keys(packs).map((name) => [name, 0]));
+  return names.map((name) => {
+    const index = next.get(name) ?? 0;
+    next.set(name, index + 1);
+    return packs[name][index];
+  });
 }
 
 export const WHO_OF_US_QUESTION_IDS: readonly string[] = interleave(

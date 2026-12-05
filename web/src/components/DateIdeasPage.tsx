@@ -36,7 +36,7 @@ import { AddActionLink } from './AddAction';
 import { DateIdeaCard } from './DateIdeaCard';
 import { DateIdeaFilters } from './DateIdeaFilters';
 import { DateIdeaImage } from './DateIdeaImage';
-import { DateIdeasGuide, useGuidedAnswerLabels } from './DateIdeasGuide';
+import { DateIdeasGuide, DateIdeasGuidedResult } from './DateIdeasGuide';
 import { EimirIcon } from './EimirIcon';
 import { OverviewCacheNotice } from './OverviewCacheNotice';
 import { PageHeader } from './PageHeader';
@@ -157,9 +157,6 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
     [catalog.data, filter],
   );
   const savedWishes = savedDateIdeaWishes(client, accountId, spaceId);
-  const answerLabels = useGuidedAnswerLabels(
-    catalog.data ?? { placeTypes: [] },
-  );
 
   // Every adoption opens an existing composer with editable catalog text;
   // nothing is saved before the couple confirms there.
@@ -258,19 +255,6 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
     window.scrollTo({ top: 0 });
   };
   const resultIdeas = guided ? guidedResultWindow(ideas, guided) : [];
-  const relaxedLabels = guided
-    ? [
-        guided.relaxed.maxMinutes !== undefined
-          ? answerLabels.maxMinutes(guided.relaxed.maxMinutes)
-          : null,
-        guided.relaxed.place !== undefined
-          ? answerLabels.place(guided.relaxed.place)
-          : null,
-        guided.relaxed.maxBudget !== undefined
-          ? answerLabels.maxBudget(guided.relaxed.maxBudget)
-          : null,
-      ].filter((label): label is string => label !== null)
-    : [];
 
   const card = (idea: DateIdea) => {
     const titleId = `date-idea-${idea.id}`;
@@ -403,25 +387,38 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
         />
       ) : null}
       {guided && data && resultIdeas.length ? (
-        <section
-          className="date-ideas-result"
-          aria-label={t('dateIdeas.guided.resultTitle')}
+        <DateIdeasGuidedResult
+          catalog={data}
+          relaxed={guided.relaxed}
+          matchCount={ideas.length}
+          shownCount={resultIdeas.length}
+          chips={filters(true)}
+          onAnother={() => {
+            const offset = nextGuidedOffset(guided.offset, ideas.length);
+            setGuided({ ...guided, offset, featuredId: undefined });
+            focusIdea(ideas[offset]?.id);
+          }}
+          onAllMatches={() => {
+            const featured = resultIdeas[0].id;
+            const index = ideas.findIndex((item) => item.id === featured);
+            setGuided(null);
+            setVisibleCount(
+              Math.max(
+                PAGE_SIZE,
+                Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE,
+              ),
+            );
+            window.scrollTo({ top: 0 });
+            focusIdea(featured);
+          }}
+          onAllIdeas={() => {
+            const featured = resultIdeas[0].id;
+            setGuided(null);
+            reset();
+            window.scrollTo({ top: 0 });
+            focusIdea(featured);
+          }}
         >
-          {filters(true)}
-          {relaxedLabels.length ? (
-            <p className="date-ideas-result-relaxed">
-              {t('dateIdeas.guided.relaxed', {
-                labels: new Intl.ListFormat(locale, {
-                  style: 'long',
-                  type: 'conjunction',
-                }).format(
-                  relaxedLabels.map((label) =>
-                    t('dateIdeas.guided.quoted', { label }),
-                  ),
-                ),
-              })}
-            </p>
-          ) : null}
           <div
             key={`${guided.offset}:${resultIdeas[0].id}`}
             className="date-idea date-ideas-result-featured"
@@ -466,41 +463,7 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
               ))}
             </ul>
           ) : null}
-          {ideas.length > resultIdeas.length ? (
-            <div className="date-ideas-result-actions">
-              <button
-                type="button"
-                className="secondary date-ideas-result-action"
-                onClick={() => {
-                  const offset = nextGuidedOffset(guided.offset, ideas.length);
-                  setGuided({ ...guided, offset, featuredId: undefined });
-                  focusIdea(ideas[offset]?.id);
-                }}
-              >
-                {t('dateIdeas.guided.another')}
-              </button>
-              <button
-                type="button"
-                className="tertiary date-ideas-result-action"
-                onClick={() => {
-                  const featured = resultIdeas[0].id;
-                  const index = ideas.findIndex((item) => item.id === featured);
-                  setGuided(null);
-                  setVisibleCount(
-                    Math.max(
-                      PAGE_SIZE,
-                      Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE,
-                    ),
-                  );
-                  window.scrollTo({ top: 0 });
-                  focusIdea(featured);
-                }}
-              >
-                {t('dateIdeas.guided.allMatches', { count: ideas.length })}
-              </button>
-            </div>
-          ) : null}
-        </section>
+        </DateIdeasGuidedResult>
       ) : null}
       {guided ? null : (
         <>

@@ -44,6 +44,7 @@ const dateIdeas = {
     another: 'Andere zeigen',
     allMatches_one: '{{count}} passende Idee',
     allMatches_other: 'Alle {{count}} passenden',
+    allIdeas: 'Alle Ideen zeigen',
     quoted: '„{{label}}“',
     relaxed: 'Zu {{labels}} passt gerade keine Idee, deshalb ohne.',
   },

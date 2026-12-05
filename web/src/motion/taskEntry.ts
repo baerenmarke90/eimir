@@ -129,6 +129,13 @@ function exitLayer(task: TaskPage, scrollY: number): HTMLElement {
   frame.style.width = `${task.width}px`;
   frame.append(task.page);
   layer.append(frame);
+  // The destination may reuse these ids (labels, headings, fields): the
+  // layer must never duplicate one while it is shown.
+  for (const element of [
+    task.page,
+    ...task.page.querySelectorAll<HTMLElement>('[id]'),
+  ])
+    element.removeAttribute('id');
   return layer;
 }
 

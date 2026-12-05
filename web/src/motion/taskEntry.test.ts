@@ -47,6 +47,7 @@ function shell() {
   const page = document.createElement('div');
   page.className = 'page';
   const field = document.createElement('textarea');
+  field.id = 'wish-title';
   page.append(field);
   main.append(page);
   document.body.append(main);
@@ -131,6 +132,8 @@ describe('closeTask', () => {
     expect(field.value).toBe('A draft that was being typed');
     // The frame is a div, never a second main landmark.
     expect(layer?.querySelector('main')).toBeNull();
+    // No id is duplicated while the destination is shown.
+    expect(layer?.querySelector('[id]')).toBeNull();
 
     const [sink, arrive] = (closed?.animations ??
       []) as unknown as FakeAnimation[];

@@ -48,10 +48,8 @@ def test_lookup_prefers_the_idea_image_then_the_category_image() -> None:
     first = images.for_idea("eimir-date-001", DateIdeaCategory.FOOD_DRINK, "en")
     assert first.id == "eimir-date-001"
     assert first.alt == manifest.images_by_idea_id["eimir-date-001"].alt.en
-    # An idea without its own image falls back to its category.
-    assert images.for_idea("eimir-date-004", DateIdeaCategory.FOOD_DRINK, "de").id == (
-        "category-food_drink"
-    )
+    # Every catalog idea has its own image; an unknown idea falls back to its category.
+    assert set(manifest.images_by_idea_id) == {idea.id for idea in get_catalog().ideas("de")}
     fallback = images.for_idea("eimir-date-999", DateIdeaCategory.FOOD_DRINK, "de")
     assert fallback.id == "category-food_drink"
     assert images.read("category-unknown") is None

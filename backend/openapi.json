@@ -24193,6 +24193,17 @@
         "title": "WirReelStylePreferenceView",
         "type": "object"
       },
+      "WishCost": {
+        "description": "Rough cost for both partners, bucketed like the guided budget answers.",
+        "enum": [
+          "FREE",
+          "UP_TO_10_EUR",
+          "UP_TO_20_EUR",
+          "MORE"
+        ],
+        "title": "WishCost",
+        "type": "string"
+      },
       "WishCreate": {
         "additionalProperties": false,
         "description": "A wish is created from authored title and optional shared context labels.\n\n``extra=\"forbid\"`` is more than hygiene here: M3-D01/D02 make\n``status``, ``createdBy``, ``spaceId``, and ``version`` server-controlled.\nA request supplying those fields is rejected rather than silently stripped,\nso the client cannot believe it successfully set them.",
@@ -24200,6 +24211,10 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/WishQuickFacts",
+            "title": "Facts"
           },
           "tags": {
             "items": {
@@ -24347,6 +24362,10 @@
               }
             ],
             "title": "Description"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/WishQuickFacts",
+            "description": "Optional quick facts; a null fact is not known yet. Empty while the Wish is hidden during a game."
           },
           "followedFromWishId": {
             "anyOf": [
@@ -24944,6 +24963,16 @@
         "title": "WishDetectiveWishView",
         "type": "object"
       },
+      "WishDuration": {
+        "description": "Rough time a Wish takes, bucketed like the guided questions (#2593).",
+        "enum": [
+          "UP_TO_30_MIN",
+          "UP_TO_60_MIN",
+          "LONGER"
+        ],
+        "title": "WishDuration",
+        "type": "string"
+      },
       "WishMemoryPhoto": {
         "description": "A shared Memory's own photo, read through that Memory's authorized media route.",
         "properties": {
@@ -25002,6 +25031,15 @@
         ],
         "title": "WishPage",
         "type": "object"
+      },
+      "WishPlace": {
+        "description": "Whether a Wish happens at home or out, like a date idea's place type.",
+        "enum": [
+          "HOME",
+          "OUT"
+        ],
+        "title": "WishPlace",
+        "type": "string"
       },
       "WishPlanReference": {
         "description": "The Plan that originated from this Wish (``Plan.sourceWishId``).\n\nRead-only journey context for presentation (#1790 F2). It carries only\nwhat a Wish surface needs to point to the Plan and show when it happens;\nthe Plan itself stays the source of truth. ``plannedOn`` is a date-only\nschedule and ``plannedStart`` an exact instant; at most one is set, and\nboth are null for a Plan without a date. ``experiencedOn`` is set once\nthe Plan was completed.",
@@ -25071,6 +25109,47 @@
           "experiencedOn"
         ],
         "title": "WishPlanReference",
+        "type": "object"
+      },
+      "WishQuickFacts": {
+        "additionalProperties": false,
+        "description": "Optional quick facts of a Wish (#2593). Each one is optional; an absent or\nnull fact means \"not known yet\". Clients match them against the guided\nquestions; the server never filters by them.",
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishCost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rough cost for both: free, up to 10 EUR, up to 20 EUR, or more."
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishDuration"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rough time: up to 30 minutes, up to 60 minutes, or longer."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "At home or out."
+          }
+        },
+        "title": "WishQuickFacts",
         "type": "object"
       },
       "WishRepeat": {
@@ -25610,6 +25689,17 @@
               }
             ],
             "title": "Description"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishQuickFacts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replaces all facts when supplied; null clears them."
           },
           "tags": {
             "items": {

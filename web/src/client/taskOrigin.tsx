@@ -10,7 +10,11 @@ import {
   useRef,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { DateIdeasFilterState, DateIdeasGuidedState } from './dateIdeas';
+import type {
+  DateIdeasFilterState,
+  DateIdeasGuidedState,
+  GuidedAnswers,
+} from './dateIdeas';
 import { previousEntryIs } from './historyEntries';
 import { parseMapPlace } from './photoPlaces';
 import {
@@ -41,6 +45,7 @@ import {
   WISH_SELECTION_ROUTE,
 } from './routes';
 import { parseStoryFilters, storyFiltersToSearch } from './storyProduct';
+import type { WishFacts } from './wishFacts';
 
 const MAX_ORIGINS = 12;
 const MAX_AGE_MS = 30 * 60 * 1000;
@@ -67,6 +72,13 @@ export interface TaskOriginMetadata {
   /** Restores the wishes' tag filter and order; never published in the URL. */
   planningWishTag?: string | null;
   planningWishSort?: 'newest' | 'title';
+  /** The open wishes' quick-fact filter (#2593). */
+  planningWishFacts?: GuidedAnswers;
+  /** The guided result on Wishes (#2593): answers and window only. */
+  planningWishGuide?: {
+    answers: GuidedAnswers;
+    offset: number;
+  };
   /** Date-only default for a new Plan started from a shared occasion. */
   planningCreateDate?: string;
   /**
@@ -77,6 +89,8 @@ export interface TaskOriginMetadata {
     title: string;
     description?: string;
     dateIdeaId?: string;
+    /** The idea's bucketed facts a new Wish inherits (#2593). */
+    facts?: WishFacts;
   };
   /**
    * Editable prefill for converting a known Wish into a Plan; `plannedOn` is a
@@ -369,6 +383,8 @@ export function TaskOriginProvider({
         planningWishSearch: snapshot.planningWishSearch,
         planningWishTag: snapshot.planningWishTag,
         planningWishSort: snapshot.planningWishSort,
+        planningWishFacts: snapshot.planningWishFacts,
+        planningWishGuide: snapshot.planningWishGuide,
         planningCreateDate: snapshot.planningCreateDate,
         planningCreateDraft: snapshot.planningCreateDraft,
         planningConvertDraft: snapshot.planningConvertDraft,

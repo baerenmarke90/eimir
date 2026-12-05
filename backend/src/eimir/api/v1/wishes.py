@@ -22,7 +22,7 @@ from eimir.places.previews import PlacePreview
 from eimir.plans.models import PlanStatus
 from eimir.wishes import concealment, date_proposals, reminders, service
 from eimir.wishes.journey import NO_JOURNEY, WishJourney, journey_for, journeys_for
-from eimir.wishes.models import Wish, WishStatus
+from eimir.wishes.models import Wish, WishCost, WishDuration, WishFacts, WishPlace, WishStatus
 from eimir.wishes.photos import memory_photos
 
 router = APIRouter(tags=["wishes"])
@@ -33,6 +33,33 @@ ETAG_HEADERS = {
         "schema": {"type": "string"},
     }
 }
+
+
+class WishQuickFacts(ApiModel):
+    """Optional quick facts of a Wish (#2593). Each one is optional; an absent or
+    null fact means "not known yet". Clients match them against the guided
+    questions; the server never filters by them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    duration: WishDuration | None = Field(
+        default=None,
+        description="Rough time: up to 30 minutes, up to 60 minutes, or longer.",
+    )
+    place: WishPlace | None = Field(default=None, description="At home or out.")
+    cost: WishCost | None = Field(
+        default=None,
+        description="Rough cost for both: free, up to 10 EUR, up to 20 EUR, or more.",
+    )
+
+    def domain(self) -> WishFacts:
+        return WishFacts(duration=self.duration, place=self.place, cost=self.cost)
+
+    @classmethod
+    def of(cls, facts: WishFacts | None) -> WishQuickFacts:
+        if facts is None:
+            return cls()
+        return cls(duration=facts.duration, place=facts.place, cost=facts.cost)
 
 
 class WishCreate(ApiModel):
@@ -49,6 +76,7 @@ class WishCreate(ApiModel):
     title: str
     description: str | SkipJsonSchema[None] = None
     tags: ContextTags = Field(default_factory=list)
+    facts: WishQuickFacts | SkipJsonSchema[None] = None
 
     _unique_tags = field_validator("tags")(unique_tags)
 
@@ -112,6 +140,10 @@ class WishUpdate(ApiModel):
     title: str | SkipJsonSchema[None] = None
     description: str | None = None
     tags: ContextTags | SkipJsonSchema[None] = None
+    facts: WishQuickFacts | None = Field(
+        default=None,
+        description="Replaces all facts when supplied; null clears them.",
+    )
 
     @field_validator("tags")
     @classmethod
@@ -166,6 +198,13 @@ class WishDetail(ApiModel):
     title: str
     description: str | None = None
     tags: ContextTags = Field(default_factory=list)
+    facts: WishQuickFacts = Field(
+        default_factory=WishQuickFacts,
+        description=(
+            "Optional quick facts; a null fact is not known yet. Empty while the Wish "
+            "is hidden during a game."
+        ),
+    )
     status: WishStatus
     version: int
     created_at: datetime
@@ -505,6 +544,7 @@ def wish_detail(
         title=wish.payload.title,
         description=wish.payload.description,
         tags=wish.payload.tags,
+        facts=WishQuickFacts.of(wish.payload.facts),
         status=WishStatus(wish.status),
         version=wish.version,
         created_at=wish.created_at,
@@ -582,6 +622,7 @@ def create_wish(
         title=body.title,
         description=body.description,
         tags=body.tags,
+        facts=body.facts.domain() if body.facts is not None else None,
     )
     if not result.created:
         response.status_code = http_status.HTTP_200_OK
@@ -745,6 +786,7 @@ def update_wish(
         title=body.title,
         description=body.description,
         tags=body.tags,
+        facts=body.facts.domain() if body.facts is not None else None,
     )
     response.headers["ETag"] = etag_for(wish.version)
     return wish_detail(session, authorization, wish)

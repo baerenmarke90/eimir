@@ -1143,6 +1143,49 @@ test.describe('Today R4: the living home of a relationship', () => {
       geometry.portraits[1].left,
     );
 
+    // The portraits lie on the stage (Product Owner, 2026-12-05): each photo
+    // fills its ring's box, the ring lies over the photo's edge, the photo
+    // casts a shadow and the heart catches the same light.
+    const depth = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll('.wir-stage .partner-avatar-stack > *'),
+      ].map((column) => {
+        // A portrait without adornments is its own column.
+        const photo = column.matches('.partner-avatar')
+          ? column
+          : column.querySelector('.partner-avatar');
+        const ring = getComputedStyle(column, '::before');
+        const box = column.getBoundingClientRect();
+        const rect = photo?.getBoundingClientRect();
+        return {
+          ringLeft: box.left + Number.parseFloat(ring.left),
+          ringTop: box.top + Number.parseFloat(ring.top),
+          ringWidth: Number.parseFloat(ring.width),
+          ringZ: Number(ring.zIndex),
+          photoLeft: rect?.left ?? Number.NaN,
+          photoTop: rect?.top ?? Number.NaN,
+          photoWidth: rect?.width ?? Number.NaN,
+          photoZ: Number(photo ? getComputedStyle(photo).zIndex : Number.NaN),
+          shadow: photo ? getComputedStyle(photo).boxShadow : 'none',
+        };
+      }),
+    );
+    expect(depth).toHaveLength(2);
+    for (const portrait of depth) {
+      expect(Math.abs(portrait.ringLeft - portrait.photoLeft)).toBeLessThan(1);
+      expect(Math.abs(portrait.ringTop - portrait.photoTop)).toBeLessThan(1);
+      expect(Math.abs(portrait.ringWidth - portrait.photoWidth)).toBeLessThan(
+        1,
+      );
+      expect(portrait.ringZ).toBeGreaterThan(portrait.photoZ);
+      expect(portrait.shadow).not.toBe('none');
+    }
+    expect(
+      await page
+        .locator('.wir-bridge-line svg')
+        .evaluate((node) => getComputedStyle(node).filter),
+    ).toContain('drop-shadow');
+
     await expectNoHorizontalOverflow(page);
     await expectNoWcagViolations(page);
     await capture(page, testInfo, 'connected-390-light');

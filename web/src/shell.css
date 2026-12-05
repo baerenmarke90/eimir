@@ -680,13 +680,6 @@
   .product-shell[data-pages-moving] .product-shell-body {
     overflow-x: clip;
   }
-
-  .product-main[data-navigation-motion="create"]
-    :is(.page-composer-writing, .composer-writing-surface) {
-    --motion-enter-rise: var(--space-2);
-    animation: eimir-motion-enter-shift var(--duration-transition)
-      var(--easing-standard);
-  }
 }
 
 /* Native focus/scroll alignment must clear the fixed bar as well as the

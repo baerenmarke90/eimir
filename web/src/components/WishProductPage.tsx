@@ -38,8 +38,14 @@ import {
 } from '../client/sharedPlanning';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { isHiddenDuringGame } from '../client/wishConcealment';
-import { wishJourneyStage, wishPlanDateLabel } from '../client/wishJourney';
 import { useProposedSchedule } from '../client/wishDateProposal';
+import {
+  sameWishFacts,
+  type WishFacts,
+  wishFacts,
+  wishFactsBody,
+} from '../client/wishFacts';
+import { wishJourneyStage, wishPlanDateLabel } from '../client/wishJourney';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import type { ContextTagEditorHandle } from './ContextTagEditor';
@@ -68,6 +74,7 @@ import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
 import { WishComposer } from './WishComposer';
 import { WishDateProposalAction } from './WishDateProposalAction';
+import { WishFactList } from './WishFactsEditor';
 import { HiddenWishNotice } from './WishGameConcealment';
 import { WishJourneyPath } from './WishJourney';
 import { WishReminderAction } from './WishReminderAction';
@@ -125,6 +132,7 @@ export function WishProductPage({
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editTags, setEditTags] = useState<string[]>([]);
+  const [editFacts, setEditFacts] = useState<WishFacts>({});
   const [tagDraftDirty, setTagDraftDirty] = useState(false);
   const tagEditor = useRef<ContextTagEditorHandle>(null);
   const editFocus = useRef<HTMLDivElement>(null);
@@ -153,6 +161,7 @@ export function WishProductPage({
       (editTitle !== editingWish.title ||
         editDescription !== (editingWish.description ?? '') ||
         tagDraftDirty ||
+        !sameWishFacts(editFacts, wishFacts(editingWish.facts)) ||
         editTags.length !== (editingWish.tags?.length ?? 0) ||
         editTags.some((tag, index) => tag !== editingWish.tags?.[index])),
   );
@@ -310,6 +319,9 @@ export function WishProductPage({
       update: {
         title,
         tags,
+        ...(sameWishFacts(editFacts, wishFacts(editingWish.facts))
+          ? {}
+          : { facts: wishFactsBody(editFacts) }),
         ...(description !== (editingWish.description ?? null)
           ? { description }
           : {}),
@@ -323,6 +335,7 @@ export function WishProductPage({
     setEditTitle(wish.title);
     setEditDescription(wish.description ?? '');
     setEditTags(wish.tags ?? []);
+    setEditFacts(wishFacts(wish.facts));
     setTagDraftDirty(false);
     setEditingWish(wish);
   }
@@ -415,6 +428,7 @@ export function WishProductPage({
         title={editTitle}
         description={editDescription}
         tags={editTags}
+        facts={editFacts}
         tagEditorRef={tagEditor}
         focusRef={editFocus}
         disabled={writesPending}
@@ -422,6 +436,7 @@ export function WishProductPage({
         onTitleChange={setEditTitle}
         onDescriptionChange={setEditDescription}
         onTagsChange={setEditTags}
+        onFactsChange={setEditFacts}
         onTagDraftChange={setTagDraftDirty}
         onSubmit={submitEdit}
         onClose={editorLifecycle.requestClose}
@@ -518,6 +533,7 @@ export function WishProductPage({
           />
         </div>
       ) : null}
+      <WishFactList facts={wishFacts(wish.facts)} />
       <ContextTagList tags={wish.tags} />
       {wish.status === 'OPEN' && accountId && apiBaseUrl ? (
         <WishReminderAction

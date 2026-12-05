@@ -1,0 +1,92 @@
+/* The guided entry (`dateIdeas.guided`) on Wishes (#2593): the couple's matching Wishes,
+   the ones that may fit once one fact is known, then matching ideas. */
+.wishes-guided-result .date-ideas-result-heading:focus {
+  outline: none;
+}
+
+.wishes-guided-result .date-ideas-result-heading:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.wishes-guide-maybe,
+.wishes-guide-ideas {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.wishes-guided-result h3.date-ideas-filter-label {
+  margin: 0;
+}
+
+/* The group heading sits right above its Wishes. */
+.wishes-guide-maybe > .planen-wish-groups {
+  margin-top: 0;
+}
+
+.wishes-guide-fill {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  border: 0;
+}
+
+.wishes-guide-fill > p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.wishes-guide-fill-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The removable answer chips' shape, as a one-tap choice. */
+.wishes-guide-fill-value {
+  min-height: var(--touch-target-web);
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-shared-surface);
+  color: var(--color-text);
+  font: var(--font-supporting-copy);
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wishes-guide-fill-value:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.wishes-guide-fill:disabled .wishes-guide-fill-value {
+  opacity: 0.6;
+}
+
+.wishes-guide-pro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.wishes-guide-pro a {
+  color: inherit;
+}
+
+/* A Wish that starts to fit arrives in the matches; the reduced-motion
+   preference keeps the plain swap. */
+@media (prefers-reduced-motion: no-preference) {
+  .wishes-guided-result .planen-wish-list > li {
+    animation: eimir-motion-enter-travel var(--duration-transition)
+      var(--easing-enter) backwards;
+  }
+}

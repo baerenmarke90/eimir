@@ -14,6 +14,7 @@ import {
   type DateIdeasFilterState,
   type DateIdeasGuidedState,
   filterDateIdeas,
+  GUIDED_RESULT_SIZE,
   type GuidedAnswers,
   guidedDateIdeasFilter,
   guidedResultWindow,
@@ -31,6 +32,7 @@ import {
   wishDetailPath,
 } from '../client/routes';
 import { type TaskOriginMetadata, useTaskOrigin } from '../client/taskOrigin';
+import { wishFactsFromDateIdea } from '../client/wishFacts';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { AddActionLink } from './AddAction';
 import { DateIdeaCard } from './DateIdeaCard';
@@ -142,6 +144,42 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
           ?.focus({ preventScroll: true });
     });
   }, [location.state, resolveOrigin, categoryIds, catalog.data]);
+
+  // A matching idea opened from the guided result on Wishes (#2593) arrives
+  // with the answers and shows as the featured idea of the same result.
+  const guideStart = (
+    location.state as {
+      dateIdeasGuide?: { answers: GuidedAnswers; featuredId: string };
+    } | null
+  )?.dateIdeasGuide;
+  const startedGuide = useRef<unknown>(null);
+  useLayoutEffect(() => {
+    if (!guideStart || startedGuide.current === guideStart || !catalog.data)
+      return;
+    startedGuide.current = guideStart;
+    const result = guidedDateIdeasFilter(
+      catalog.data.ideas,
+      guideStart.answers,
+    );
+    const matches = filterDateIdeas(catalog.data.ideas, result.filter);
+    const index = Math.max(
+      0,
+      matches.findIndex((item) => item.id === guideStart.featuredId),
+    );
+    setFilter(result.filter);
+    setGuided({
+      offset: index - (index % GUIDED_RESULT_SIZE),
+      featuredId: matches[index]?.id,
+      relaxed: result.relaxed,
+    });
+    window.requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(
+          `[data-date-idea-key="${CSS.escape(matches[index]?.id ?? '')}"]`,
+        )
+        ?.focus({ preventScroll: true }),
+    );
+  }, [guideStart, catalog.data]);
 
   useEffect(
     () =>
@@ -298,6 +336,7 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
                       title: idea.wishTitle,
                       description: idea.description,
                       dateIdeaId: idea.id,
+                      facts: wishFactsFromDateIdea(idea),
                     },
                   });
                 }}

@@ -56,6 +56,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Select plugins for this tree
+        # Decision 0019 (#2183): eimir-core has no Pro tree and runs Core only.
+        working-directory: .
+        run: |
+          if [ ! -f backend/pro/pyproject.toml ]; then
+            echo "EIMIR_PLUGINS=" >> "$GITHUB_ENV"
+            echo "EIMIR_CORE_ONLY_TREE=true" >> "$GITHUB_ENV"
+            echo "No Pro tree: Core only; Pro tests skip with the Core-only reason."
+          fi
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -114,6 +124,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Select plugins for this tree
+        # Decision 0019 (#2183): eimir-core has no Pro tree and runs Core only.
+        working-directory: .
+        run: |
+          if [ ! -f backend/pro/pyproject.toml ]; then
+            echo "EIMIR_PLUGINS=" >> "$GITHUB_ENV"
+            echo "EIMIR_CORE_ONLY_TREE=true" >> "$GITHUB_ENV"
+            echo "No Pro tree: Core only; Pro tests skip with the Core-only reason."
+          fi
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -155,13 +175,22 @@ jobs:
           uv run --frozen pytest -m integration -q --durations=20 \
             --junitxml="$report" "${selected[@]}"
           uv run --frozen python - "$report" "$expected" <<'PY'
+          import os
           import sys
           import xml.etree.ElementTree as ET
 
           root = ET.parse(sys.argv[1]).getroot()
           expected = int(sys.argv[2])
           testcases = root.findall(".//testcase")
-          skipped = sum(case.find("skipped") is not None for case in testcases)
+          # Without the Pro tree (eimir-core) a skip is accepted only with the
+          # Core-only reason of backend/tests/conftest.py.
+          core_only_reason = "Core-only configuration"
+          core_only = os.environ.get("EIMIR_CORE_ONLY_TREE") == "true"
+          skipped = sum(
+              case.find("skipped") is not None
+              and not (core_only and core_only_reason in (case.find("skipped").get("message") or ""))
+              for case in testcases
+          )
 
           if len(testcases) != expected:
               raise SystemExit(

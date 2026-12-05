@@ -28,6 +28,7 @@ archive_only = ["design-reference-media", "historical-checksum-evidence"]
 publisher_requires = [
   "backend/pyproject.toml",
   "backend/uv.lock",
+  "backend/Dockerfile",
   "backend/pro/pyproject.toml",
   "backend/admin/pyproject.toml",
 ]
@@ -69,6 +70,11 @@ core_exclude = "pro-coupled-core-tests"
 id = "official-uv-workspace"
 reason = "The official uv workspace (members pro and admin) and its full lockfile, unchanged: the publisher skips Core's workspace files and takes these from the Pro tree (compose_source in scripts/test_deployment_channel.py)."
 patterns = ["backend/pyproject.toml", "backend/uv.lock"]
+
+[[include]]
+id = "official-backend-dockerfile"
+reason = "The two-stage backend Dockerfile (core and pro stages) of the official images, unchanged: the publisher skips Core's Core-only Dockerfile and takes this one (compose_source in scripts/test_deployment_channel.py)."
+patterns = ["backend/Dockerfile"]
 
 [[include]]
 id = "shared-repository-configuration"
@@ -120,6 +126,11 @@ patterns = ["scripts/supply_chain_state.py", "tools/ci/test_supply_chain_state.p
 id = "uv-workspace"
 reason = "Two versions of one pair: the Core tree carries the Core-only workspace (transformed, re-locked), the Pro tree the official workspace with the plugin members. Their [project] tables are equal (checked by the split gate)."
 patterns = ["backend/pyproject.toml", "backend/uv.lock"]
+
+[[overlap]]
+id = "backend-dockerfile"
+reason = "Two versions of one file: the Core tree carries the Core-only Dockerfile (transformed, no plugin project files, no pro stage), the Pro tree the official two-stage Dockerfile."
+patterns = ["backend/Dockerfile"]
 
 [[overlap]]
 id = "shared-release-manifest"

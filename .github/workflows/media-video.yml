@@ -102,6 +102,14 @@ jobs:
       EIMIR_PLUGINS: pro
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select plugins for this tree
+        # Decision 0019 (#2183): eimir-core has no Pro tree and runs Core only.
+        run: |
+          if [ ! -f backend/pro/pyproject.toml ]; then
+            echo "EIMIR_PLUGINS=" >> "$GITHUB_ENV"
+            echo "EIMIR_CORE_ONLY_TREE=true" >> "$GITHUB_ENV"
+            echo "No Pro tree: Core only; Pro tests skip with the Core-only reason."
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15.2"
@@ -131,16 +139,32 @@ jobs:
       - name: Real codec, ranges, streaming and database lifecycle
         working-directory: backend
         run: |
-          uv run --frozen pytest -q --junitxml=/tmp/video-results.xml \
-            pro/pro_tests/unit/test_video_processing.py tests/unit/test_audio_processing.py tests/unit/test_media_content.py \
-            tests/unit/test_media_streaming.py tests/unit/test_codec_advisories.py \
-            tests/integration/test_video_playback.py \
-            pro/pro_tests/integration/test_video_lifecycle.py tests/integration/test_heart_voice_notes.py \
-            tests/media/acceptance_video_lifecycle.py
+          tests=(
+            tests/unit/test_audio_processing.py tests/unit/test_media_content.py
+            tests/unit/test_media_streaming.py tests/unit/test_codec_advisories.py
+            tests/integration/test_video_playback.py tests/integration/test_heart_voice_notes.py
+          )
+          # Video processing is Pro (Decision 0019): eimir-core runs the Core part only.
+          if [ -f pro/pyproject.toml ]; then
+            tests+=(
+              pro/pro_tests/unit/test_video_processing.py
+              pro/pro_tests/integration/test_video_lifecycle.py
+              tests/media/acceptance_video_lifecycle.py
+            )
+          fi
+          uv run --frozen pytest -q --junitxml=/tmp/video-results.xml "${tests[@]}"
           python - <<'PY'
+          import os
           import xml.etree.ElementTree as ET
+          core_only_reason = "Core-only configuration"
+          core_only = os.environ.get("EIMIR_CORE_ONLY_TREE") == "true"
           cases = ET.parse("/tmp/video-results.xml").findall(".//testcase")
-          if not cases or any(case.find("skipped") is not None for case in cases):
+          unexpected = [
+              case for case in cases
+              if case.find("skipped") is not None
+              and not (core_only and core_only_reason in (case.find("skipped").get("message") or ""))
+          ]
+          if not cases or unexpected:
               raise SystemExit("Video acceptance must execute without skips.")
           PY
 

@@ -76,6 +76,49 @@ export async function fulfillDefaultProductContext(
     });
     return true;
   }
+  // Without a saved choice Momente › Erinnerungen shows the default Story
+  // (#2283).
+  if (
+    request.method() === 'GET' &&
+    /^\/api\/v1\/spaces\/[^/]+\/appearance\/memory-world$/.test(pathname)
+  ) {
+    await route.fulfill({
+      json: { worldId: 'story', version: 0 },
+      headers: {
+        ETag: '"fixture-memory-world:absent"',
+        'Cache-Control': 'private, no-store',
+      },
+    });
+    return true;
+  }
+  // The personal diary background: journeys see the default paper.
+  if (
+    request.method() === 'GET' &&
+    /^\/api\/v1\/spaces\/[^/]+\/appearance\/diary-background$/.test(pathname)
+  ) {
+    await route.fulfill({
+      json: { backgroundId: 'paper', version: 0 },
+      headers: {
+        ETag: '"fixture-diary-background:absent"',
+        'Cache-Control': 'private, no-store',
+      },
+    });
+    return true;
+  }
+  // The personal Wir reel style: journeys see the default circles (#2345).
+  if (
+    request.method() === 'GET' &&
+    /^\/api\/v1\/spaces\/[^/]+\/appearance\/wir-reels$/.test(pathname)
+  ) {
+    await route.fulfill({
+      json: { styleId: 'circles', version: 0 },
+      headers: {
+        ETag: '"fixture-wir-reels:absent"',
+        'Cache-Control': 'private, no-store',
+      },
+    });
+    return true;
+  }
   // Explicit shell/bootstrap additions only. Dedicated acceptance journeys
   // intercept these before this default; arbitrary writes remain unexpected.
   if (
@@ -107,7 +150,7 @@ export async function fulfillDefaultProductContext(
   }
   if (
     request.method() === 'GET' &&
-    /^\/api\/v1\/spaces\/[^/]+\/(memories\/[^/]+\/(plans|wishes)|(heart-moments|milestones)\/[^/]+\/plans)$/.test(
+    /^\/api\/v1\/spaces\/[^/]+\/(memories|heart-moments|milestones)\/[^/]+\/(plans|wishes)$/.test(
       pathname,
     )
   ) {

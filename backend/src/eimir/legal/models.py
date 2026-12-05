@@ -23,6 +23,9 @@ class TermsAcceptanceOrigin(StrEnum):
     SIGNUP_REDEMPTION = "signup_redemption"
     """While redeeming a proof that carried no current acceptance."""
 
+    INVITATION_JOIN = "invitation_join"
+    """While joining a Space with an invitation."""
+
     OIDC_SIGNUP = "oidc_signup"
     """Before leaving for an external identity provider that then created the Account."""
 
@@ -51,7 +54,7 @@ class TermsAcceptance(IdMixin, Base):
     __table_args__ = (
         UniqueConstraint("account_id", "version"),
         CheckConstraint(
-            "origin IN ('signup_request', 'signup_redemption', 'oidc_signup')",
+            "origin IN ('signup_request', 'signup_redemption', 'oidc_signup', 'invitation_join')",
             name="origin_is_known",
         ),
     )

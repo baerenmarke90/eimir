@@ -191,28 +191,19 @@ img { max-width: 100%; }
 .phone { --s: 0.56; position: relative; flex: none; overflow: clip; overflow-clip-margin: 6px; width: calc(433.66px * var(--s)); height: calc(905.34px * var(--s)); filter: drop-shadow(0 8px 32px var(--color-shadow-overlay)); }
 .phone .mockframe { transform: scale(var(--s)); transform-origin: 0 0; }
 .phone .mockframe .screen { background: var(--color-surface); }
-.phone .screen > img, .screen-stack img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.screen-stack { position: absolute; inset: 0; }
+.phone .screen > img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .screen-scroll, .screen-scroll .track { position: relative; }
 .screen-scroll .track > img:first-child { display: block; width: 100%; height: auto; }
-/* The garden shows a year in time-lapse: the app's own scene in six states, each fading over the previous one from a view further right, with a clock chip. */
-.garden-window { position: absolute; left: 4.93%; top: 34.29%; width: 90.15%; height: 25.6%; overflow: hidden; border-radius: 20px; }
-.garden-live { display: block; width: 100%; height: 100%; }
-.gt { position: absolute; left: 10px; top: 10px; padding: 4px 16px; border-radius: 999px; background: color-mix(in srgb, var(--color-surface-raised) 86%, transparent); color: var(--color-text); font: 600 22px/1.3 var(--font-ui); opacity: 0; }
-.gt0, .lf0 { opacity: 1; }
-.lifeline-scrub { position: absolute; left: 5.13%; top: 58.05%; width: 89.74%; height: 14.09%; }
+.lf0 { opacity: 1; }
+.lifeline-scrub { position: absolute; left: 5.13%; top: 58.56%; width: 89.74%; height: 8.06%; }
 .lf { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 /* Endless, calm auto-scroll of the long captures: down and back again without a seam. */
 @media (prefers-reduced-motion: no-preference) {
-  .screen-scroll .track { --shift: 80.4%; animation: scroll-down 36s ease-in-out infinite alternate; }
-  .screen-scroll.story .track { --shift: 73.5%; animation-duration: 26s; }
-  .gt { animation: tl-cycle 42s linear infinite both; }
-  .gt0 { animation-delay: -1.4s; } .gt1 { animation-delay: 5.6s; } .gt2 { animation-delay: 12.6s; }
-  .gt3 { animation-delay: 19.6s; } .gt4 { animation-delay: 26.6s; } .gt5 { animation-delay: 33.6s; }
+  .screen-scroll .track { --shift: 80.57%; animation: scroll-down 36s ease-in-out infinite alternate; }
+  .screen-scroll.story .track { --shift: 66.67%; animation-duration: 26s; }
   .lf { animation-duration: 10.2s; animation-timing-function: linear; animation-iteration-count: infinite; }
   .lf0 { animation-name: lf-0; } .lf1 { animation-name: lf-1; } .lf2 { animation-name: lf-2; } .lf3 { animation-name: lf-3; }
   @keyframes scroll-down { to { transform: translateY(calc(-1 * var(--shift))); } }
-  @keyframes tl-cycle { 0% { opacity: 0; } 3.34% { opacity: 1; } 20% { opacity: 1; } 20.01% { opacity: 0; } 100% { opacity: 0; } }
   @keyframes lf-0 { 0.0% { opacity: 1; } 16.67% { opacity: 1; } 19.12% { opacity: 0; } 100.0% { opacity: 1; } }
   @keyframes lf-1 { 0.0% { opacity: 0; } 14.22% { opacity: 0; } 16.67% { opacity: 1; } 33.33% { opacity: 1; } 35.78% { opacity: 0; } 80.88% { opacity: 0; } 83.33% { opacity: 1; } 100.0% { opacity: 1; } }
   @keyframes lf-2 { 0.0% { opacity: 0; } 30.88% { opacity: 0; } 33.33% { opacity: 1; } 50.0% { opacity: 1; } 52.45% { opacity: 0; } 64.22% { opacity: 0; } 66.67% { opacity: 1; } 83.33% { opacity: 1; } 85.78% { opacity: 0; } 100.0% { opacity: 0; } }
@@ -269,12 +260,19 @@ img { max-width: 100%; }
 .space h3 { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
 .space p { margin-top: var(--space-2); color: var(--color-text-secondary); max-width: 32rem; }
 
-/* Access: browser, PWA, self-hosted */
+/* Access (Android app, browser, PWA) and Pro (free next to Pro) */
 .access { padding-block: 0 var(--space-section); }
 .ways { display: grid; gap: var(--space-4); margin-top: var(--space-10); }
 .way { padding: var(--space-6); border-radius: var(--radius-hero); background: var(--color-surface); }
 .way h3 { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
 .way p { margin-top: var(--space-3); color: var(--color-text-secondary); }
+.way .points { margin-top: var(--space-4); }
+.pro .hint { margin-top: var(--space-5); }
+.link-out { display: inline-flex; align-items: center; min-height: var(--size-touch); font-weight: 600; text-decoration: none; }
+.link-out::after { content: "\2192"; margin-inline-start: var(--space-2); }
+.link-out:hover { text-decoration: underline; }
+/* The Pro mark beside a feature tag, in the hero chip's colours. */
+.pro-mark { display: inline-block; margin-inline-start: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-private) var(--chip-fill), transparent); color: var(--color-text); font-size: 0.75rem; vertical-align: 1px; }
 
 /* Privacy band: the app's own entry gradient. */
 .privacy { padding-block: var(--space-section); color: var(--color-text-inverse); background: linear-gradient(160deg, var(--color-entry-hero-start), var(--color-entry-hero-middle) 55%, var(--color-entry-hero-end)); }
@@ -306,6 +304,7 @@ img { max-width: 100%; }
 .closing-card .button { margin-top: var(--space-8); }
 
 /* Legal pages */
+.legal .bar { flex-wrap: wrap; row-gap: var(--space-1); }
 .legal main { padding-block: var(--space-10) 56px; overflow-wrap: anywhere; }
 .legal h1 { font-size: clamp(1.875rem, 7vw, 2.5rem); line-height: 1.15; }
 .legal h2 { font-size: 1.375rem; line-height: 1.2; margin-top: var(--space-8); }
@@ -324,6 +323,7 @@ footer a { display: inline-flex; align-items: center; min-height: var(--size-tou
   .space .panel { height: 380px; }
   .principles { grid-template-columns: repeat(2, 1fr); gap: var(--space-10); }
   .ways { grid-template-columns: repeat(3, 1fr); }
+  .ways.two { grid-template-columns: repeat(2, 1fr); }
   .closing-card { padding: 72px var(--space-12); }
 }
 @media (min-width: 840px) {

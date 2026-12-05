@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from '../motion/reducedMotion';
+
 let smoothEntryRequested = false;
 
 /**
@@ -79,11 +81,7 @@ export function applyRouteEntryHandoff(
   if (!targetId) {
     // Reselecting the page already shown glides back to its start instead of
     // jumping; reduced motion keeps the immediate jump.
-    if (
-      smooth &&
-      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    )
-      glideToTop();
+    if (smooth && !prefersReducedMotion()) glideToTop();
     else window.scrollTo(0, 0);
     return;
   }

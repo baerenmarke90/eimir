@@ -1,12 +1,17 @@
 """Curated, code-owned catalog of daily quotes, categories, and sources.
 
 This catalog is closed and code-owned (#1151):
-- Every saying is AI-generated text without an individual author. It is selected for
-  eimir. and used under the repository license, so no author or citation is shown.
+- The sayings are text without an individual author (AI-generated drafts, edited and
+  approved one by one by the Product Owner). They are used under the repository
+  license, so no author or citation is shown.
+- A separate small set of "Klassiker" are public-domain quotations. They show the
+  author and work; translations are our own and are labelled as translations.
 - The previous catalog of public-domain quotations and first-party editorial sayings is
   archived in `backend/pro/archive/quotes` and no longer served.
 - Rights and provenance stay recorded per saying in `daily_sayings.json`.
 - Each saying expresses a complete thought and carries exactly one category.
+- A collection holds the shared rights data. A single entry may override
+  `publication_year` and `source_display` (for example the work of an author).
 """
 
 from __future__ import annotations
@@ -65,16 +70,6 @@ CATEGORIES: tuple[QuoteCategory, ...] = (
         description="Nähe, Vertrauen und das Gefühl, zusammenzugehören.",
     ),
     QuoteCategory(
-        id="friendship",
-        name="Freundschaft",
-        description="Verbundenheit, Verständnis und gemeinsames Lachen.",
-    ),
-    QuoteCategory(
-        id="motivation",
-        name="Motivation & Erfolg",
-        description="Ermutigung zum Anfangen, Dranbleiben und Wachsen.",
-    ),
-    QuoteCategory(
         id="humor",
         name="Humor & Witzig",
         description="Leichte Gedanken und kleine Schmunzler für zwischendurch.",
@@ -83,21 +78,6 @@ CATEGORIES: tuple[QuoteCategory, ...] = (
         id="life",
         name="Lebensweisheiten",
         description="Gedanken über Zufriedenheit, Zeit und das, was bleibt.",
-    ),
-    QuoteCategory(
-        id="nature",
-        name="Natur & Ruhe",
-        description="Draußen sein, Stille finden und durchatmen.",
-    ),
-    QuoteCategory(
-        id="travel",
-        name="Reisen & Abenteuer",
-        description="Unterwegs sein, Neues entdecken und Neugier behalten.",
-    ),
-    QuoteCategory(
-        id="courage",
-        name="Mut & Neuanfang",
-        description="Der erste Schritt, Veränderung und Zuversicht.",
     ),
     QuoteCategory(
         id="selfcare",
@@ -109,9 +89,25 @@ CATEGORIES: tuple[QuoteCategory, ...] = (
         name="Gemeinsame Erlebnisse & Alltag",
         description="Kleine gemeinsame Momente, die den Alltag besonders machen.",
     ),
+    QuoteCategory(
+        id="general",
+        name="Allgemein",
+        description="Mut, Freundschaft, Natur und Unterwegssein.",
+    ),
 )
 
 CATEGORY_MAP: dict[str, QuoteCategory] = {category.id: category for category in CATEGORIES}
+
+# Retired category IDs and the current category that takes over their selection.
+# The 2026-12 copy review (#2586) folded "motivation" into "courage"; the Product
+# Owner then merged the small categories into "general".
+RETIRED_CATEGORY_SUCCESSORS: dict[str, str] = {
+    "motivation": "general",
+    "courage": "general",
+    "friendship": "general",
+    "nature": "general",
+    "travel": "general",
+}
 
 
 # --- V1 Curated Sources ---
@@ -151,7 +147,7 @@ def _load_localized_sayings() -> tuple[DailyQuote, ...]:
                 collection.get("rights_classification", RightsClassification.PUBLIC_DOMAIN)
             )
             rights_basis = collection["rights_basis"]
-            source_display = collection.get("source_display")
+            source_display = entry.get("source_display", collection.get("source_display"))
             translator = collection.get("translator")
             original_locale = collection.get("original_locale", "de")
             if locale != original_locale and (
@@ -178,8 +174,14 @@ def _load_localized_sayings() -> tuple[DailyQuote, ...]:
                     rights_classification=rights,
                     attribution_required=bool(author),
                     original_work=entry["work"],
-                    source_edition=f"{collection['source_edition']} {collection['source_url']}",
-                    publication_year=collection.get("publication_year"),
+                    source_edition=" ".join(
+                        part
+                        for part in (collection["source_edition"], collection.get("source_url", ""))
+                        if part
+                    ),
+                    publication_year=entry.get(
+                        "publication_year", collection.get("publication_year")
+                    ),
                     translator=translator,
                     rights_basis=rights_basis,
                 )

@@ -29,6 +29,7 @@ from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
 from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT, ProtectedPayload
+from eimir.places.address import AddressParts, split_address
 
 COORDINATE_PLACES = 6
 """Number of persisted decimal places (M3-D06).
@@ -56,9 +57,20 @@ class PlacePayload(ProtectedPayload):
     name: str
     description: str | None = None
     address: str | None = None
+    # What a person edits (#2388). ``address`` is always composed from them;
+    # text written as a whole carries no parts.
+    street: str | None = None
+    postal_code: str | None = None
+    city: str | None = None
     geocoding_source: str | None = None
     latitude: Decimal | None = Field(default=None, ge=-90, le=90)
     longitude: Decimal | None = Field(default=None, ge=-180, le=180)
+
+    @property
+    def address_parts(self) -> AddressParts:
+        """The stored parts, or the ones recognized in text that has none."""
+        stored = AddressParts(self.street, self.postal_code, self.city)
+        return stored if stored != AddressParts() else split_address(self.address)
 
     @model_validator(mode="after")
     def coordinates_are_a_pair(self) -> Self:

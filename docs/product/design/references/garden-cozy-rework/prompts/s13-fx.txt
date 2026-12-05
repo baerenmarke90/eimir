@@ -1,0 +1,10 @@
+BLACK
+Sheet S13, light and particle effects for the game, painted as soft light directly on pure black. Each effect is isolated: no outline, no dark rim, no grey halo, no sticker or badge shape behind it; the black around every effect stays pure black right up to its soft edge. Two rows of four, evenly spaced with wide black gaps, every effect complete.
+1. Pollen mote: a tiny soft round warm-honey glowing dot.
+2. Sparkle: a small soft four-pointed warm white sparkle star.
+3. Water droplet: a single small clear pale-blue water drop with a white highlight.
+4. Splash ring: a thin oval ring of pale-blue water as seen at a three-quarter angle, with tiny droplets on it.
+5. Petal: a single soft curved pale cream flower petal.
+6. Leaf: a single small honey-orange autumn leaf.
+7. Snowflake: a soft round fluffy white snowflake.
+8. Dust puff: a small soft round puff of warm sand-coloured soil dust.

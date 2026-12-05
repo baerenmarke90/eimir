@@ -158,13 +158,20 @@
   touch-action: none;
 }
 
-.photo-edit-stage .photo-edit-frame-move:hover,
-.photo-edit-stage .photo-edit-handle:hover,
 .photo-edit-stage .photo-edit-frame-move:active,
 .photo-edit-stage .photo-edit-handle:active {
   background: transparent;
   box-shadow: none;
   transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .photo-edit-stage .photo-edit-frame-move:hover,
+  .photo-edit-stage .photo-edit-handle:hover {
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
 }
 
 .photo-edit-stage .photo-edit-frame-move {
@@ -327,11 +334,18 @@
   cursor: nwse-resize;
 }
 
-.photo-edit-view .photo-edit-text-resize:hover,
 .photo-edit-view .photo-edit-text-resize:active {
   background: transparent;
   box-shadow: none;
   transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .photo-edit-view .photo-edit-text-resize:hover {
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
 }
 
 .photo-edit-text-resize::before {

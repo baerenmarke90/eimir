@@ -1,6 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import storyProducts from '../../src/i18n/locales/storyProducts';
+import {
+  appearanceOption,
+  applyAppearance,
+  chooseAppearance,
+  openAppearance,
+} from '../support/appearance';
 import AxeBuilder from '../support/axe';
 import { pinDiaryLayout } from '../support/diaryLayout';
 import {
@@ -33,8 +39,8 @@ const CHAPTERS = [
   {
     id: 'chapter-weekend',
     title: 'Weekends away',
-    startOn: '2026-04-19',
-    endOn: '2026-11-06',
+    startOn: '2026-03-19',
+    endOn: '2026-04-26',
   },
   {
     id: 'chapter-cooking',
@@ -133,17 +139,20 @@ test.describe('Momente Album design (#1960)', () => {
   for (const item of CASES.filter((c) =>
     ['320-light', '390-light', '390-dark', '1280-light'].includes(c.name),
   )) {
-    test(`Chapters in the Album diary at ${item.name} are bookmarked strips that reflow and pass axe`, async ({
+    test(`Chapters in the Album diary at ${item.name} are bookmarked dividers that reflow and pass axe`, async ({
       page,
     }, testInfo) => {
       await openDiary(page, item, item.scheme, CHAPTERS);
 
-      const strips = page.locator(
-        '.momente-diary-section[data-diary-layout="album"] .diary-chapter-periods a',
+      // Months no longer repeat running chapters; an end gets one quiet line.
+      await expect(
+        page.locator('.story-timeline-months .diary-chapter-periods'),
+      ).toHaveCount(0);
+      const end = page.locator(
+        '.momente-diary-section[data-diary-layout="album"] .diary-chapter-end',
       );
-      await expect(strips.first()).toBeVisible();
-      // The ribbon replaces the book icon in the Album.
-      await expect(strips.first().locator('.eimir-icon')).toBeHidden();
+      await expect(end).toHaveCount(1);
+      await expect(end).toContainText(CHAPTERS[0].title);
       // A chapter start is a bookmarked divider between entries, not a tinted card.
       const divider = page.locator(
         '.momente-diary-section[data-diary-layout="album"] .chapter-diary-marker',
@@ -153,10 +162,6 @@ test.describe('Momente Album design (#1960)', () => {
       await expect(
         page.getByRole('link', { name: /Festival summer/ }),
       ).toBeVisible();
-      // The link stays a real link with its chapter title as the name.
-      await expect(
-        page.getByRole('link', { name: new RegExp(CHAPTERS[0].title) }),
-      ).toBeVisible();
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 
       const result = await new AxeBuilder({ page })
@@ -164,7 +169,7 @@ test.describe('Momente Album design (#1960)', () => {
         .analyze();
       expect(result.violations).toEqual([]);
 
-      await strips.first().scrollIntoViewIfNeeded();
+      await divider.scrollIntoViewIfNeeded();
       await captureScreenshot(
         page,
         testInfo,
@@ -178,7 +183,7 @@ test.describe('Momente Album design (#1960)', () => {
     await pinDiaryLayout(page, 'compact');
     await openDiary(page, { width: 390, height: 844 }, 'light', CHAPTERS);
     await expect(
-      page.locator('.diary-chapter-periods a').first().locator('.eimir-icon'),
+      page.locator('.chapter-diary-marker').first().locator('.eimir-icon'),
     ).toBeVisible();
   });
 
@@ -261,22 +266,20 @@ test.describe('Momente Album design (#1960)', () => {
       page.locator('.momente-diary-section[data-diary-layout="album"]'),
     ).toBeVisible();
 
-    await page.goto('/more/settings/appearance');
-    const group = page.getByRole('radiogroup', {
-      name: storyProducts.momentsLayout.title,
-    });
-    await expect(group).toBeVisible();
+    await openAppearance(page, '/moments');
     await expect(
-      group.getByRole('radio', {
-        name: new RegExp(storyProducts.momentsLayout.album.name),
-      }),
+      appearanceOption(
+        page,
+        storyProducts.momentsLayout.title,
+        storyProducts.momentsLayout.album.name,
+      ).getByRole('radio'),
     ).toBeChecked();
-
-    await group
-      .getByRole('radio', {
-        name: new RegExp(storyProducts.momentsLayout.compact.name),
-      })
-      .check();
+    await chooseAppearance(
+      page,
+      storyProducts.momentsLayout.title,
+      storyProducts.momentsLayout.compact.name,
+    );
+    await applyAppearance(page);
 
     await page.goto('/story?tab=timeline');
     await expect(

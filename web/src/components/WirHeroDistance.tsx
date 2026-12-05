@@ -13,6 +13,7 @@ import {
 import { Link } from 'react-router-dom';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
+import { isDemoModeConfigured } from '../client/demoMode';
 import {
   DISTANCE_STAGE_MAX,
   distanceStage,
@@ -22,6 +23,7 @@ import {
   PARTNER_LOCATION_MAP_ROUTE,
   PARTNER_LOCATION_SETTINGS_ROUTE,
 } from '../client/routes';
+import { useOpenTaskLink } from '../client/taskOrigin';
 import {
   distanceChangeMayPlay,
   forgetDistanceSeen,
@@ -32,7 +34,12 @@ import { useTranslation } from '../i18n';
 import { type AttentionTicket, attentionScheduler } from '../motion/attention';
 import { feedback } from '../motion/feedback';
 import { useStagePhase } from '../motion/stage';
-import { isVisibleNow, observeVisibility } from '../motion/visibility';
+import { durationMs } from '../motion/tokens';
+import {
+  isVisibleNow,
+  observeVisibility,
+  viewSettled,
+} from '../motion/visibility';
 import {
   PartnerDistanceGlyph,
   useDistanceAsOfLabel,
@@ -131,6 +138,7 @@ export function useWirHeroDistance({
   const ticketRef = useRef<AttentionTicket | null>(null);
   const settleRef = useRef<(() => void) | null>(null);
 
+  const introduceInDemo = isDemoModeConfigured();
   const distance = line?.kind === 'distance' ? line : null;
   const liveStage = distance ? distanceStage(distance.band) : null;
   const fresh = distance ? isDistanceFresh(distance.asOf) : false;
@@ -140,7 +148,12 @@ export function useWirHeroDistance({
   let shownStage = shown?.owner === owner ? shown.stage : null;
   if (liveStage !== null && shownStage === null) {
     const seen = fresh ? readDistanceSeen(accountId, spaceId) : null;
-    shownStage = seen?.stage ?? liveStage;
+    // The public Demo has no earlier visit to compare with, so its first view
+    // starts from the farthest step and plays the hop to the live one (Product
+    // Owner, 2026-11-25). Every other deployment shows its first value quietly.
+    shownStage =
+      seen?.stage ??
+      (introduceInDemo && fresh && liveStage > 0 ? 0 : liveStage);
     setShown({ owner, stage: shownStage });
   }
 
@@ -194,7 +207,12 @@ export function useWirHeroDistance({
     (closeness: number, land: () => void) => {
       stopHop();
       const stage = anchorRef.current?.closest('.wir-stage');
-      const hop = stage ? playDistanceHop(stage, closeness) : null;
+      const hop = stage
+        ? playDistanceHop(stage, closeness, () => {
+            stopHop();
+            closeWord();
+          })
+        : null;
       if (!hop) {
         land();
         return;
@@ -213,7 +231,7 @@ export function useWirHeroDistance({
       void hop.arrived.then(arrive);
       guardRef.current = setTimeout(arrive, hop.duration + HOP_GUARD_MS);
     },
-    [stopHop],
+    [closeWord, stopHop],
   );
 
   const lineKind = line?.kind ?? null;
@@ -242,7 +260,7 @@ export function useWirHeroDistance({
     const stage = anchorRef.current?.closest('.wir-stage');
     const mayPlay =
       !occasion &&
-      Boolean(stage && isVisibleNow(stage).visible) &&
+      Boolean(stage && isVisibleNow(stage).visible && viewSettled(stage)) &&
       distanceChangeMayPlay(readDistanceSeen(accountId, spaceId));
     const ticket = mayPlay
       ? attentionScheduler().request('arrival', {
@@ -381,7 +399,8 @@ export function WirHeroDistance({
 /**
  * The heart between the portraits. With a distance it fills like the moon: a
  * round shadow moves off it as the two come closer, and at the closest step
- * the heart is completely full.
+ * the heart is completely full. An earlier value fades the filling and the
+ * outline together; the filled heart of an important day stays.
  */
 export function WirBridgeHeart({
   occasion,
@@ -393,6 +412,14 @@ export function WirBridgeHeart({
   earlier: boolean;
 }) {
   const maskId = `wir-heart-moon-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // Only a value that was already shown cross-fades between earlier and live.
+  // The first value joins the Wir opening or is simply there (#2147), so the
+  // fade is armed one render after the value became known.
+  const known = closeness !== null;
+  const [steady, setSteady] = useState(known);
+  useEffect(() => {
+    setSteady(known);
+  }, [known]);
   return (
     <svg
       viewBox="0 0 32 28"
@@ -404,40 +431,6 @@ export function WirBridgeHeart({
           : ({ '--wir-distance-closeness': closeness } as CSSProperties)
       }
     >
-      {closeness === null ? null : (
-        <>
-          <mask
-            id={maskId}
-            maskUnits="userSpaceOnUse"
-            x="-2"
-            y="-2"
-            width="36"
-            height="32"
-          >
-            <rect x="-2" y="-2" width="36" height="32" fill="#fff" />
-            <circle
-              className="wir-bridge-moon-shadow"
-              cx="59"
-              cy="13.8"
-              r="24.8"
-              fill="#000"
-            />
-          </mask>
-          <g
-            className={`wir-bridge-moon${earlier ? ' is-earlier' : ''}`}
-            data-motion-join=""
-            mask={`url(#${maskId})`}
-          >
-            <g className="wir-bridge-moon-beat">
-              <path className="wir-bridge-moon-own" d={`${HEART_OWN}z`} />
-              <path
-                className="wir-bridge-moon-partner"
-                d={`${HEART_PARTNER}z`}
-              />
-            </g>
-          </g>
-        </>
-      )}
       {occasion ? (
         <>
           <path
@@ -450,12 +443,50 @@ export function WirBridgeHeart({
           />
         </>
       ) : null}
-      <path className="wir-bridge-heart-own" pathLength={100} d={HEART_OWN} />
-      <path
-        className="wir-bridge-heart-partner"
-        pathLength={100}
-        d={HEART_PARTNER}
-      />
+      <g
+        className={`wir-bridge-heart${earlier ? ' is-earlier' : ''}${steady && known ? ' is-steady' : ''}`}
+      >
+        {closeness === null ? null : (
+          <>
+            <mask
+              id={maskId}
+              maskUnits="userSpaceOnUse"
+              x="-2"
+              y="-2"
+              width="36"
+              height="32"
+            >
+              <rect x="-2" y="-2" width="36" height="32" fill="#fff" />
+              <circle
+                className="wir-bridge-moon-shadow"
+                cx="59"
+                cy="13.8"
+                r="24.8"
+                fill="#000"
+              />
+            </mask>
+            <g
+              className="wir-bridge-moon"
+              data-motion-join=""
+              mask={`url(#${maskId})`}
+            >
+              <g className="wir-bridge-moon-beat">
+                <path className="wir-bridge-moon-own" d={`${HEART_OWN}z`} />
+                <path
+                  className="wir-bridge-moon-partner"
+                  d={`${HEART_PARTNER}z`}
+                />
+              </g>
+            </g>
+          </>
+        )}
+        <path className="wir-bridge-heart-own" pathLength={100} d={HEART_OWN} />
+        <path
+          className="wir-bridge-heart-partner"
+          pathLength={100}
+          d={HEART_PARTNER}
+        />
+      </g>
     </svg>
   );
 }
@@ -487,6 +518,27 @@ export function WirDistanceLight({ closeness }: { closeness: number }) {
  * story link so that neither is nested in the other.
  */
 export function WirDistanceTell({ signal }: { signal: WirHeroDistanceSignal }) {
+  const openTask = useOpenTaskLink();
+  // When the word goes, it fades out in place and its link still takes a tap
+  // until it is gone, so a tap meant for the distance never reaches the story
+  // link that returns underneath. Reduced motion removes it at once.
+  const told = signal.phase === 'told';
+  const wasTold = useRef(told);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const was = wasTold.current;
+    wasTold.current = told;
+    if (told) {
+      setLeaving(false);
+      return;
+    }
+    if (!was) return;
+    const hold = durationMs('transition');
+    if (hold <= 0) return;
+    setLeaving(true);
+    const timer = setTimeout(() => setLeaving(false), hold);
+    return () => clearTimeout(timer);
+  }, [told]);
   // Focus moving between the heart and the word keeps the word open.
   const leave = (event: FocusEvent<HTMLElement>) => {
     if (!signal.anchorRef.current?.contains(event.relatedTarget))
@@ -509,14 +561,19 @@ export function WirDistanceTell({ signal }: { signal: WirHeroDistanceSignal }) {
         onClick={signal.tell}
         onBlur={leave}
       />
-      {signal.phase === 'told' ? (
-        <span className="wir-distance-word-slot">
+      {told || leaving ? (
+        <span
+          className={`wir-distance-word-slot${told ? '' : ' is-leaving'}`}
+          aria-hidden={told ? undefined : 'true'}
+        >
           {signal.href ? (
             <Link
               className={`wir-distance-word${signal.earlier ? ' is-earlier' : ''}`}
+              tabIndex={told ? undefined : -1}
               to={signal.href}
               aria-label={signal.wordLabel ?? undefined}
               onFocus={signal.holdWord}
+              onClick={(event) => openTask(event, signal.href ?? '')}
               onBlur={leave}
             >
               {content}

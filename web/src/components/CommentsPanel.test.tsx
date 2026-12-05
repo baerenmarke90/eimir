@@ -8,6 +8,8 @@ import type { CommentsApi } from '../api/generated/apis/CommentsApi';
 import type { CommentDetail } from '../api/generated/models/CommentDetail';
 import storyProducts from '../i18n/locales/storyProducts';
 import { CommentsPanel } from './CommentsPanel';
+import germanUi from '../i18n/locales/de';
+import germanFixture from '../../e2e/fixtures/locales/de';
 
 afterEach(cleanup);
 
@@ -112,9 +114,37 @@ describe('CommentsPanel', () => {
     });
     expect(document.activeElement).not.toBe(input);
     expect(
-      screen.queryByRole('button', { name: storyProducts.comments.cancel }),
+      screen.queryByRole('button', { name: germanUi.common.cancel }),
     ).toBeNull();
   });
+  it('loads the comments under one quiet line, keeping the composer usable', async () => {
+    const listMemoryComments = vi.fn(() => new Promise(() => undefined));
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <CommentsPanel
+          commentsApi={{ listMemoryComments } as unknown as CommentsApi}
+          spaceId="space-1"
+          parentKind="memory"
+          parentId="memory-1"
+          currentAccountId="me"
+          canComment
+          offline={false}
+          inlineComposer
+        />
+      </QueryClientProvider>,
+    );
+    const status = await screen.findByRole('status');
+    expect(status.tagName).toBe('P');
+    expect(document.querySelector('.ui-state')).toBeNull();
+    expect(
+      screen.getByRole('textbox', { name: storyProducts.comments.inputLabel }),
+    ).toBeTruthy();
+  });
+
   describe('inline comment success focus', () => {
     async function submitInline() {
       let resolve!: (value: CommentDetail) => void;
@@ -265,7 +295,7 @@ describe('CommentsPanel', () => {
     expect(html).toContain('<strong>Alex</strong>');
     expect(html).not.toContain('Philipp Reis');
     expect(html).not.toContain('Alex Winter');
-    expect(html).not.toContain(storyProducts.comments.authorSelf);
+    expect(html).not.toContain(germanFixture.retiredCopy.commentAuthorSelf);
   });
 
   describe('"Kommentieren" sits at the end of the comment flow (#1015)', () => {

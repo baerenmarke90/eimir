@@ -287,7 +287,8 @@ final class BackgroundMediaTransfers {
     }
     private static void requireTarget(String type, String id) {
         requireId(id);
-        if (!"MEMORY".equals(type) && !"HEART_MOMENT".equals(type)) throw new IllegalArgumentException();
+        if (!"MEMORY".equals(type) && !"HEART_MOMENT".equals(type) && !"MILESTONE".equals(type))
+            throw new IllegalArgumentException();
     }
     static Intent notificationIntent(Context context, String id) {
         requireId(id);

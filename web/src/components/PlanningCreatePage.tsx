@@ -5,6 +5,7 @@ import {
   ComposerChip,
   ComposerDescriptionField,
   ComposerTool,
+  ComposerMoreTools,
   ComposerToolRow,
 } from './PageComposer';
 import { PlanWishLink } from './PlanWishLink';
@@ -29,6 +30,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type { AttachmentEntry } from '../api/generated/models/AttachmentEntry';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
+import type { RestingPlanDecision } from '../api/generated/models/RestingPlanDecision';
 import type { PlanSchedule } from '../api/generated/models/PlanSchedule';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import type { WishDetail } from '../api/generated/models/WishDetail';
@@ -140,6 +142,7 @@ export function PlanningCreatePage({
   // A curated date idea may prefill a new Wish or Plan. The prefill is the
   // clean baseline: closing without edits loses nothing the couple wrote.
   const [draft] = useState(() => resolveOrigin(originKey)?.planningCreateDraft);
+  const restingDecision = useRef<RestingPlanDecision | undefined>(undefined);
   const headingRef = useRef<HTMLDivElement>(null);
   const referenceApis = useMemo(
     () => createReferenceApis(apiBaseUrl ?? '', accessToken ?? ''),
@@ -171,6 +174,66 @@ export function PlanningCreatePage({
   const [description, setDescription] = useState(draft?.description ?? '');
   const [placeId, setPlaceId] = useState('');
   const [wish, setWish] = useState<WishDetail | null>(null);
+  // "Plan" on a wish opens this editor with that wish linked and its words
+  // prefilled; the day stays for the couple. The prefill is the clean
+  // baseline, like a date idea's.
+  const [sourceWish] = useState(() => {
+    const source = (
+      location.state as {
+        sourceWish?: {
+          id?: unknown;
+          spaceId?: unknown;
+          accountId?: unknown;
+          instance?: unknown;
+          /** An editable suggestion, e.g. from a date idea or a wish round. */
+          draft?: {
+            title?: unknown;
+            description?: unknown;
+            plannedOn?: unknown;
+          };
+        };
+      } | null
+    )?.sourceWish;
+    if (
+      kind !== 'plan' ||
+      typeof source?.id !== 'string' ||
+      source.spaceId !== spaceId ||
+      source.accountId !== accountId ||
+      source.instance !== apiBaseUrl
+    )
+      return undefined;
+    const text = (value: unknown) =>
+      typeof value === 'string' && value ? value : undefined;
+    return {
+      id: source.id,
+      title: text(source.draft?.title),
+      description: text(source.draft?.description),
+      plannedOn: text(source.draft?.plannedOn),
+    };
+  });
+  const sourceWishId = sourceWish?.id;
+  const [prefill, setPrefill] = useState<WishDetail | null>(null);
+  const sourceWishQuery = useQuery({
+    queryKey: authorSummaryQueryKeys.wishDetail(spaceId, sourceWishId),
+    queryFn: () =>
+      apiCall(() =>
+        apis.wishes.getWish({ spaceId, wishId: sourceWishId as string }),
+      ),
+    enabled: Boolean(sourceWishId),
+    retry: false,
+  });
+  useEffect(() => {
+    const source = sourceWishQuery.data;
+    if (!source || prefill || source.status !== 'OPEN' || source.hasRestingPlan)
+      return;
+    setPrefill(source);
+    setWish(source);
+    setTitle((current) => current || (sourceWish?.title ?? source.title));
+    setDescription(
+      (current) =>
+        current || (sourceWish?.description ?? source.description ?? ''),
+    );
+  }, [sourceWishQuery.data, prefill, sourceWish]);
   const placeTrigger = useRef<HTMLButtonElement>(null);
   const listTrigger = useRef<HTMLButtonElement>(null);
   const [photoToolHost, setPhotoToolHost] = useState<HTMLSpanElement | null>(
@@ -217,15 +280,19 @@ export function PlanningCreatePage({
   });
 
   const dirty = Boolean(
-    title !== (draft?.title ?? '') ||
-      description !== (draft?.description ?? '') ||
+    title !==
+      (prefill ? (sourceWish?.title ?? prefill.title) : (draft?.title ?? '')) ||
+      description !==
+        (prefill
+          ? (sourceWish?.description ?? prefill.description ?? '')
+          : (draft?.description ?? '')) ||
       placeId ||
       tags.length ||
       notes.length ||
       enrichmentDirty ||
       photos.items.length ||
       files.items.length ||
-      wish,
+      (wish && wish !== prefill),
   );
   const onClose = useCallback(() => {
     clearPhotos();
@@ -374,6 +441,9 @@ export function PlanningCreatePage({
               planWishLink: {
                 wishId: selectedWish.id,
                 wishVersion: selectedWish.version,
+                ...(restingDecision.current
+                  ? { restingPlan: restingDecision.current }
+                  : {}),
               },
             }),
           );
@@ -508,10 +578,10 @@ export function PlanningCreatePage({
               }
             >
               {pending
-                ? t('m5s3.common.saving')
+                ? t('common.saving')
                 : parentSaved
                   ? t('common.retry')
-                  : t('m5s3.common.save')}
+                  : t('common.save')}
             </button>
           }
         />
@@ -533,7 +603,7 @@ export function PlanningCreatePage({
                 formId="planning-create-form"
                 disabled={pending || parentSaved}
                 idPrefix="planning-create-schedule"
-                defaultDate={defaultPlannedDate}
+                defaultDate={defaultPlannedDate ?? sourceWish?.plannedOn}
                 includeEnd
               />
               {chosenPlace ? (
@@ -675,8 +745,9 @@ export function PlanningCreatePage({
               disabled={pending || parentSaved}
               draftChoice={{
                 value: wish,
-                onChoose: (value) => {
+                onChoose: (value, resting) => {
                   setWish(value);
+                  restingDecision.current = resting;
                   setEnrichmentDirty(true);
                 },
               }}
@@ -703,7 +774,7 @@ export function PlanningCreatePage({
         </form>
         {pending ? (
           <p className="composer-status" role="status">
-            {t('m5s3.common.saving')}
+            {t('common.saving')}
           </p>
         ) : null}
         {offlineAttempt ? (
@@ -723,7 +794,6 @@ export function PlanningCreatePage({
         ) : null}
         <ComposerToolRow>
           <span className="composer-tool-slot" ref={setPhotoToolHost} />
-          <span className="composer-tool-slot" ref={setFileToolHost} />
           <ComposerTool
             icon="orte"
             label={t('composer.place')}
@@ -733,8 +803,15 @@ export function PlanningCreatePage({
             onClick={() => setPlaceOpen(true)}
           />
           <span className="composer-tool-slot" ref={setListToolHost} />
-          <span className="composer-tool-slot" ref={setNoteToolHost} />
           <span className="composer-tool-slot" ref={setTagToolHost} />
+          {/* Five places at most: the rarer file and note tools wait behind "Add more". */}
+          <ComposerMoreTools
+            disabled={pending || parentSaved}
+            active={files.items.length > 0 || notes.length > 0}
+          >
+            <span className="composer-tool-slot" ref={setFileToolHost} />
+            <span className="composer-tool-slot" ref={setNoteToolHost} />
+          </ComposerMoreTools>
         </ComposerToolRow>
         <CollectionChoicePicker
           apis={apis}

@@ -502,8 +502,9 @@ Workflow:
 Account A creates Space
 → create Invitation
 → one-time token
-→ partner opens link
-→ sign-in/registration
+→ partner opens link or enters code
+→ sees who invites
+→ sign-in/registration or direct joining
 → Accept
 → Membership
 ```

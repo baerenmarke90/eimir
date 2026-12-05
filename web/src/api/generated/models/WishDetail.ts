@@ -34,6 +34,13 @@ import {
     AuthorSummaryToJSON,
     AuthorSummaryToJSONTyped,
 } from './AuthorSummary';
+import type { WishMemoryPhoto } from './WishMemoryPhoto';
+import {
+    WishMemoryPhotoFromJSON,
+    WishMemoryPhotoFromJSONTyped,
+    WishMemoryPhotoToJSON,
+    WishMemoryPhotoToJSONTyped,
+} from './WishMemoryPhoto';
 import type { WishPlanReference } from './WishPlanReference';
 import {
     WishPlanReferenceFromJSON,
@@ -85,11 +92,17 @@ export interface WishDetail {
      */
     followedFromWishId: string | null;
     /**
-     * Whether a Memory is linked to this PLANNED or COMPLETED Wish or to its originating Plan; always false for OPEN Wishes.
+     * Whether a readable Memory, shared HeartMoment or Milestone is linked to this PLANNED or COMPLETED Wish or to its originating Plan; always false for OPEN Wishes.
      * @type {boolean}
      * @memberof WishDetail
      */
     hasMemory: boolean;
+    /**
+     * A Plan rests with this Wish; `GET .../resting-plan` returns it. Older clients ignore this and see an ordinary Wish.
+     * @type {boolean}
+     * @memberof WishDetail
+     */
+    hasRestingPlan?: boolean;
     /**
      * True while an open game hides this Wish from the reader, for example a partner's Wish that may still be the answer in Wish detective. Title, description and tags are then empty, the series fields point to the Wish itself, every capability is false and writes are refused with `WISH_HIDDEN_DURING_GAME`. The game reveals it with its round or at the end.
      * @type {boolean}
@@ -102,6 +115,12 @@ export interface WishDetail {
      * @memberof WishDetail
      */
     id: string;
+    /**
+     * Photo of the shared Memory linked to this COMPLETED Wish or to its originating Plan: the newest one with a ready, non-sensitive photo. Only the list fills it.
+     * @type {WishMemoryPhoto}
+     * @memberof WishDetail
+     */
+    memoryPhoto?: WishMemoryPhoto | null;
     /**
      * Originating Plan of a PLANNED or COMPLETED Wish; null for OPEN, directly completed, or returned Wishes.
      * @type {WishPlanReference}
@@ -199,8 +218,10 @@ export function WishDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean)
         'description': json['description'] === undefined ? undefined : json['description'] === null ? null : json['description'],
         'followedFromWishId': json['followedFromWishId'],
         'hasMemory': json['hasMemory'],
+        'hasRestingPlan': json['hasRestingPlan'] == null ? undefined : json['hasRestingPlan'],
         'hiddenDuringGame': json['hiddenDuringGame'] == null ? undefined : json['hiddenDuringGame'],
         'id': json['id'],
+        'memoryPhoto': json['memoryPhoto'] === undefined ? undefined : json['memoryPhoto'] === null ? null : WishMemoryPhotoFromJSON(json['memoryPhoto']),
         'plan': WishPlanReferenceFromJSON(json['plan']),
         'seriesId': json['seriesId'],
         'seriesPosition': json['seriesPosition'],
@@ -231,8 +252,10 @@ export function WishDetailToJSONTyped(value?: WishDetail | null, ignoreDiscrimin
         'description': value['description'],
         'followedFromWishId': value['followedFromWishId'],
         'hasMemory': value['hasMemory'],
+        'hasRestingPlan': value['hasRestingPlan'],
         'hiddenDuringGame': value['hiddenDuringGame'],
         'id': value['id'],
+        'memoryPhoto': WishMemoryPhotoToJSON(value['memoryPhoto']),
         'plan': WishPlanReferenceToJSON(value['plan']),
         'seriesId': value['seriesId'],
         'seriesPosition': value['seriesPosition'],

@@ -22,8 +22,10 @@ from eimir.api.schema import ApiModel
 from eimir.api.v1.recaps import RecapPeriod, RecapSourceView, RecapView, no_store, project
 from eimir.core import clock
 from eimir.core.errors import ConflictError, ErrorCode
+from eimir.memories import concealment
 from eimir.recaps import presentation, service
 from eimir.recaps.composition import MANUAL_SELECTION_LIMIT
+from eimir.recaps.models import RecapSourceKind
 from eimir_pro.recap_composition import composer
 from eimir_pro.recap_composition.selection import replace_sources
 
@@ -97,10 +99,13 @@ def get_selection(
     pool = composer.candidates(
         session, authorization, value.starts_on, value.through_on, value.variant
     )
+    # A Moment an open game hides is not offered until it is revealed (#2483).
+    hidden = concealment.hidden_memory_ids(session, authorization)
     eligible = [
         item
         for source in pool
-        if (item := presentation.source_material(session, authorization, source)) is not None
+        if not (source.kind == RecapSourceKind.MEMORY and source.id in hidden)
+        and (item := presentation.source_material(session, authorization, source)) is not None
     ]
     merged = {item["key"]: item for item in [*eligible, *current] if item["available"]}
     return RecapSelectionView(

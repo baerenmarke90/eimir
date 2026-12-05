@@ -59,6 +59,23 @@ describe('remote couple game notices', () => {
     ).toBe(expected('COUPLE_GAME_TURN_OUR_MOMENTS'));
   });
 
+  it('tells the waited-on partner a stalled game ends in a day', () => {
+    expect(
+      getNotificationItemTitle(
+        notice('COUPLE_GAME_EXPIRING', 'WISH_DETECTIVE_GAME'),
+        t,
+        'me',
+      ),
+    ).toBe(expected('COUPLE_GAME_EXPIRING_WISH_DETECTIVE'));
+    expect(
+      getNotificationItemTitle(
+        notice('COUPLE_GAME_EXPIRING', 'OUR_MOMENTS_GAME'),
+        t,
+        'me',
+      ),
+    ).toBe(expected('COUPLE_GAME_EXPIRING_OUR_MOMENTS'));
+  });
+
   it('opens each game page', () => {
     expect(engagementTargetPath('WHO_OF_US_GAME', 'game')).toBe(
       GAMES_WHO_OF_US_ROUTE,

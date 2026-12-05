@@ -13,7 +13,7 @@
   --wir-ring: 5px;
   /* How far the marks ride outward past the photo's edge, per axis. */
   --wir-mark-out: 0.4rem;
-  /* Height of a daily mark under a name (`.wir-checkin-badge`). */
+  /* Height of a quiet chip in the head (the distance chip). */
   --wir-stage-mark-height: 1.75rem;
   --wir-own-accent: var(--person-own-accent);
   --wir-partner-accent: var(--person-partner-accent);
@@ -158,116 +158,6 @@
   block-size: 38%;
 }
 
-/* Today's state is a quiet line under the name, not a mark on the photo. */
-.today-page .wir-stage .today-hero .partner-avatar-stack .wir-checkin-badge {
-  position: static;
-  max-width: 100%;
-  background: var(--color-surface-raised);
-  box-shadow: none;
-  transform: none;
-}
-
-/*
- * Without a mark to show, the row under the name takes no room, so the quote
- * and the modules start where the names end. The "Wie geht's?" line sits beside
- * the plus and never holds this row open, and the row never animates: the quote
- * is in its place from the first frame and only moves down when a value
- * arrives, so the flight to the mark always measures its final place.
- */
-.today-page
-  .wir-stage
-  .today-hero
-  .partner-avatar-stack
-  .wir-checkin-badge[data-empty] {
-  height: 0;
-  min-height: 0;
-  /* The column's gap above the row goes with it. */
-  margin-top: calc(-1 * var(--space-2));
-  padding-block: 0;
-  overflow: clip;
-  transition: none;
-}
-
-/* On the rim at 45 degrees: 14.6 % in from the portrait's bounding corner. */
-.wir-stage-gesture,
-.today-page .wir-stage .today-hero .partner-avatar-stack .wir-checkin-note-dot {
-  position: absolute;
-  right: calc(var(--wir-avatar) * 0.146 - 0.95rem - var(--wir-mark-out));
-  z-index: 4;
-  display: grid;
-  width: 1.9rem;
-  height: 1.9rem;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--color-surface-raised);
-  box-shadow: 0 2px 10px var(--color-shadow-card);
-  color: var(--color-text);
-  pointer-events: none;
-}
-
-.wir-stage-gesture {
-  top: calc(var(--wir-avatar) * 0.854 - 0.95rem + var(--wir-mark-out));
-}
-
-.today-page .wir-stage .today-hero .partner-avatar-stack .wir-checkin-note-dot {
-  top: calc(var(--wir-avatar) * 0.146 - 0.95rem - var(--wir-mark-out));
-  bottom: auto;
-  left: auto;
-}
-
-.wir-stage-gesture svg {
-  width: 1.05rem;
-  height: 1.05rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* The viewer's own mark mirrors the partner's: lower left on the own ring. */
-.wir-stage-gesture.wir-stage-gesture-own {
-  right: auto;
-  left: calc(var(--wir-avatar) * 0.146 - 0.95rem - var(--wir-mark-out));
-}
-
-/*
- * The day's "Wie geht's?" sits right beside the plus, centred on it, and lies
- * over the portrait instead of taking room under the name. Solid like the
- * flight that carries it into the plus, so the hand-over is not visible. A tap
- * goes through to the portrait, which opens the check-in.
- */
-.today-page .wir-stage .wir-stage-prompt {
-  position: absolute;
-  top: calc(
-    var(--wir-avatar) *
-    0.854 +
-    var(--wir-mark-out) -
-    var(--wir-stage-mark-height) /
-    2
-  );
-  left: calc(
-    var(--wir-avatar) *
-    0.146 +
-    0.95rem -
-    var(--wir-mark-out) +
-    var(--space-1)
-  );
-  z-index: 4;
-  display: inline-flex;
-  box-sizing: border-box;
-  min-height: var(--wir-stage-mark-height);
-  align-items: center;
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-raised);
-  box-shadow: var(--elevation-overlay);
-  font: var(--font-supporting-copy);
-  font-weight: 650;
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 /* The bridge spans exactly the space between the two portraits. */
 .today-page .wir-stage .today-hero .couple-presence-avatar-adornment {
   /* The rings sit outside the portraits; the line ends where they begin. */
@@ -346,7 +236,7 @@
   /* One quiet voice down the middle axis: the time, or for a moment the place. */
   color: var(--color-text-muted);
   font-family: var(--font-display);
-  font-size: clamp(0.9rem, 4vw, 1.05rem);
+  font-size: clamp(1rem, 4.4vw, 1.17rem);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -366,12 +256,15 @@
 }
 
 .wir-bridge-line svg {
-  width: 2rem;
-  height: 1.75rem;
+  /* Same 32:28 ratio as the heart path (taken from the viewBox); the thin
+     outline keeps the fill, not the rim, as the heart's weight. The share of
+     the column keeps it clear of the portraits when the text is enlarged. */
+  width: min(2.75rem, 55%);
+  height: auto;
   flex: none;
   overflow: visible;
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.25;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -409,8 +302,13 @@
   transition: translate var(--duration-gesture-moment) var(--easing-standard);
 }
 
-/* An earlier value is never presented as live. */
-.wir-bridge-moon.is-earlier {
+/* An earlier value is never live: filling and outline fade as one. The step
+   between an earlier and a live value is a fade, never a jump. */
+.wir-bridge-heart.is-steady {
+  transition: opacity var(--duration-gesture-moment) var(--easing-standard);
+}
+
+.wir-bridge-heart.is-earlier {
   opacity: var(--wir-distance-earlier-opacity, 0.5);
 }
 
@@ -541,8 +439,12 @@
   );
 }
 
-/* The heart's control, the moment's soft flash and the word above the heart. */
+/* The heart's control, the moment's soft flash and the word above the heart.
+   The heart's control and the word's link each take at least a touch target;
+   they meet without overlapping, and both lie above the story link. */
 .wir-distance-tell {
+  --wir-distance-heart-target: var(--touch-target-web);
+
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -552,8 +454,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--wir-distance-heart-target);
+  height: var(--wir-distance-heart-target);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -596,23 +498,30 @@
 .wir-distance-word-slot {
   position: absolute;
   right: 0;
-  bottom: calc(50% + 0.875rem + var(--space-1) + 0.125rem);
+  /* Starts where the heart's control ends, so a tap on the word never
+     reaches the story link or the heart. */
+  bottom: calc(50% + var(--wir-distance-heart-target) / 2);
   left: 0;
   display: flex;
   justify-content: center;
 }
 
+/* The word stands clear of the heart; its link fills the column above the
+   heart and reaches down to the heart's control. */
 .wir-distance-word {
   display: inline-flex;
+  box-sizing: border-box;
   max-inline-size: calc(100cqi + 0.35rem);
-  min-block-size: 1.5rem;
+  min-inline-size: max(100%, var(--touch-target-web));
+  min-block-size: var(--touch-target-web);
+  padding-block-end: var(--space-3);
   flex: none;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   color: var(--color-text-muted);
   font-family: var(--font-display);
-  font-size: clamp(0.68rem, 13.5cqi, 0.92rem);
+  font-size: clamp(0.74rem, 14.5cqi, 1.02rem);
   font-weight: 600;
   line-height: 1.12;
   text-align: center;
@@ -638,6 +547,12 @@ a.wir-distance-word:focus-visible {
   outline-offset: 2px;
 }
 
+/* The word fades out in place; its link keeps the tap until it is gone. */
+.wir-distance-word-slot.is-leaving .wir-distance-word {
+  animation: eimir-motion-enter-fade var(--duration-transition)
+    var(--easing-standard) reverse both;
+}
+
 /* One small light per side, in the shared flight layer. */
 .wir-distance-spark {
   position: absolute;
@@ -659,7 +574,7 @@ a.wir-distance-word:focus-visible {
   flex-direction: column;
   align-self: start;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.88rem;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -668,40 +583,6 @@ a.wir-distance-word:focus-visible {
   display: flex;
   justify-content: center;
   margin-top: var(--space-5);
-}
-
-/* Marks share the bottom bar's glass recipe so the photo shows through. */
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .wir-stage-gesture,
-  .today-page
-    .wir-stage
-    .today-hero
-    .partner-avatar-stack
-    .wir-checkin-note-dot,
-  .today-page .wir-stage .today-hero .partner-avatar-stack .wir-checkin-badge {
-    background: color-mix(
-      in srgb,
-      var(--color-surface-overlay) var(--wir-stage-glass-opacity, 56%),
-      transparent
-    );
-    box-shadow: none;
-    -webkit-backdrop-filter: blur(var(--navigation-backdrop-blur)) saturate(1.3);
-    backdrop-filter: blur(var(--navigation-backdrop-blur)) saturate(1.3);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .wir-stage-gesture,
-  .today-page
-    .wir-stage
-    .today-hero
-    .partner-avatar-stack
-    .wir-checkin-note-dot,
-  .today-page .wir-stage .today-hero .partner-avatar-stack .wir-checkin-badge {
-    background: var(--color-surface-raised);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 /* The heart on the opening's clock (#2147, WIR_STAGE_BEATS), with the decisive
@@ -806,6 +687,8 @@ a.wir-distance-word:focus-visible {
     max-inline-size: 100%;
     font-size: 0.8em;
     overflow-wrap: anywhere;
+    /* A long word ("zusammen") breaks at a syllable with a hyphen first. */
+    hyphens: auto;
   }
 
   .wir-bridge-rest .wir-bridge-occasion {
@@ -841,6 +724,19 @@ a.wir-distance-word:focus-visible {
 .wir-stage[data-important-day="playing"] .wir-bridge-occasion,
 .wir-stage[data-important-day="playing"] .wir-bridge-heart-fill {
   transition: opacity var(--duration-gesture-moment) var(--easing-standard);
+}
+
+/* #2370: the days-together count rolls into place while the copy fades in,
+   digits right to left one stagger step apart (capped like every stagger).
+   Only `playing` animates, so a return or remount shows it at rest. */
+.wir-stage[data-important-day="playing"] .rolling-count-strip {
+  animation: eimir-motion-value-roll var(--duration-gesture-moment)
+    var(--easing-enter)
+    calc(
+      min(var(--rolling-order, 0), var(--motion-stagger-max-items)) *
+      var(--duration-stagger-item)
+    )
+    both;
 }
 
 /* Birthday: a warm ring, a soft halo behind it (opacity only, never a scaled

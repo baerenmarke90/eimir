@@ -47,7 +47,7 @@
 
   position: relative;
   isolation: isolate;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: transparent;
 }
 
@@ -106,13 +106,17 @@
   transition:
     background var(--duration-feedback) var(--easing-standard),
     border-color var(--duration-feedback) var(--easing-standard),
-    color var(--duration-feedback) var(--easing-standard);
+    color var(--duration-feedback) var(--easing-standard),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
-.shell-utility-link:hover,
-.header-profile-trigger:hover {
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .shell-utility-link:hover,
+  .header-profile-trigger:hover {
+    background: var(--color-surface-subtle);
+    color: var(--color-text);
+  }
 }
 
 .shell-utility-link:focus-visible,
@@ -196,8 +200,10 @@
   cursor: pointer;
 }
 
-.header-profile-menu-item:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .header-profile-menu-item:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 
 .header-profile-menu-logout {
@@ -230,12 +236,40 @@
   display: flex;
   flex-direction: column;
   width: min(22rem, calc(100vw - 2rem));
-  max-height: min(28rem, calc(100vh - 6rem));
+  max-height: min(28rem, calc(100dvh - 6rem));
   border: var(--border-surface-width) solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-soft);
   overflow: hidden;
+}
+
+/* A small popover: Enter `surface` / Exit `surface-exit` (Motion Contract
+   4.1, 4.2) with `--duration-transition`. It drops 4 px from its trigger; no
+   scale (M7, thin border). The Compact notifications sheet keeps its own
+   rules below. */
+.header-profile-popover,
+.header-notifications-popover:not(.header-notifications-bottom-sheet) {
+  --motion-surface-from: 0 calc(-1 * var(--space-1));
+  --motion-surface-to: 0 calc(-1 * var(--space-1));
+  animation: eimir-motion-surface-in var(--duration-transition)
+    var(--easing-enter);
+}
+
+.header-profile-popover[data-presence="exiting"],
+.header-notifications-popover:not(
+  .header-notifications-bottom-sheet
+)[data-presence="exiting"] {
+  pointer-events: none;
+  animation: eimir-motion-surface-out var(--duration-transition)
+    var(--easing-exit) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-profile-popover,
+  .header-notifications-popover:not(.header-notifications-bottom-sheet) {
+    animation: none;
+  }
 }
 
 .header-notifications-head {
@@ -292,8 +326,10 @@
   transition: background-color var(--duration-feedback) var(--easing-standard);
 }
 
-.header-notifications-item:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .header-notifications-item:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 
 .header-notifications-item:focus-visible {
@@ -371,8 +407,10 @@
   text-decoration: none;
 }
 
-.header-notifications-all-link:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .header-notifications-all-link:hover {
+    text-decoration: underline;
+  }
 }
 
 .header-notifications-portal {
@@ -399,7 +437,7 @@
   /* Enter `surface` / Exit `surface-exit` (src/motion/motion.css). */
   --motion-surface-from: 0 100%;
   --motion-surface-to: 0 100%;
-  animation: eimir-motion-surface-in var(--duration-context) var(--easing-enter);
+  animation: eimir-motion-surface-in var(--duration-context) var(--easing-sheet);
 }
 
 .header-notifications-portal[data-presence="exiting"]
@@ -449,20 +487,50 @@
   }
 }
 
-/* A kept primary tab is layout-transparent; hidden tabs leave layout entirely. */
+/* A kept primary tab is a plain block around its page. */
 .primary-tab-panel {
   /* Measured per peek by the tab panels; these are the neutral defaults. */
   --primary-tab-peek-left: 0px;
   --primary-tab-peek-width: 100%;
   --primary-tab-peek-origin: 0px;
 
-  display: contents;
+  display: block;
 }
 
-.primary-tab-panel[hidden],
+/* A hidden tab keeps its rendering state and skips it: it is laid over the
+   viewport out of the reading flow, like a pager page, so showing it again
+   (a peek or a return) reuses its layout and never restarts its CSS
+   animations, which `display: none` would. */
+.product-main > .primary-tab-panel[hidden],
 .product-main:not([data-primary-tab-dragging])
   > .primary-tab-panel[data-primary-tab-peek] {
-  display: none;
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
+}
+
+.product-main > .primary-tab-panel[hidden] > .page,
+.product-main:not([data-primary-tab-dragging])
+  > .primary-tab-panel[data-primary-tab-peek]
+  > .page {
+  width: calc(100% - 2 * var(--page-gutter));
+  margin-inline: auto;
+}
+
+/* A built neighbour is drawn for one frame before its first reveal
+   (`PrimaryTabPanels`): practically invisible, but painted (opacity 0 would
+   skip the paint), so its first layout and the GPU's first use of its
+   effects are paid while nobody touches the screen. */
+.product-main > .primary-tab-panel[hidden][data-primary-tab-rehearse] {
+  content-visibility: visible;
+  opacity: 0.002;
 }
 
 /* A panel prepared before its first visit (#2063) is laid out like the
@@ -484,6 +552,13 @@
 .product-main > .primary-tab-panel[data-primary-tab-prewarm] > .page {
   width: calc(100% - 2 * var(--page-gutter));
   margin-inline: auto;
+}
+
+/* Once the prepared page has drawn (a map's first complete view), the panel
+   rests like a parked tab: its rendering state is kept, but photos that
+   still arrive no longer lay it out or paint it until the first visit. */
+.product-main > .primary-tab-panel[data-primary-tab-prewarm="rested"] {
+  content-visibility: hidden;
 }
 
 /* Resolve the shell's width before descendants introduce their own containers. */
@@ -515,6 +590,21 @@
   width: calc(100% - 2 * var(--page-gutter));
   margin: 0 auto;
   padding: var(--shell-main-padding-top) 0 var(--shell-content-bottom-clearance);
+}
+
+/* A primary tab that swipes keeps only vertical panning and pinch zoom for
+   the browser. A horizontal-first touch then never scrolls, so the pager's
+   move listener can stay passive (#2559 P7). Nested horizontal scrollers
+   still pan natively. `pan-y` alone is the fallback where `pinch-zoom` is
+   not supported. */
+[data-primary-swipe] {
+  touch-action: pan-y pinch-zoom;
+}
+
+@supports not (touch-action: pan-y pinch-zoom) {
+  [data-primary-swipe] {
+    touch-action: pan-y;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -587,8 +677,7 @@
     margin-left: var(--primary-tab-peek-left, 0px);
   }
 
-  .product-shell-body:has(.product-main[data-primary-tab-dragging]),
-  .product-shell-body:has(.product-main[data-navigation-slide]) {
+  .product-shell[data-pages-moving] .product-shell-body {
     overflow-x: clip;
   }
 
@@ -807,6 +896,17 @@
   }
 }
 
+/* While the pages slide sideways between tabs (a swipe or a tab chosen in
+   the bar), the glass pauses and the bar takes its opaque surface, as with
+   reduced transparency: the blur would otherwise be computed again for every
+   frame of the slide. Resting and scrolling keep the glass (Product Owner,
+   2026-11-26). */
+.product-shell[data-pages-moving] .mobile-bottom-shell {
+  background: var(--color-surface-overlay);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .mobile-bottom-shell .mobile-bottom-nav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -909,8 +1009,17 @@
   bottom: var(--space-6);
   left: 50%;
   display: flex;
+  width: max-content;
   max-width: min(90vw, 480px);
-  transform: translateX(-50%);
+  /* Centred with `translate`, so the swipe owns `transform` (Motion
+     Contract 4.6). A vertical drag on it must not scroll the page. */
+  translate: -50% 0;
+  touch-action: none;
+  /* Enter `rise` (Motion Contract 4.12): the centring offset is part of
+     the travel, because the keyframes use the individual `translate`. */
+  --motion-enter-from: -50% var(--space-3);
+  animation: eimir-motion-enter-travel var(--duration-context)
+    var(--easing-enter);
   align-items: center;
   gap: var(--space-3);
   border-radius: var(--radius-medium);
@@ -918,6 +1027,16 @@
   background: var(--color-surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-soft);
+}
+
+/* Exit (4.2): the previous Snackbar leaves downward while it is retained;
+   released on its own `animationend` (Snackbar.tsx). */
+.snackbar[data-presence="exiting"] {
+  pointer-events: none;
+  --motion-exit-to: -50% var(--space-2);
+  --motion-exit-to-scale: 1;
+  animation: eimir-motion-exit-leave var(--duration-context) var(--easing-exit)
+    forwards;
 }
 
 @media (max-width: 839px) {
@@ -1056,6 +1175,9 @@
     position: absolute;
     width: 1px;
     height: 1px;
+    margin: -1px;
+    border: 0;
+    padding: 0;
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
@@ -1106,13 +1228,60 @@
   }
 }
 
+/* The create entry lives in the top bar (Expanded, web): one labelled pill at
+   the bar's end on every page, instead of a pill dropped into each page's
+   content. Compact keeps its floating/dock entries, so the bar one stays hidden
+   there. */
+.topbar-create {
+  display: flex;
+}
+
+.topbar-create-slot {
+  display: contents;
+}
+
+.topbar-duplicate-create {
+  display: contents;
+}
+
 @media (min-width: 840px) {
+  .product-shell:has(> .product-topbar .topbar-create)
+    .topbar-duplicate-create {
+    display: none;
+  }
+
+  /* A page's own create action (note, place, person, plan, list, moment…)
+     is moved into the slot by AddAction while its tab is the visible one. The
+     everything-menu steps aside only while the slot holds one. */
+  .topbar-create:has(> .topbar-create-slot > *) > .topbar-create-global {
+    display: none;
+  }
+
   .product-shell {
     --shell-content-top-inset: var(--shell-topbar-min-height);
   }
 
   .shell-nav {
     display: flex;
+  }
+
+  /* The tabs sit at the bar's centre in a column of their own. As a flexible
+     item beside the actions they were centred in what the actions left
+     over, so every page whose create pill has a different label moved them
+     sideways while the next tab was being aimed at (layout shift). The
+     actions' column only outgrows its twin when they need more room. */
+  .product-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  }
+
+  .product-topbar > .shell-nav {
+    grid-column: 2;
+  }
+
+  .product-topbar > .header-actions {
+    grid-column: 3;
+    justify-self: end;
   }
 
   .product-main {
@@ -1202,23 +1371,21 @@
   inset-inline: 0;
   top: 0;
   display: grid;
+  /* 36px is the pull's travel distance (usePullToRefresh); keep them equal. */
   width: 36px;
   height: 36px;
   margin-inline: auto;
   place-items: center;
-  border: var(--border-surface-width) solid var(--color-border-subtle);
   border-radius: 50%;
-  background: var(--color-surface-raised);
-  color: var(--color-text-secondary);
+  /* A filled disc in the action colour with a light open ring, like the
+     refresh spinner of the platform's own apps; the ring turns while the
+     refresh runs. The glyph colour is the on-action colour, so it reads in
+     both themes. */
+  background: var(--color-action-primary);
+  color: var(--color-on-action-primary);
   box-shadow: var(--shadow-soft);
   opacity: 0;
   transform: translate3d(0, -100%, 0);
-}
-
-.app-pull-refresh-indicator.is-ready .app-pull-refresh-disc,
-.app-pull-refresh-indicator.is-refreshing .app-pull-refresh-disc {
-  border-color: var(--color-brand);
-  color: var(--color-brand-strong);
 }
 
 html.app-pull-refresh-enabled,
@@ -1239,4 +1406,18 @@ html.app-pull-refresh-enabled body {
 :root[data-runtime="native"]::-webkit-scrollbar,
 :root[data-runtime="native"] ::-webkit-scrollbar {
   display: none;
+}
+
+/* A gesture without a portrait in the notifications menu. */
+.notification-heart-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--color-private-surface-soft);
+  color: var(--color-brand);
+  font-size: 1.1rem;
+  flex-shrink: 0;
 }

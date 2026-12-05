@@ -9,7 +9,7 @@ import { recapDetailPath } from '../client/routes';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { prefersReducedMotion } from '../motion/reducedMotion';
 import { useRecapInvitationReceipt } from './MonthlyRecapInvitation';
-import { RecapMedia, type RecapMediaProps } from './RecapMedia';
+import { RecapCover, type RecapMediaProps } from './RecapMedia';
 
 /** Read-only discovery for Momente: the same edition Wir would invite to. */
 export function useDiscoverRecapEdition({
@@ -144,7 +144,7 @@ export function RecapDiscoverLead({
         >
           {cover ? (
             <span className="recap-lead-photo">
-              <RecapMedia {...media} source={cover} />
+              <RecapCover {...media} source={cover} />
               {badge}
             </span>
           ) : null}

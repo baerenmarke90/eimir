@@ -87,7 +87,34 @@ A pre-deletion database restore plus a **missing** journal must fail at step 3 a
 must never reach step 7. The same restore plus the **valid newer** journal must
 reapply its tombstones before writers resume.
 
-## 5. Durability and privacy classification remain unchanged
+## 5. Automatic final removal of tombstones
+
+The Cloud worker hard-deletes an Account tombstone right after its deletion converged,
+when nothing but the audit trail refers to it. An hourly job does the same for rows that
+become unreferenced later, for example when their Space is purged (#2363).
+
+- Every removal requires the validated journal to confirm the deletion. Without the
+  journal the hourly job fails visibly and nothing is removed.
+- The removal never touches the journal; its entries stay while an older backup can
+  still be restored. Because the row does not wait for backups to expire, the journal is the only protection against a restored backup: it must be
+  backed up independently and must never be older than any restorable backup.
+
+### 5.1 Pruning the journal
+
+Set `EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS` on the worker to the longest time any backup
+of database, media or journal volume can be restored, including off-site copies and provider
+snapshots. The hourly run then removes entries as described in
+[the retention contract](ACCOUNT-DELETION-RETENTION.md) §7.4. Too short a value lets a restored
+backup bring back a deleted person; when in doubt leave it empty, which disables pruning.
+
+- Back up the whole directory, not only the journal file. A copy of the journal taken during a
+  rewrite is refused by validation: take it again.
+- Never edit the journal or its neighbour files by hand.
+- Take no backup between a restore and the replay of the journal.
+- Before a rollback to a release older than #2409, let a run of the current release finish an
+  interrupted rewrite; the older release refuses to start on it.
+
+## 6. Durability and privacy classification remain unchanged
 
 The §3.5 topology requirement still applies: all API replicas that can accept a
 self-service deletion must see the same durable file with correct cross-client

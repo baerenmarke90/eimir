@@ -4,15 +4,14 @@ import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import contextTags from '../../src/i18n/locales/contextTags';
 import de from '../../src/i18n/locales/de';
-import experiences from '../../src/i18n/locales/experiences';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import m5s3 from '../../src/i18n/locales/m5s3';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import photoSources from '../../src/i18n/locales/photoSources';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
-import taskSheets from '../../src/i18n/locales/taskSheets';
 import { expectLabeledComposerTool } from '../support/addAction';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { resumeLegacyMemoryAttempt } from '../support/legacyMemoryDraft';
 import {
   expectInlineDraftActions,
@@ -20,13 +19,14 @@ import {
   selectDraftMedia,
 } from '../support/mediaDraft';
 import {
-  expectMediaIntakeAction,
+  addComposerMedia,
   openComposerMediaSources,
 } from '../support/mediaIntake';
 import {
   closeContextTags,
   expectComposerDate,
   openComposerPlace,
+  revealMomentMore,
   setComposerDate,
   showContextSuggestions,
   showContextTags,
@@ -134,6 +134,9 @@ for (const [width, colorScheme] of [
   test(`personal Immich link selects, stages and saves through the diary (${width})`, async ({
     page,
   }, testInfo) => {
+    // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+    // Album's page behind an entry.
+    await pinDiaryLayout(page, 'compact');
     const source = sourceScenario();
     if (width === 390) source.previewFailures = 1;
     const photos = emptyPhotoBatch();
@@ -144,20 +147,16 @@ for (const [width, colorScheme] of [
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '32px';
       });
-    const sourcePicker = page.getByRole('button', {
-      name: composer.addPhotos,
-      exact: true,
-    });
-    await expectMediaIntakeAction(sourcePicker, 'foto');
+    // The moment editor's Foto tool is its one photo entry.
+    const sourcePicker = page
+      .locator('.composer-tool-row')
+      .getByRole('button', { name: composer.photo, exact: true });
+    await expectLabeledComposerTool(sourcePicker, 'foto');
     const sourceBox = await sourcePicker.boundingBox();
     if (!sourceBox) throw new Error('Media action is missing.');
     expect(sourceBox.height).toBeGreaterThanOrEqual(44);
-    // #1790 D1: the intake is the one diary photo entry.
     await expect(
       page.locator('.composer-content .photo-source-trigger'),
-    ).toHaveCount(0);
-    await expect(
-      page.getByText(de.memory.sharedTitle, { exact: true }),
     ).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await page.screenshot({
@@ -226,7 +225,7 @@ for (const [width, colorScheme] of [
     ]);
     await page.goto('/story/memories/new');
     await page
-      .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+      .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
       .fill(AUTHORED_BODY);
     await openComposerMediaSources(page);
     const sheet = page.locator('.photo-source-sheet[role=dialog]');
@@ -242,7 +241,9 @@ for (const [width, colorScheme] of [
         { fullPage: true },
       );
     await expect(
-      sheet.getByLabel(photoSources.accept, { exact: true }),
+      sheet.getByLabel('Ausgewählte Fotos in meinen Entwurf übernehmen', {
+        exact: true,
+      }),
     ).toHaveCount(0);
     await sheet
       .getByRole('button', { name: photoSources.immich, exact: true })
@@ -277,9 +278,11 @@ for (const [width, colorScheme] of [
     expect(photos.finalized).toHaveLength(2);
     expect(photos.creates).toBe(0);
     await expect(
-      page.getByRole('textbox', { name: de.memory.bodyLabel, exact: true }),
+      page.getByRole('textbox', { name: momentEditor.bodyLabel, exact: true }),
     ).toHaveValue(AUTHORED_BODY);
-    await page.getByRole('button', { name: de.memory.save }).click();
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
     expect(photos.creates).toBe(1);
     expect(photos.bound).toHaveLength(2);
@@ -315,7 +318,7 @@ test('Google browser authorization returns selected copies to the unsaved diary'
   });
   await signInAndOpenMemoryCreate(page, photos, source);
   await page
-    .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+    .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
     .fill(AUTHORED_BODY);
   await openComposerMediaSources(page);
   const sheet = page.locator('.photo-source-sheet[role=dialog]');
@@ -323,7 +326,9 @@ test('Google browser authorization returns selected copies to the unsaved diary'
     .getByRole('button', { name: photoSources.google, exact: true })
     .click();
   await expect(
-    sheet.getByLabel(photoSources.accept, { exact: true }),
+    sheet.getByLabel('Ausgewählte Fotos in meinen Entwurf übernehmen', {
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(sheet).toBeHidden({ timeout: 15_000 });
   expect(externalUrls).toEqual(['https://accounts.google.com/authorize']);
@@ -354,9 +359,9 @@ test('Google browser authorization returns selected copies to the unsaved diary'
   });
   expect(persisted).toEqual([false, false]);
   await expect(
-    page.getByRole('textbox', { name: de.memory.bodyLabel, exact: true }),
+    page.getByRole('textbox', { name: momentEditor.bodyLabel, exact: true }),
   ).toHaveValue(AUTHORED_BODY);
-  await page.getByRole('button', { name: de.memory.save }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
   expect(photos.bound).toHaveLength(2);
 });
@@ -373,12 +378,14 @@ test('closing a pending source transfer keeps authored words and rejects late ph
   const photos = emptyPhotoBatch();
   await signInAndOpenMemoryCreate(page, photos, source);
   await page
-    .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+    .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
     .fill(AUTHORED_BODY);
   await openComposerMediaSources(page);
   const sheet = page.locator('.photo-source-sheet[role=dialog]');
   await expect(
-    sheet.getByLabel(photoSources.accept, { exact: true }),
+    sheet.getByLabel('Ausgewählte Fotos in meinen Entwurf übernehmen', {
+      exact: true,
+    }),
   ).toHaveCount(0);
   await sheet
     .getByRole('button', { name: photoSources.immich, exact: true })
@@ -388,12 +395,12 @@ test('closing a pending source transfer keeps authored words and rejects late ph
   await expect.poll(() => source.originals).toBe(1);
   await sheet
     .locator('.photo-source-footer')
-    .getByRole('button', { name: taskSheets.close, exact: true })
+    .getByRole('button', { name: de.common.close, exact: true })
     .click();
   finish();
   await expect(sheet).toBeHidden();
   await expect(
-    page.getByRole('textbox', { name: de.memory.bodyLabel, exact: true }),
+    page.getByRole('textbox', { name: momentEditor.bodyLabel, exact: true }),
   ).toHaveValue(AUTHORED_BODY);
   await expect(page.locator('.photo-draft-tile')).toHaveCount(0);
   expect(photos.uploaded).toHaveLength(0);
@@ -412,7 +419,7 @@ for (const failed of [1, 2]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await signInAndOpenMemoryCreate(page, photos, source);
     await page
-      .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+      .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
       .fill(AUTHORED_BODY);
     await openComposerMediaSources(page);
     const sheet = page.locator('.photo-source-sheet[role=dialog]');
@@ -466,9 +473,11 @@ for (const failed of [1, 2]) {
     await expect(page.locator('.photo-draft-tile')).toHaveCount(2);
     expect(source.originals).toBe(2 + failed);
     await expect(
-      page.getByRole('textbox', { name: de.memory.bodyLabel, exact: true }),
+      page.getByRole('textbox', { name: momentEditor.bodyLabel, exact: true }),
     ).toHaveValue(AUTHORED_BODY);
-    await page.getByRole('button', { name: de.memory.save }).click();
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
     expect(photos.bound).toHaveLength(2);
   });
@@ -486,7 +495,7 @@ test('Pro expiry retains the personal link and permits disconnect without import
   ).toBeDisabled();
   await sheet
     .locator('.photo-source-footer')
-    .getByRole('button', { name: taskSheets.close, exact: true })
+    .getByRole('button', { name: de.common.close, exact: true })
     .click();
   await page.goto('/more/settings/media');
   await page
@@ -509,12 +518,14 @@ test('offline source import at narrow large text preserves the diary draft', asy
   await signInAndOpenMemoryCreate(page, emptyPhotoBatch(), source);
   await page.addStyleTag({ content: 'html { font-size: 200%; }' });
   await page
-    .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+    .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
     .fill(AUTHORED_BODY);
   await openComposerMediaSources(page);
   const sheet = page.locator('.photo-source-sheet[role=dialog]');
   await expect(
-    sheet.getByLabel(photoSources.accept, { exact: true }),
+    sheet.getByLabel('Ausgewählte Fotos in meinen Entwurf übernehmen', {
+      exact: true,
+    }),
   ).toHaveCount(0);
   await sheet
     .getByRole('button', { name: photoSources.immich, exact: true })
@@ -530,20 +541,12 @@ test('offline source import at narrow large text preserves the diary draft', asy
   await context.setOffline(false);
   await sheet
     .locator('.photo-source-footer')
-    .getByRole('button', { name: taskSheets.close, exact: true })
+    .getByRole('button', { name: de.common.close, exact: true })
     .click();
   await expect(
-    page.getByRole('textbox', { name: de.memory.bodyLabel, exact: true }),
+    page.getByRole('textbox', { name: momentEditor.bodyLabel, exact: true }),
   ).toHaveValue(AUTHORED_BODY);
 });
-
-function localizedFallbackTitle(dateValue: string): string {
-  const [year, month, day] = dateValue.split('-');
-  return memoryProduct.createFallbackTitle.replace(
-    '{{date}}',
-    `${day}.${month}.${year}`,
-  );
-}
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const viewport = await page.evaluate(() => ({
@@ -1048,7 +1051,7 @@ async function signInAndOpenMemoryCreate(
 
   await page.goto('/story/memories/new');
   await expect(
-    page.getByRole('heading', { name: de.memory.heading }),
+    page.getByRole('heading', { name: momentEditor.heading }),
   ).toBeVisible();
 }
 
@@ -1077,9 +1080,10 @@ for (const [width, colorScheme] of [
     await showMemoryDetails(page);
     await page.getByLabel(de.memory.titleLabelOptional).fill(AUTHORED_TITLE);
     await page
-      .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+      .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
       .fill(AUTHORED_BODY);
-    await page.locator('#memory-create-images').setInputFiles(
+    await addComposerMedia(
+      page,
       ['one.png', 'two.png', 'three.png'].map((name) => ({
         name,
         mimeType: 'image/png',
@@ -1116,7 +1120,9 @@ for (const [width, colorScheme] of [
       fullPage: true,
       animations: 'disabled',
     });
-    await page.getByRole('button', { name: de.memory.save }).click();
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
     expect(photos.creates).toBe(1);
     expect(photos.bound).toEqual(
@@ -1157,6 +1163,8 @@ for (const [width, colorScheme] of [
 }
 
 async function expectDateField(page: Page): Promise<void> {
+  // The moment editor shows its day after "add more".
+  await revealMomentMore(page);
   await expect(page.locator('.composer-date-trigger')).toBeVisible();
   await expect(page.locator('.composer-date-trigger')).toHaveAttribute(
     'aria-haspopup',
@@ -1176,7 +1184,7 @@ async function submitAndReadCreateRequest(
     );
   });
 
-  await page.getByRole('button', { name: de.memory.save }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   const request = await requestPromise;
   return request.postDataJSON() as MemoryCreateRequestBody;
 }
@@ -1200,8 +1208,12 @@ test('custom Memory tags survive create, reload, edit and removal (#1290)', asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await signInAndOpenMemoryCreate(page);
+  // The Memory edit page asks for a title, so this moment has one.
   await page
-    .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+    .getByLabel(de.memory.titleLabelOptional, { exact: true })
+    .fill(AUTHORED_TITLE);
+  await page
+    .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
     .fill(AUTHORED_BODY);
   await showContextTags(page);
   const input = page.getByLabel(contextTags.newLabel);
@@ -1255,7 +1267,7 @@ test('custom Memory tags survive create, reload, edit and removal (#1290)', asyn
       .locator('.memory-tag-summary')
       .getByText('Ostsee 2026', { exact: true }),
   ).toBeVisible();
-  await editViaMenu(page, memoryProduct.edit);
+  await editViaMenu(page, de.common.edit);
   await showContextTags(page);
   await page
     .getByRole('checkbox', {
@@ -1272,9 +1284,7 @@ test('custom Memory tags survive create, reload, edit and removal (#1290)', asyn
       request.url().endsWith(`/memories/${MEMORY_ID}`),
   );
   await closeContextTags(page);
-  await page
-    .getByRole('button', { name: memoryProduct.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   expect((await update).postDataJSON().tags).toEqual([
     'First summer',
     'Our tradition',
@@ -1293,7 +1303,7 @@ test('custom Memory tags survive create, reload, edit and removal (#1290)', asyn
   ).toHaveCount(0);
 });
 
-test('text-only with the default date saves a non-empty localized fallback title', async ({
+test('text-only with the default date stays untitled instead of a made-up title', async ({
   page,
 }) => {
   await signInAndOpenMemoryCreate(page);
@@ -1302,7 +1312,7 @@ test('text-only with the default date saves a non-empty localized fallback title
   await page.getByText(de.memory.tagLabels.home, { exact: true }).click();
   await closeContextTags(page);
   await page
-    .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+    .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
     .fill(AUTHORED_BODY);
   const expectedDate = await browserLocalToday(page);
 
@@ -1311,8 +1321,8 @@ test('text-only with the default date saves a non-empty localized fallback title
   expect(requestBody.body).toBe(AUTHORED_BODY);
   expect(requestBody.tags).toEqual(['home']);
   expect(requestBody.happenedOn).toBe(expectedDate);
-  expect(requestBody.title).toBe(localizedFallbackTitle(expectedDate));
-  expect(requestBody.title?.trim()).not.toBe('');
+  // The moment editor sends an empty title; lists name it themselves.
+  expect(requestBody.title).toBe('');
   await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
   await expect(
     page.getByRole('heading', {
@@ -1333,12 +1343,12 @@ test('text-only with the default date saves a non-empty localized fallback title
   ).toBeVisible();
 });
 
-test('a selected date wins and is also used by a text-only fallback title', async ({
+test('a selected date wins for a text-only untitled moment', async ({
   page,
 }) => {
   await signInAndOpenMemoryCreate(page);
   await page
-    .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+    .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
     .fill(AUTHORED_BODY);
   await expectDateField(page);
   await setComposerDate(page, '2025-12-24');
@@ -1347,15 +1357,15 @@ test('a selected date wins and is also used by a text-only fallback title', asyn
 
   expect(requestBody.body).toBe(AUTHORED_BODY);
   expect(requestBody.happenedOn).toBe('2025-12-24');
-  expect(requestBody.title).toBe(localizedFallbackTitle('2025-12-24'));
+  expect(requestBody.title).toBe('');
 });
 
-test('text-only with a cleared date and whitespace title falls back using local today', async ({
+test('text-only with a cleared date and whitespace title saves local today untitled', async ({
   page,
 }) => {
   await signInAndOpenMemoryCreate(page);
   await page
-    .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+    .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
     .fill(AUTHORED_BODY);
   await showMemoryDetails(page);
   await page.getByLabel(de.memory.titleLabelOptional).fill('   ');
@@ -1367,8 +1377,8 @@ test('text-only with a cleared date and whitespace title falls back using local 
 
   expect(requestBody.body).toBe(AUTHORED_BODY);
   expect(requestBody.happenedOn).toBe(expectedDate);
-  expect(requestBody.title).toBe(localizedFallbackTitle(expectedDate));
-  expect(requestBody.title?.trim()).not.toBe('');
+  // The moment editor sends an empty title; lists name it themselves.
+  expect(requestBody.title).toBe('');
 });
 
 test('an authored title is kept while the selected happenedOn date is submitted', async ({
@@ -1405,7 +1415,7 @@ test('Memory Create defaults render without overflow and capture product visual 
   await expect(divider).toHaveCSS('border-top-width', '0px');
   await expect(page.getByLabel(de.memory.titleLabelOptional)).toBeEditable();
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toBeEditable();
   await expectNoHorizontalOverflow(page);
   await page.screenshot({
@@ -1461,28 +1471,30 @@ for (const [width, colorScheme] of [
     };
     await signInAndOpenMemoryCreate(page, photos);
     await expect(
-      page.getByLabel(de.memory.bodyLabel, { exact: true }),
+      page.getByLabel(momentEditor.bodyLabel, { exact: true }),
     ).toBeVisible();
     const title = page.getByLabel(de.memory.titleLabelOptional);
     await expect(title).toBeVisible();
     await expect(page.locator('input:focus, textarea:focus')).toHaveCount(0);
-    const [titleBox, bodyBox, mediaBox] = await Promise.all([
+    // Title, then words, then the tools with the photo entry.
+    const [titleBox, bodyBox, toolsBox] = await Promise.all([
       title.boundingBox(),
-      page.getByLabel(de.memory.bodyLabel, { exact: true }).boundingBox(),
-      page.locator('.immersive-create-media').boundingBox(),
+      page.getByLabel(momentEditor.bodyLabel, { exact: true }).boundingBox(),
+      page.locator('.composer-tool-row').boundingBox(),
     ]);
-    if (!titleBox || !bodyBox || !mediaBox)
+    if (!titleBox || !bodyBox || !toolsBox)
       throw new Error('The authored capture composition did not render.');
-    expect(mediaBox.y + mediaBox.height).toBeLessThanOrEqual(titleBox.y);
     expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(bodyBox.y);
+    expect(bodyBox.y + bodyBox.height).toBeLessThanOrEqual(toolsBox.y);
     const text =
       'A quiet afternoon together.\n\nWe want to remember the little details.';
-    await page.getByLabel(de.memory.bodyLabel, { exact: true }).fill(text);
+    await page.getByLabel(momentEditor.bodyLabel, { exact: true }).fill(text);
     await expectDateField(page);
     await setComposerDate(page, '2025-12-24');
     await showMemoryDetails(page);
     await page.getByLabel(de.memory.titleLabelOptional).fill(AUTHORED_TITLE);
-    await page.locator('#memory-create-images').setInputFiles(
+    await addComposerMedia(
+      page,
       ['one.png', 'two.png'].map((name) => ({
         name,
         mimeType: 'image/png',
@@ -1522,7 +1534,7 @@ for (const [width, colorScheme] of [
       .getByRole('button', { name: de.memory.diary.resume, exact: true })
       .click();
     await expect(
-      page.getByLabel(de.memory.bodyLabel, { exact: true }),
+      page.getByLabel(momentEditor.bodyLabel, { exact: true }),
     ).toHaveValue(text);
     await expect(page.getByLabel(de.memory.titleLabelOptional)).toHaveValue(
       AUTHORED_TITLE,
@@ -1537,7 +1549,7 @@ for (const [width, colorScheme] of [
     ).toHaveCount(2);
     // READY file identity is restored; recovery must not upload a second copy.
     expect(photos.uploaded).toHaveLength(2);
-    await page.getByLabel(de.memory.bodyLabel, { exact: true }).click();
+    await page.getByLabel(momentEditor.bodyLabel, { exact: true }).click();
     const request = await submitAndReadCreateRequest(page);
     expect(request.body).toBe(text);
     expect(request.happenedOn).toBe('2025-12-24');
@@ -1557,13 +1569,13 @@ for (const [width, colorScheme] of [
     });
     await page.goto('/story/memories/new');
     await expect(
-      page.getByRole('heading', { name: de.memory.heading }),
+      page.getByRole('heading', { name: momentEditor.heading }),
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: de.memory.diary.resumeTitle }),
     ).toHaveCount(0);
     await expect(
-      page.getByLabel(de.memory.bodyLabel, { exact: true }),
+      page.getByLabel(momentEditor.bodyLabel, { exact: true }),
     ).toHaveValue('');
   });
 }
@@ -1585,9 +1597,9 @@ test('diary replays the original request identity after reloading an uncertain c
     await route.abort('failed');
   });
   await page
-    .getByLabel(de.memory.bodyLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(AUTHORED_BODY);
-  await page.getByRole('button', { name: de.memory.save }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(
     page.getByRole('heading', { name: taskBoundary.uncertainTitle }),
   ).toBeVisible();
@@ -1597,7 +1609,7 @@ test('diary replays the original request identity after reloading an uncertain c
     .getByRole('button', { name: de.memory.diary.resume, exact: true })
     .click();
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toBeDisabled();
   await page
     .getByRole('button', { name: taskBoundary.verify, exact: true })
@@ -1718,9 +1730,9 @@ test('diary recovery retries only attachment binding for an already created entr
   };
   await signInAndOpenMemoryCreate(page, photos);
   await page
-    .getByLabel(de.memory.bodyLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(AUTHORED_BODY);
-  await page.locator('#memory-create-images').setInputFiles({
+  await addComposerMedia(page, {
     name: 'photo.png',
     mimeType: 'image/png',
     buffer: PHOTO_BYTES,
@@ -1780,7 +1792,7 @@ test('erasing a diary draft does not resurrect old words on reload', async ({
         }),
     );
   await signInAndOpenMemoryCreate(page);
-  const body = page.getByLabel(de.memory.bodyLabel, { exact: true });
+  const body = page.getByLabel(momentEditor.bodyLabel, { exact: true });
   await body.fill(AUTHORED_BODY);
   await expect(page.locator('.memory-draft-status')).toHaveText(
     de.memory.diary.draft.saved,
@@ -1813,9 +1825,9 @@ test('diary restores a file whose unbound server upload has expired', async ({
   };
   await signInAndOpenMemoryCreate(page, photos);
   await page
-    .getByLabel(de.memory.bodyLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(AUTHORED_BODY);
-  await page.locator('#memory-create-images').setInputFiles({
+  await addComposerMedia(page, {
     name: 'photo.png',
     mimeType: 'image/png',
     buffer: PHOTO_BYTES,
@@ -1845,7 +1857,7 @@ test('diary restores a file whose unbound server upload has expired', async ({
       }),
     });
   });
-  await page.getByRole('button', { name: de.memory.save }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect.poll(() => photos.finalized.length).toBe(2);
   photos.ready.add(photos.finalized[1]);
   await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
@@ -1858,9 +1870,10 @@ async function stageRecoveryPhotos(page: Page, photos: PhotoBatchScenario) {
   if (!photoBytes) throw new Error('Recovery fixture needs photo bytes');
   await signInAndOpenMemoryCreate(page, photos);
   await page
-    .getByLabel(de.memory.bodyLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(AUTHORED_BODY);
-  await page.locator('#memory-create-images').setInputFiles(
+  await addComposerMedia(
+    page,
     ['first.jpg', 'second.jpg'].map((name) => ({
       name,
       mimeType: 'image/jpeg',
@@ -1943,10 +1956,10 @@ for (const [width, colorScheme] of [
     ).toHaveText(de.memory.diary.photoMissing);
     await expectInlineDraftActions(page);
     await expect(
-      page.getByLabel(de.memory.bodyLabel, { exact: true }),
+      page.getByLabel(momentEditor.bodyLabel, { exact: true }),
     ).toHaveValue(AUTHORED_BODY);
     await expect(
-      page.getByRole('button', { name: de.memory.save, exact: true }),
+      page.getByRole('button', { name: de.common.save, exact: true }),
     ).toBeDisabled();
     if (width === 320)
       await page.addStyleTag({
@@ -1977,7 +1990,7 @@ for (const [width, colorScheme] of [
       page.getByRole('button', { name: new RegExp(de.memory.photoReady) }),
     ).toHaveCount(2);
     await page
-      .getByRole('button', { name: de.memory.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
     expect(photos.creates).toBe(1);
@@ -2149,7 +2162,7 @@ test('known-created recovery can bind original photos after transient read failu
     page.getByRole('heading', { name: taskBoundary.partialTitle }),
   ).toBeVisible();
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toBeDisabled();
   await expect(
     page.getByRole('button', { name: photoSources.addMedia, exact: true }),
@@ -2205,7 +2218,7 @@ test('an atomic photo save succeeds when the local journal cannot checkpoint', a
       IDBObjectStore.prototype.put = put;
     };
   });
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
   expect(photos.creates).toBe(1);
   expect(photos.bound).toHaveLength(2);
@@ -2256,7 +2269,7 @@ for (const [width, colorScheme] of [
     const picker = page.getByRole('dialog', { name: placeCopy.add });
     await picker.getByRole('button', { name: /Kölner Dom/ }).click();
     await picker
-      .getByRole('button', { name: experiences.finish, exact: true })
+      .getByRole('button', { name: de.common.done, exact: true })
       .click();
     await expect(picker).toHaveCount(0);
     const selected = page.getByRole('button', {
@@ -2265,7 +2278,7 @@ for (const [width, colorScheme] of [
     });
     await expect(selected).toBeVisible();
     await page
-      .getByRole('textbox', { name: de.memory.bodyLabel, exact: true })
+      .getByRole('textbox', { name: momentEditor.bodyLabel, exact: true })
       .fill('Our visit without a photo.');
     await expect(
       page.getByText(de.memory.diary.draft.saved, { exact: true }),
@@ -2277,7 +2290,7 @@ for (const [width, colorScheme] of [
       .click();
     await expect(selected).toBeVisible();
     await expect(
-      page.getByRole('textbox', { name: de.memory.bodyLabel, exact: true }),
+      page.getByRole('textbox', { name: momentEditor.bodyLabel, exact: true }),
     ).toHaveValue('Our visit without a photo.');
     await captureScreenshot(
       page,
@@ -2295,7 +2308,7 @@ for (const [width, colorScheme] of [
         new URL(request.url()).pathname.endsWith('/memories'),
     );
     await page
-      .getByRole('button', { name: de.memory.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     expect((await create).postDataJSON()).toMatchObject({
       placeIds: [destination.id],
@@ -2376,7 +2389,7 @@ test('new capture Place is deliberately shared before the entry is saved', async
     .click();
   await page
     .getByRole('dialog', { name: copy.add, exact: true })
-    .getByRole('button', { name: experiences.finish, exact: true })
+    .getByRole('button', { name: de.common.done, exact: true })
     .click();
   await expect(
     page.getByRole('button', {
@@ -2386,13 +2399,13 @@ test('new capture Place is deliberately shared before the entry is saved', async
   ).toBeVisible();
   expect(creations).toHaveLength(1);
   await page
-    .getByLabel(de.memory.bodyLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill('Beside the river.');
   const create = page.waitForRequest(
     (r) =>
       r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/memories'),
   );
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   expect((await create).postDataJSON().placeIds).toEqual([destination.id]);
   await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY_ID}$`));
 });
@@ -2412,9 +2425,10 @@ for (const [width, colorScheme] of [
     await signInAndOpenMemoryCreate(page, photos, sourceScenario());
     await page.getByLabel(de.memory.titleLabelOptional).fill(AUTHORED_TITLE);
     await page
-      .getByLabel(de.memory.bodyLabel, { exact: true })
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
       .fill(AUTHORED_BODY);
-    await page.locator('#memory-create-images').setInputFiles(
+    await addComposerMedia(
+      page,
       Array.from({ length: 10 }, (_, index) => ({
         name: `travel-${index}.jpg`,
         mimeType: 'image/jpeg',
@@ -2423,7 +2437,7 @@ for (const [width, colorScheme] of [
     );
     await expect.poll(() => photos.ready.size).toBe(10);
     await expect(
-      page.getByRole('button', { name: de.memory.save }),
+      page.getByRole('button', { name: de.common.save, exact: true }),
     ).toBeEnabled();
     const tiles = page.locator('.photo-draft-tile');
     await expect(tiles).toHaveCount(6);
@@ -2465,7 +2479,7 @@ for (const [width, colorScheme] of [
     // Start full-page composition evidence at the task heading; fixed shell
     // helpers outside the viewport must not project into an offscreen clip.
     await page
-      .getByRole('heading', { name: de.memory.heading, exact: true })
+      .getByRole('heading', { name: momentEditor.heading, exact: true })
       .scrollIntoViewIfNeeded();
     await page.screenshot({
       path: testInfo.outputPath(`compact-photos-${width}.png`),
@@ -2477,7 +2491,7 @@ for (const [width, colorScheme] of [
       await page.addStyleTag({ content: 'html { font-size: 200%; }' });
       await expectNoHorizontalOverflow(page);
       await expect(
-        page.getByRole('button', { name: de.memory.save }),
+        page.getByRole('button', { name: de.common.save, exact: true }),
       ).toBeEnabled();
       await page.screenshot({
         path: testInfo.outputPath('compact-photos-320-large.png'),
@@ -2494,7 +2508,9 @@ for (const [width, colorScheme] of [
           .analyze()
       ).violations,
     ).toEqual([]);
-    await page.getByRole('button', { name: de.memory.save }).click();
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
     const firstOrder = Array.from(
       { length: 10 },
@@ -2523,9 +2539,10 @@ for (const [width, colorScheme] of [
     await signInAndOpenMemoryCreate(page, photos, sourceScenario());
     await page.getByLabel(de.memory.titleLabelOptional).fill(AUTHORED_TITLE);
     await page
-      .getByLabel(de.memory.bodyLabel, { exact: true })
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
       .fill(AUTHORED_BODY);
-    await page.locator('#memory-create-images').setInputFiles(
+    await addComposerMedia(
+      page,
       ['one.jpg', 'two.jpg', 'three.jpg'].map((name) => ({
         name,
         mimeType: 'image/jpeg',
@@ -2533,15 +2550,19 @@ for (const [width, colorScheme] of [
       })),
     );
     await expect.poll(() => photos.ready.size).toBe(3);
-    await page.getByRole('button', { name: de.memory.save }).click();
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
-    await editViaMenu(page, memoryProduct.edit);
+    await editViaMenu(page, de.common.edit);
     await openComposerMediaSources(page);
-    await page.locator('#memory-edit-images-source').setInputFiles({
-      name: 'later.jpg',
-      mimeType: 'image/jpeg',
-      buffer: photos.photoBytes!,
-    });
+    await page
+      .locator('.media-device-choice--chooser input[type=file]')
+      .setInputFiles({
+        name: 'later.jpg',
+        mimeType: 'image/jpeg',
+        buffer: photos.photoBytes!,
+      });
     await expect.poll(() => photos.ready.size).toBe(4);
     const editTiles = page.locator('.photo-draft-tile');
     const inputKeys = await editTiles.evaluateAll((buttons) =>
@@ -2562,7 +2583,7 @@ for (const [width, colorScheme] of [
     await expectInlineDraftActions(page);
     await page
       .getByRole('heading', {
-        name: memoryProduct.editHeading,
+        name: momentEditor.editHeading,
         level: 1,
         exact: true,
       })
@@ -2573,7 +2594,7 @@ for (const [width, colorScheme] of [
       animations: 'disabled',
     });
     await page
-      .getByRole('button', { name: memoryProduct.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
     expect(photos.bound).toEqual(
@@ -2678,8 +2699,9 @@ for (const kind of ['plan', 'heart'] as const) {
         } else await route.fulfill({ json: saved });
       },
     );
+    // A feeling opens the one moment editor as a Heart Moment.
     await page.goto(
-      kind === 'heart' ? '/story/heart-moments/new' : '/plan/plans/new',
+      kind === 'heart' ? '/story/memories/new?kind=feeling' : '/plan/plans/new',
     );
     await expectLabeledComposerTool(
       page
@@ -2708,9 +2730,7 @@ for (const kind of ['plan', 'heart'] as const) {
       fullPage: true,
     });
     const text =
-      kind === 'heart'
-        ? storyProducts.heartMomentProduct.textLabel
-        : m5s3.plan.intentionLabel;
+      kind === 'heart' ? momentEditor.bodyLabel : m5s3.plan.intentionLabel;
     await page.getByLabel(text, { exact: true }).fill(AUTHORED_BODY);
     if (kind === 'heart') {
       await showHeartAudience(page);
@@ -2727,7 +2747,9 @@ for (const kind of ['plan', 'heart'] as const) {
     await openComposerMediaSources(page);
     const sheet = page.locator('.photo-source-sheet[role=dialog]');
     await expect(
-      sheet.getByLabel(photoSources.accept, { exact: true }),
+      sheet.getByLabel('Ausgewählte Fotos in meinen Entwurf übernehmen', {
+        exact: true,
+      }),
     ).toHaveCount(0);
     await sheet
       .getByRole('button', { name: photoSources.immich, exact: true })
@@ -2750,10 +2772,7 @@ for (const kind of ['plan', 'heart'] as const) {
     });
     await page
       .getByRole('button', {
-        name:
-          kind === 'heart'
-            ? storyProducts.heartMomentProduct.save
-            : m5s3.common.save,
+        name: de.common.save,
         exact: true,
       })
       .click();
@@ -2783,7 +2802,7 @@ for (const kind of ['plan', 'heart'] as const) {
       fullPage: true,
     });
     await page
-      .getByRole('button', { name: taskBoundary.back, exact: true })
+      .getByRole('button', { name: de.common.back, exact: true })
       .click();
     await expect(page).toHaveURL(
       kind === 'heart' ? /\/story(?:\?|$)/ : /\/plan(?:#|$)/,

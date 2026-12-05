@@ -128,12 +128,12 @@ def test_unavailable_foreign_and_missing_plan_cannot_leave_a_comment_or_receipt(
         )
 
 
-@pytest.mark.parametrize("lifecycle", ["DELETE", "RETURN_TO_WISH"])
+@pytest.mark.parametrize("lifecycle", ["DELETE", "DELETE_AND_REOPEN_WISH"])
 def test_plan_removal_cleans_comments_in_the_same_commit(plan_space, lifecycle):
     s = plan_space
     client = s["client"]
     plan_id = s["plan"]
-    if lifecycle == "RETURN_TO_WISH":
+    if lifecycle == "DELETE_AND_REOPEN_WISH":
         wish = client.post(
             f"{s['base']}/wishes", json={"title": "A picnic idea"}, headers=auth(s["a"])
         ).json()
@@ -153,11 +153,11 @@ def test_plan_removal_cleans_comments_in_the_same_commit(plan_space, lifecycle):
         )
         assert removed.status_code == 204
     else:
-        removed = client.post(
-            f"{s['base']}/plans/{plan_id}/return-to-wish",
+        removed = client.delete(
+            f"{s['base']}/plans/{plan_id}?reopenWish=true",
             headers={**auth(s["a"]), "If-Match": '"1"'},
         )
-        assert removed.status_code == 200
+        assert removed.status_code == 204
     assert client.get(path, headers=auth(s["a"])).status_code == 404
     with s["maker"]() as session:
         assert session.get(Comment, UUID(created.json()["id"])) is None

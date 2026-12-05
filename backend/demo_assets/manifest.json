@@ -253,6 +253,342 @@
       "usage_context": [
         "memory.weekend-water"
       ]
+    },
+    {
+      "id": "avatar-lea",
+      "filename": "avatar-lea.webp",
+      "source_provider": "eimir",
+      "source_asset_id": "avatar-lea",
+      "source_page_url": "https://github.com/baerenmarke90/eimir/blob/main/backend/demo_assets/images/avatar-lea.webp",
+      "creator": "eimir. project owner (AI-generated image of a fictional person)",
+      "source_published_at": "2026-11-25",
+      "license_name": "PolyForm Noncommercial 1.0.0 (repository licence)",
+      "license_url": "https://polyformproject.org/licenses/noncommercial/1.0.0/",
+      "license_basis_url": "https://github.com/baerenmarke90/eimir/blob/main/LICENSE",
+      "license_checked_at": "2026-11-25",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "678f61da2f71e3b1ee87a786418a0d45626c3076121cc81bc988cdb2c3a3e3ce",
+      "mime_type": "image/webp",
+      "alt_text_de": "Porträt von Lea: lächelnde Frau mit schulterlangen braunen Haaren und blauem Pullover vor pfirsichfarbener Wand",
+      "usage_context": [
+        "profile.avatar.lea"
+      ]
+    },
+    {
+      "id": "avatar-alex",
+      "filename": "avatar-alex.webp",
+      "source_provider": "eimir",
+      "source_asset_id": "avatar-alex",
+      "source_page_url": "https://github.com/baerenmarke90/eimir/blob/main/backend/demo_assets/images/avatar-alex.webp",
+      "creator": "eimir. project owner (AI-generated image of a fictional person)",
+      "source_published_at": "2026-11-25",
+      "license_name": "PolyForm Noncommercial 1.0.0 (repository licence)",
+      "license_url": "https://polyformproject.org/licenses/noncommercial/1.0.0/",
+      "license_basis_url": "https://github.com/baerenmarke90/eimir/blob/main/LICENSE",
+      "license_checked_at": "2026-11-25",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "84bd50f1669b9d2710f2de3e474a7d7274bdfef290a18e0ad5071aafd49e61e0",
+      "mime_type": "image/webp",
+      "alt_text_de": "Porträt von Alex: lächelnder Mann mit kurzen dunklen Haaren und dunkelblauem Pullover vor hellblauer Wand",
+      "usage_context": [
+        "profile.avatar.alex"
+      ]
+    },
+    {
+      "id": "memory-pancakes",
+      "filename": "memory-pancakes.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Pancakes_(Unsplash_CKipn7XSyEU).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Pancakes_(Unsplash_CKipn7XSyEU).jpg",
+      "creator": "Piotr Chrobot",
+      "source_published_at": "2017-06-04",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Pancakes_(Unsplash_CKipn7XSyEU).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "5147c3826770d1aee9488872ccf468fb630604bfab9d22598f222282e14ff88f",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Ein Stapel Pfannkuchen mit Beeren auf einem Teller auf einem Holztisch",
+      "usage_context": [
+        "memory.sunday-pancakes"
+      ]
+    },
+    {
+      "id": "memory-balcony",
+      "filename": "memory-balcony.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Pancake_Breakfast_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Pancake_Breakfast_(Unsplash).jpg",
+      "creator": "Toa Heftiba",
+      "source_published_at": "2016-05-02",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Pancake_Breakfast_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "4a27999f937ac7ef31e5d1caa8f603e75aac9aa1dc49ba36ae1e643c1c731574",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Frühstück mit Pfannkuchen und Banane auf einem kleinen Balkontisch",
+      "usage_context": [
+        "memory.balcony-breakfast"
+      ]
+    },
+    {
+      "id": "memory-rain",
+      "filename": "memory-rain.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Umbrella_California_St_rain_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Umbrella_California_St_rain_(Unsplash).jpg",
+      "creator": "Todd Diemer",
+      "source_published_at": "2016-07-14",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Umbrella_California_St_rain_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "0a7541237b58f3b71eda3351d71be7541dcfae17afa3b56340bc1f065e4d8eca",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Nasse Straße am Abend mit spiegelnden Lichtern, jemand mit Regenschirm von hinten",
+      "usage_context": [
+        "memory.rain-walk"
+      ]
+    },
+    {
+      "id": "memory-movie-night",
+      "filename": "memory-movie-night.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Getting_cozy_with_a_book_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Getting_cozy_with_a_book_(Unsplash).jpg",
+      "creator": "Alice Hampson",
+      "source_published_at": "2015-01-15",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Getting_cozy_with_a_book_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "fb3f6546431bced0285aadb5ab2560f7ef9a732e46099a1ff2341cddd412a752",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Hände halten ein Buch, daneben eine warme Wolldecke auf dem Sofa",
+      "usage_context": [
+        "memory.reading-afternoon"
+      ]
+    },
+    {
+      "id": "memory-river-dusk",
+      "filename": "memory-river-dusk.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:20210202Alt-Saarbrücken.jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:20210202Alt-Saarbr%C3%BCcken.jpg",
+      "creator": "AnRo0002",
+      "source_published_at": "2021-02-02",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:20210202Alt-Saarbr%C3%BCcken.jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "91b84fe53691d8731c4897c54c1b314dace0e9a2860b9c6e0aade99f55ba465e",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Die Saar in Saarbrücken in der Abenddämmerung unter Wolken",
+      "usage_context": [
+        "memory.anniversary-at-the-river"
+      ]
+    },
+    {
+      "id": "memory-garden",
+      "filename": "memory-garden.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Tomatoes_in_a_raised_bed_garden.jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Tomatoes_in_a_raised_bed_garden.jpg",
+      "creator": "Alabama Extension",
+      "source_published_at": "2016-05-20",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Tomatoes_in_a_raised_bed_garden.jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "f9e3048a14841069abebe254304125dc37fe411d934d513cda0539afc2417930",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Reifende Tomaten an einer Pflanze im Hochbeet",
+      "usage_context": [
+        "milestone.first-garden"
+      ]
+    },
+    {
+      "id": "memory-autumn-walk",
+      "filename": "memory-autumn-walk.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Bad_Pyrmont,_Deutschland_(Unsplash_CoD2Q92UaEg).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Bad_Pyrmont,_Deutschland_(Unsplash_CoD2Q92UaEg).jpg",
+      "creator": "Sebastian Unrau",
+      "source_published_at": "2015-10-27",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Bad_Pyrmont,_Deutschland_(Unsplash_CoD2Q92UaEg).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "b651f015a71972fd3b62f662e7956dee6d0cc8474a904b4f55d4f101063f3fda",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Ein Waldweg voller Herbstlaub im Nebel",
+      "usage_context": [
+        "memory.misty-forest"
+      ]
+    },
+    {
+      "id": "memory-christmas-market",
+      "filename": "memory-christmas-market.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Christmas_lights_and_lamps_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Christmas_lights_and_lamps_(Unsplash).jpg",
+      "creator": "Jez Timms",
+      "source_published_at": "2016-12-19",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Christmas_lights_and_lamps_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "44acf4db84de8671d99bf2c06873d5888b7682a50302178dcb6d3c74e5832d61",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Leuchtende Lichterketten und Laternen an einem Stand am Abend",
+      "usage_context": [
+        "memory.market-lights"
+      ]
+    },
+    {
+      "id": "memory-night-sky",
+      "filename": "memory-night-sky.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Milky_Way_above_trees_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Milky_Way_above_trees_(Unsplash).jpg",
+      "creator": "Adam Mescher",
+      "source_published_at": "2016-08-15",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Milky_Way_above_trees_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "e038fec36a0aff8b786d7ccd22c8cd6bca1f06f35cd6b88d68044883dd100e4a",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Sternenhimmel mit Milchstraße über dunklen Baumwipfeln",
+      "usage_context": [
+        "memory.night-sky"
+      ]
+    },
+    {
+      "id": "memory-birthday-cake",
+      "filename": "memory-birthday-cake.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Birthday_Cake_with_Candles_(Unsplash_M20ylqCzSZw).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Birthday_Cake_with_Candles_(Unsplash_M20ylqCzSZw).jpg",
+      "creator": "Annie Spratt",
+      "source_published_at": "2016-05-27",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Birthday_Cake_with_Candles_(Unsplash_M20ylqCzSZw).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "b610c728dc2e5f7164a5797105a1ec78166fd3d50fd0b60bee31d402710c1720",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Geburtstagskuchen mit bunten brennenden Buchstabenkerzen",
+      "usage_context": [
+        "memory.alex-birthday"
+      ]
+    },
+    {
+      "id": "memory-pottery",
+      "filename": "memory-pottery.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Pottery_wheel_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Pottery_wheel_(Unsplash).jpg",
+      "creator": "Quino Al",
+      "source_published_at": "2016-07-12",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Pottery_wheel_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "630020790924d5648d6cd7b876fcdffd2278dc6945a3fff7a2044fc2b8edd2c6",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Hände formen ein Gefäß aus Ton auf der Töpferscheibe",
+      "usage_context": [
+        "memory.pottery-trial"
+      ]
+    },
+    {
+      "id": "memory-harbour-hamburg",
+      "filename": "memory-harbour-hamburg.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Hamburg_Speicherstadt_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Hamburg_Speicherstadt_(Unsplash).jpg",
+      "creator": "Meduana",
+      "source_published_at": "2014-02-25",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Hamburg_Speicherstadt_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "e09a1e260a05f8a5330a3d086a33f662809e57346e51d93edd00aa05f05333d3",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Backsteinspeicher am Fleet in der Hamburger Speicherstadt am Abend",
+      "usage_context": [
+        "memory.hamburg-short-trip"
+      ]
+    },
+    {
+      "id": "hunt-living-room",
+      "filename": "hunt-living-room.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Living_room_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Living_room_(Unsplash).jpg",
+      "creator": "Jarosław Ceborski",
+      "source_published_at": "2017-05-03",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Living_room_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "eead4f79a3314d8e90c5c3c9ae8444d6d5252b1a814b42a8ef384cf8440390f8",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Helles Wohnzimmer mit blauem Sofa, Pflanzen, Kerzen und gemusterten Vorhängen",
+      "usage_context": [
+        "heart-hunt.alex-for-lea"
+      ]
+    },
+    {
+      "id": "memory-train-sea",
+      "filename": "memory-train-sea.jpg",
+      "source_provider": "wikimedia-commons",
+      "source_asset_id": "File:Morning_of_Mist_at_beach_(Unsplash).jpg",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Morning_of_Mist_at_beach_(Unsplash).jpg",
+      "creator": "Stefan Kunze",
+      "source_published_at": "2015-05-14",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_basis_url": "https://commons.wikimedia.org/wiki/File:Morning_of_Mist_at_beach_(Unsplash).jpg",
+      "license_checked_at": "2026-12-04",
+      "attribution_required": false,
+      "attribution_text": null,
+      "sha256": "c3fdcbce0076544851f989e6915c96361da55ea2166a74294eb040bb628e6797",
+      "mime_type": "image/jpeg",
+      "alt_text_de": "Felsen am Strand im Morgenlicht, die Sonne steht tief über dem Meer",
+      "usage_context": [
+        "memory.sea-sunrise"
+      ]
     }
   ]
 }

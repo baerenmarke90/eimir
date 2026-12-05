@@ -54,6 +54,12 @@ export interface AccountPersonalSettingsPatch {
     gardenVibration?: boolean | null;
     /**
      * 
+     * @type {string}
+     * @memberof AccountPersonalSettingsPatch
+     */
+    seenTips?: string | null;
+    /**
+     * 
      * @type {ThemePreference}
      * @memberof AccountPersonalSettingsPatch
      */
@@ -82,6 +88,7 @@ export function AccountPersonalSettingsPatchFromJSONTyped(json: any, ignoreDiscr
         'diaryLayout': json['diaryLayout'] === undefined ? undefined : json['diaryLayout'] === null ? null : DiaryLayoutFromJSON(json['diaryLayout']),
         'gardenSound': json['gardenSound'] === undefined ? undefined : json['gardenSound'] === null ? null : json['gardenSound'],
         'gardenVibration': json['gardenVibration'] === undefined ? undefined : json['gardenVibration'] === null ? null : json['gardenVibration'],
+        'seenTips': json['seenTips'] === undefined ? undefined : json['seenTips'] === null ? null : json['seenTips'],
         'theme': json['theme'] === undefined ? undefined : json['theme'] === null ? null : ThemePreferenceFromJSON(json['theme']),
     };
 }
@@ -100,6 +107,7 @@ export function AccountPersonalSettingsPatchToJSONTyped(value?: AccountPersonalS
         'diaryLayout': DiaryLayoutToJSON(value['diaryLayout']),
         'gardenSound': value['gardenSound'],
         'gardenVibration': value['gardenVibration'],
+        'seenTips': value['seenTips'],
         'theme': ThemePreferenceToJSON(value['theme']),
     };
 }

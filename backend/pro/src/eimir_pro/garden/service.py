@@ -368,8 +368,37 @@ def send_seed(
 ) -> GardenState:
     """Send today's seed; the second seed of a day lets the whole garden grow."""
     relationship.lock_space(session, context.space_id)
+    _send_seed_on(session, context, species=species, words=words, today=_today(session, context))
+    return state(session, context)
+
+
+def replay_seed(
+    session: Session,
+    context: AuthorizationContext,
+    *,
+    species: GardenSpecies,
+    words: GardenWords | None,
+    sent_on: date,
+) -> None:
+    """Send a seed on an earlier day under the same rules, without an arrival notice.
+
+    Only the canonical demo uses this, to give its garden a history. A seed
+    from weeks ago never arrives as news, so no notice is recorded.
+    """
+    relationship.lock_space(session, context.space_id)
+    _send_seed_on(session, context, species=species, words=words, today=sent_on, announce=False)
+
+
+def _send_seed_on(
+    session: Session,
+    context: AuthorizationContext,
+    *,
+    species: GardenSpecies,
+    words: GardenWords | None,
+    today: date,
+    announce: bool = True,
+) -> None:
     partner = _partner_of(session, context)
-    today = _today(session, context)
     _settle(session, context, today)
     todays = _seeds_on(session, context.space_id, today)
     if any(seed.sender_id == context.account_id for seed in todays):
@@ -408,6 +437,8 @@ def send_seed(
                     plant.bloomed_on = today
                 plant.bloomed = True
         session.flush()
+    if not announce:
+        return
     outbox_service.record(
         session,
         DomainEvent(
@@ -420,7 +451,6 @@ def send_seed(
             payload=PublicEventPayload(recipient_id=partner),
         ),
     )
-    return state(session, context)
 
 
 def plant_seed(session: Session, context: AuthorizationContext, seed_id: UUID) -> GardenState:

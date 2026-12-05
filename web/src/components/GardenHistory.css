@@ -98,7 +98,7 @@
   gap: var(--space-1);
   min-width: 0;
   padding-block: var(--space-1);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   hyphens: auto;
 }
 

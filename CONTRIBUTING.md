@@ -36,10 +36,23 @@ builds, Media Video, Release Evidence and CodeQL.
 - Add `ci:full` to risky changes. CI fails when a pull request changes a
   label-gated workflow or its tooling without the label; add it and re-run the
   failed Change Detection job.
+- The complete backend suite without the Pro plugin (Backend Core-only) runs nightly, on
+  `release/` branches and on full-tier pull requests that change the plugin seam, the
+  schema or the lane itself (`CORE_ONLY_*` in `tools/ci/change_scope.py`).
 - Open one pull request per issue and keep follow-up fixes in it. Push complete,
   locally checked states instead of intermediate snapshots.
 - Keep a pull request in draft until it is complete, then mark it ready for
-  review once. Draft pull requests always use the cheap tier.
+  review once. Draft pull requests use the cheap tier, except on `release/` branches.
+- The tier follows the pull request's state at every event. A push to a ready
+  pull request with `ci:full` or a risk path runs the full tier for the new head
+  by itself; no draft/ready toggle is needed. Because every such push costs a full
+  run, push follow-up fixes to a ready pull request as one checked batch.
+  `release/` branches run the full tier on every push.
+- A newer push or event cancels the older run of the same workflow on the same
+  pull request. Required aggregate checks (Backend Integration, Network and Port
+  Guard and the other status jobs) use `!cancelled()`, so the superseded run leaves
+  no failed required context behind; the newer run reports it. Failed, timed-out
+  or skipped required work still fails the aggregate.
 - Pushes to `main` start no workflows. The nightly regression
   (`.github/workflows/nightly-regression.yml`) dispatches the complete suites on
   `main` when its revision is untested. It can also be started manually. A
@@ -93,7 +106,7 @@ repository rules affected by the change:
 Prepare the relevant commands and evidence in advance. Revisit this scope when
 the change or its integration context materially changes. A draft PR may be
 useful for collaboration or hosted-only validation; do not use repeated
-draft/ready transitions merely to retrigger checks.
+draft/ready transitions merely to retrigger checks on an unchanged head.
 
 ### Run proportionate preflight checks
 

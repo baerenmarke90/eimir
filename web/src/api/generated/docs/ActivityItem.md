@@ -12,6 +12,7 @@ Name | Type
 `id` | string
 `kind` | [ActivityKind](ActivityKind.md)
 `occurredAt` | Date
+`photo` | [ActivityPhoto](ActivityPhoto.md)
 `sourceEventId` | string
 `target` | [ActivityTargetPresentation](ActivityTargetPresentation.md)
 `targetId` | string
@@ -30,6 +31,7 @@ const example = {
   "id": null,
   "kind": null,
   "occurredAt": null,
+  "photo": null,
   "sourceEventId": null,
   "target": null,
   "targetId": null,

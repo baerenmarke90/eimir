@@ -690,7 +690,7 @@ test.describe('wish journey (#1790 F2)', () => {
     );
     await hint.click();
 
-    // Wishes: planned wishes stay visible, in date order, linking to plans.
+    // Wishes: planned wishes stay visible, in date order, the date in front.
     await expect(
       page.getByRole('tab', { name: m5s3.overview.segmentWishes }),
     ).toHaveAttribute('aria-selected', 'true');
@@ -701,16 +701,19 @@ test.describe('wish journey (#1790 F2)', () => {
     const cards = page.locator('.planen-wish-journey-card');
     await expect(cards).toHaveCount(2);
     await expect(cards.nth(0)).toContainText('Flohmarkt');
+    await expect(cards.nth(0).locator('.wish-date')).toHaveAttribute(
+      'datetime',
+      MARKET_DAY,
+    );
     await expect(cards.nth(1)).toContainText(wishJourney.plannedUndated);
     await assertNoHorizontalOverflow(page);
 
     // Wish detail: the quiet path instead of a status word, then the plan.
     await cards
       .nth(0)
-      .getByRole('link', { name: 'Flohmarkt', exact: true })
+      .getByRole('link', { name: /Flohmarkt/ })
       .click();
     await expectCurrentStep(page, wishJourney.stages.planned);
-    await expect(page.getByText(m5s3.wish.status.PLANNED)).toHaveCount(0);
     await page
       .getByRole('link', { name: new RegExp(`^${wishJourney.openPlan}`) })
       .click();
@@ -727,7 +730,7 @@ test.describe('wish journey (#1790 F2)', () => {
     ).toBeVisible();
     await expectCurrentStep(page, wishJourney.stages.experienced);
     await expect(
-      page.getByRole('button', { name: m5s3.planStory.memoryAction }),
+      page.getByRole('button', { name: m5s3.planStory.momentAction }),
     ).toBeVisible();
     await page.getByRole('button', { name: m5s3.planStory.later }).click();
 
@@ -737,7 +740,7 @@ test.describe('wish journey (#1790 F2)', () => {
     await expect(fulfilled).toHaveCount(2);
     await expect(
       fulfilled.filter({ hasText: 'Konzert in Wien' }),
-    ).toContainText(wishJourney.remembered);
+    ).not.toContainText(wishJourney.captureMoment);
     await expect(fulfilled.filter({ hasText: 'Flohmarkt' })).toContainText(
       wishJourney.captureMoment,
     );

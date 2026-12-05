@@ -5,6 +5,9 @@
     var(--color-text-muted)
   );
 
+  /* Cards and tabs keep their distance above a heading without a sentence. */
+  --page-stack-gap: var(--space-5);
+
   display: grid;
   gap: var(--space-5);
 }
@@ -218,10 +221,12 @@ body.theme-vault .private-area-badge {
     box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
-.private-area-card-clickable:hover {
-  transform: translateY(-2px);
-  border-color: var(--color-brand);
-  box-shadow: var(--shadow-card);
+@media (hover: hover) and (pointer: fine) {
+  .private-area-card-clickable:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-brand);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 .private-area-card-clickable:focus-visible {
@@ -243,9 +248,11 @@ body.theme-vault .private-area-badge {
     color var(--duration-feedback) var(--easing-standard);
 }
 
-.private-area-card-clickable:hover .private-area-card-arrow {
-  transform: translateX(3px);
-  color: var(--color-brand);
+@media (hover: hover) and (pointer: fine) {
+  .private-area-card-clickable:hover .private-area-card-arrow {
+    transform: translateX(3px);
+    color: var(--color-brand);
+  }
 }
 
 .private-area-card-heading,
@@ -401,10 +408,12 @@ body.theme-vault .private-area-nav a {
     box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
-body.theme-vault .private-area-nav a:hover:not([aria-current="page"]) {
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  border-color: var(--color-border);
+@media (hover: hover) and (pointer: fine) {
+  body.theme-vault .private-area-nav a:hover:not([aria-current="page"]) {
+    background: var(--color-surface-subtle);
+    color: var(--color-text);
+    border-color: var(--color-border);
+  }
 }
 
 body.theme-vault .private-area-nav a[aria-current="page"] {
@@ -443,8 +452,10 @@ body.theme-vault .back-link {
   color: var(--color-text-secondary);
 }
 
-body.theme-vault .back-link:hover {
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  body.theme-vault .back-link:hover {
+    color: var(--color-text);
+  }
 }
 
 /* Checklist UX */

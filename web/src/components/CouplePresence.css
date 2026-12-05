@@ -121,9 +121,11 @@
     text-decoration-color var(--duration-feedback) var(--easing-standard);
 }
 
-.couple-presence-duration-btn:hover {
-  color: var(--color-brand-strong);
-  text-decoration-color: var(--color-brand-strong);
+@media (hover: hover) and (pointer: fine) {
+  .couple-presence-duration-btn:hover {
+    color: var(--color-brand-strong);
+    text-decoration-color: var(--color-brand-strong);
+  }
 }
 
 .couple-presence-duration-text {

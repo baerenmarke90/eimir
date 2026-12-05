@@ -156,8 +156,10 @@ export function PlanNoteLinks({
   const preview: SharedNoteDetail | undefined = notes.find(
     (note) => note.id === previewId,
   );
-  if (!canManage && !linked.isPending && !linked.error && !notes.length)
-    return null;
+  // Outside editing the section exists only for linked items. A heading and
+  // loading line shown while the read is pending would collapse again for
+  // every plan without links and pull the comments up (layout shift).
+  if (!canManage && !linked.error && !notes.length) return null;
   return (
     <section
       ref={section}
@@ -274,7 +276,7 @@ export function PlanNoteLinks({
       >
         {preview ? (
           <div className="shared-note-preview">
-            <NoteBody body={preview.body} />
+            <NoteBody note={preview} accountId={accountId} />
             <NoteEditorLine note={preview} accountId={accountId} />
             <div className="shared-note-preview-actions">
               {preview.capabilities.canEdit ? (
@@ -289,14 +291,14 @@ export function PlanNoteLinks({
                     )
                   }
                 >
-                  {t('sharedNotes.read.edit')}
+                  {t('common.edit')}
                 </button>
               ) : null}
               <button
                 type="button"
                 onClick={() => previewSheet.current?.requestClose()}
               >
-                {t('sharedNotes.plan.done')}
+                {t('common.done')}
               </button>
             </div>
           </div>

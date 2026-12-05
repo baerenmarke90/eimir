@@ -3,10 +3,6 @@
   margin-inline: auto;
 }
 
-.wish-detective-heading {
-  margin-bottom: var(--space-5);
-}
-
 .wish-detective-session {
   display: grid;
   gap: var(--space-4);
@@ -220,11 +216,13 @@
   gap: var(--space-3);
 }
 
-.wish-detective-card .wish-detective-revealed-wish {
+.wish-detective-card .wish-detective-revealed-wish,
+.wish-detective-card .wish-detective-judge-guess {
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: clamp(1.25rem, 5vw, 1.7rem);
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .wish-detective-finish {

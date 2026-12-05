@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
-import { WHO_OF_US_QUESTION_IDS } from '../../src/client/whoOfUsSession';
+import { WHO_OF_US_QUESTIONS_PER_ROUND } from '../../src/client/whoOfUsSession';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { renderedContrast } from '../support/renderedContrast';
 
@@ -67,6 +68,7 @@ async function installMocks(page: Page) {
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
     // #2048: no game at a distance is open.
     [`${SPACE_PATH}/games/who-of-us`]: { game: null },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
   };
   for (const [id, displayName] of [
     [ACCOUNT_ID, 'Lea'],
@@ -85,6 +87,7 @@ async function installMocks(page: Page) {
     };
   }
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     if (await fulfillDefaultAppIcon(route)) return;
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -137,7 +140,7 @@ async function openGames(page: Page) {
   await page.getByLabel(de.login.email).fill('lea@example.org');
   await page.getByLabel(de.login.password).fill('a-long-enough-test-password');
   await page.getByRole('button', { name: de.login.submit }).click();
-  const start = page.getByRole('button', {
+  const start = page.getByRole('link', {
     name: new RegExp(games.entries.perspective.title),
   });
   await expect(start).toBeVisible();
@@ -255,7 +258,8 @@ for (const scenario of cases) {
     }
     await start.click();
     await playTogether(page);
-    const total = WHO_OF_US_QUESTION_IDS.length;
+    const total = WHO_OF_US_QUESTIONS_PER_ROUND;
+    const playedQuestions: string[] = [];
     for (let round = 0; round < total; round += 1) {
       const first = round % 2 === 0 ? 'Lea' : 'Alex';
       const second = round % 2 === 0 ? 'Alex' : 'Lea';
@@ -265,6 +269,7 @@ for (const scenario of cases) {
       const question = await page
         .locator('#who-of-us-question-title')
         .innerText();
+      playedQuestions.push(question);
       await expectReflow(page);
       const questionGeometry = await expectCardInset(page);
       if (round === 0) {
@@ -373,7 +378,7 @@ for (const scenario of cases) {
     await expect(
       page.getByText(
         localized(copy.finishAgreement, {
-          count: total / 2,
+          count: Math.ceil(total / 2),
           total,
         }),
       ),
@@ -389,10 +394,14 @@ for (const scenario of cases) {
       info.outputPath('card-geometry.json'),
       `${JSON.stringify(measurements, null, 2)}\n`,
     );
-    await page.getByRole('button', { name: copy.restart }).click();
+    await page.getByRole('button', { name: copy.nextRound }).click();
     await expect(
       page.getByText(localized(copy.round, { current: 1, total })),
     ).toBeVisible();
+    // The next round continues the Space's rotation with new questions.
+    expect(playedQuestions).not.toContain(
+      await page.locator('#who-of-us-question-title').innerText(),
+    );
     await expect(
       page.getByText(localized(copy.agreementCount, { count: 0 })),
     ).toBeVisible();
@@ -496,7 +505,7 @@ for (const theme of ['light', 'dark'] as const) {
         page.getByText(
           localized(copy.round, {
             current: 1,
-            total: WHO_OF_US_QUESTION_IDS.length,
+            total: WHO_OF_US_QUESTIONS_PER_ROUND,
           }),
         ),
       ).toBeVisible();

@@ -21,6 +21,12 @@ import { mapValues } from '../runtime';
 export interface RecapFilmMediaView {
     /**
      * 
+     * @type {number}
+     * @memberof RecapFilmMediaView
+     */
+    aspectRatio?: number | null;
+    /**
+     * 
      * @type {string}
      * @memberof RecapFilmMediaView
      */
@@ -37,6 +43,12 @@ export interface RecapFilmMediaView {
      * @memberof RecapFilmMediaView
      */
     clipStartSeconds?: number | null;
+    /**
+     * 
+     * @type {number}
+     * @memberof RecapFilmMediaView
+     */
+    durationSeconds?: number | null;
     /**
      * 
      * @type {number}
@@ -100,9 +112,11 @@ export function RecapFilmMediaViewFromJSONTyped(json: any, ignoreDiscriminator: 
     }
     return {
         
+        'aspectRatio': json['aspectRatio'] === undefined ? undefined : json['aspectRatio'] === null ? null : json['aspectRatio'],
         'attachmentId': json['attachmentId'],
         'clipSeconds': json['clipSeconds'] === undefined ? undefined : json['clipSeconds'] === null ? null : json['clipSeconds'],
         'clipStartSeconds': json['clipStartSeconds'] === undefined ? undefined : json['clipStartSeconds'] === null ? null : json['clipStartSeconds'],
+        'durationSeconds': json['durationSeconds'] === undefined ? undefined : json['durationSeconds'] === null ? null : json['durationSeconds'],
         'focusX': json['focusX'] === undefined ? undefined : json['focusX'] === null ? null : json['focusX'],
         'focusY': json['focusY'] === undefined ? undefined : json['focusY'] === null ? null : json['focusY'],
         'kind': json['kind'],
@@ -122,9 +136,11 @@ export function RecapFilmMediaViewToJSONTyped(value?: RecapFilmMediaView | null,
 
     return {
         
+        'aspectRatio': value['aspectRatio'],
         'attachmentId': value['attachmentId'],
         'clipSeconds': value['clipSeconds'],
         'clipStartSeconds': value['clipStartSeconds'],
+        'durationSeconds': value['durationSeconds'],
         'focusX': value['focusX'],
         'focusY': value['focusY'],
         'kind': value['kind'],

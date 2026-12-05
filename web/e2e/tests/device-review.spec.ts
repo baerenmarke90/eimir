@@ -3,8 +3,6 @@ import { expect, test } from '@playwright/test';
 import tags from '../../src/i18n/locales/contextTags';
 import momentCopy from '../../src/i18n/locales/m5s5';
 import memory from '../../src/i18n/locales/memoryProduct';
-import storyProducts from '../../src/i18n/locales/storyProducts';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import {
   closeComposerDate,
   closeContextTags,
@@ -20,6 +18,7 @@ import {
   signIn,
 } from '../support/storyTimelineFixture';
 import { editViaMenu } from '../support/itemMenu';
+import germanUi from '../../src/i18n/locales/de';
 
 for (const [width, theme] of [
   [360, 'light'],
@@ -143,7 +142,7 @@ for (const [width, theme] of [
     await expect(
       page.getByRole('button', { name: memory.planning.add, exact: true }),
     ).toHaveCount(0);
-    await editViaMenu(page, memory.edit);
+    await editViaMenu(page, germanUi.common.edit);
     const linked = page.getByRole('region', { name: memory.planning.heading });
     for (const kind of ['plans', 'wishes'] as const) {
       await page
@@ -176,8 +175,9 @@ for (const [width, theme] of [
           .analyze()
       ).violations,
     ).toEqual([]);
+    // Planning links save at once, so the moment editor closes unchanged.
     await page
-      .getByRole('link', { name: taskBoundary.back, exact: true })
+      .getByRole('button', { name: germanUi.common.close, exact: true })
       .click();
     await expect(group.getByRole('heading')).toHaveText(
       memory.planning.detailHeading,
@@ -255,7 +255,7 @@ for (const [width, theme] of [
         page.getByRole('heading', { name: wish.title, exact: true }),
       ).toBeVisible();
       await page
-        .getByRole('button', { name: taskBoundary.back, exact: true })
+        .getByRole('button', { name: germanUi.common.back, exact: true })
         .click();
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
       await planLink.click();
@@ -264,11 +264,11 @@ for (const [width, theme] of [
         page.getByRole('heading', { name: plan.title, exact: true }),
       ).toBeVisible();
       await page
-        .getByRole('button', { name: taskBoundary.back, exact: true })
+        .getByRole('button', { name: germanUi.common.back, exact: true })
         .click();
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     }
-    await editViaMenu(page, memory.edit);
+    await editViaMenu(page, germanUi.common.edit);
     await linked
       .getByRole('button', {
         name: memory.planning.remove.replace('{{title}}', plan.title),
@@ -276,8 +276,9 @@ for (const [width, theme] of [
       .click();
     await expect(linked.getByText(plan.title, { exact: true })).toHaveCount(0);
     await expect(linked.getByText(wish.title, { exact: true })).toBeVisible();
+    // Planning links save at once, so the moment editor closes unchanged.
     await page
-      .getByRole('link', { name: taskBoundary.back, exact: true })
+      .getByRole('button', { name: germanUi.common.close, exact: true })
       .click();
     await expect(planLink).toHaveCount(0);
     await expect(list.getByRole('link')).toHaveCount(1);
@@ -300,7 +301,8 @@ test('device review: shared learned labels and AI proposals remain explicit in t
       }),
   );
   await signIn(page);
-  await page.goto('/story/heart-moments/new');
+  // A feeling preset opens the one moment editor as a Heart Moment.
+  await page.goto('/story/memories/new?kind=feeling');
   await showContextTags(page);
   const editor = page.getByRole('group', { name: tags.label });
   await showContextSuggestions(page);
@@ -325,9 +327,7 @@ test('device review: shared learned labels and AI proposals remain explicit in t
   ).toEqual(['Unser Konzert', 'Belgien']);
   await closeContextTags(page);
   const order = await page.evaluate(() => {
-    const feeling = document.querySelector(
-      '.heart-moment-create-emotion-picker',
-    );
+    const feeling = document.querySelector('.moment-feeling-choice');
     const tags = document.querySelector('.composer-tool-row');
     return Boolean(
       feeling &&
@@ -337,10 +337,7 @@ test('device review: shared learned labels and AI proposals remain explicit in t
     );
   });
   expect(order).toBe(true);
-  const date = await showComposerDate(
-    page,
-    storyProducts.heartMomentProduct.happenedOnLabel,
-  );
+  const date = await showComposerDate(page);
   await expect(date).toHaveAttribute('type', 'date');
   const dateLabelWeight = await date.evaluate((input) => {
     const label = (input as HTMLInputElement).labels?.[0];
@@ -348,10 +345,7 @@ test('device review: shared learned labels and AI proposals remain explicit in t
     return getComputedStyle(label).fontWeight;
   });
   expect(dateLabelWeight).toBe('400');
-  await closeComposerDate(
-    page,
-    storyProducts.heartMomentProduct.happenedOnLabel,
-  );
+  await closeComposerDate(page);
   await captureScreenshot(page, info, 'device-tags-heart-390.png', {
     fullPage: true,
   });

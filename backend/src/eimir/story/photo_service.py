@@ -11,13 +11,20 @@ from uuid import UUID
 from sqlalchemy import Date, cast, func, literal, select, tuple_, union_all
 from sqlalchemy.orm import Session
 
-from eimir.attachments.binding import HeartMomentAttachment, MemoryAttachment, PlanAttachment
+from eimir.attachments.binding import (
+    HeartMomentAttachment,
+    MemoryAttachment,
+    MilestoneAttachment,
+    PlanAttachment,
+)
 from eimir.attachments.models import Attachment, AttachmentStatus, MediaType
 from eimir.authorization import AuthorizationContext, ContentVisibility, PrivacyClass, readable
 from eimir.authorization.privacy import privacy_for
 from eimir.core import cursor as cursor_codec
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
+from eimir.milestones.models import Milestone
 from eimir.plans.models import Plan
 from eimir.story.service import effective_date_expression
 
@@ -34,6 +41,7 @@ class MediaGalleryParentType(StrEnum):
     MEMORY = "MEMORY"
     HEART_MOMENT = "HEART_MOMENT"
     PLAN = "PLAN"
+    MILESTONE = "MILESTONE"
 
 
 # Ranks are part of the signed keyset position. Keep the original photo ranks.
@@ -41,6 +49,7 @@ PARENT_TYPES = {
     1: MediaGalleryParentType.MEMORY,
     2: MediaGalleryParentType.HEART_MOMENT,
     3: MediaGalleryParentType.PLAN,
+    4: MediaGalleryParentType.MILESTONE,
 }
 
 
@@ -67,14 +76,20 @@ class GalleryPageResult:
     has_more: bool
 
 
-def _binding(context: AuthorizationContext, visibility: ContentVisibility | None) -> dict[str, Any]:
-    binding = {
+def _binding(
+    context: AuthorizationContext,
+    visibility: ContentVisibility | None,
+    include_milestones: bool,
+) -> dict[str, Any]:
+    binding: dict[str, Any] = {
         "collection": "shared_photos" if visibility is None else "media_gallery",
         "spaceId": str(context.space_id),
         "accountId": str(context.account_id),
     }
     if visibility is not None:
         binding["visibility"] = visibility.value
+    if include_milestones:
+        binding["includeMilestones"] = True
     return binding
 
 
@@ -132,10 +147,18 @@ def read_media_gallery(
     context: AuthorizationContext,
     *,
     visibility: ContentVisibility = ContentVisibility.SHARED,
+    include_milestones: bool = False,
     cursor: str | None = None,
     limit: int = DEFAULT_LIMIT,
 ) -> GalleryPageResult:
-    return _read_gallery(session, context, visibility=visibility, cursor=cursor, limit=limit)
+    return _read_gallery(
+        session,
+        context,
+        visibility=visibility,
+        include_milestones=include_milestones,
+        cursor=cursor,
+        limit=limit,
+    )
 
 
 def _read_gallery(
@@ -143,13 +166,16 @@ def _read_gallery(
     context: AuthorizationContext,
     *,
     visibility: ContentVisibility | None,
+    include_milestones: bool = False,
     cursor: str | None,
     limit: int,
 ) -> GalleryPageResult:
-    cursor_binding = _binding(context, visibility)
+    cursor_binding = _binding(context, visibility, include_milestones)
     position_key = _decode(cursor, cursor_binding) if cursor is not None else None
     privacy = PrivacyClass.SPACE_SHARED if visibility is None else privacy_for(visibility)
     memory_date = effective_date_expression(Memory)
+    # Photos of Moments an open game hides would show their day (#2483).
+    hidden = concealment.hidden_memory_ids(session, context)
     heart_date = effective_date_expression(HeartMoment)
     plan_date = func.coalesce(
         Plan.experienced_on, cast(func.timezone("UTC", Plan.created_at), Date)
@@ -186,10 +212,24 @@ def _read_gallery(
             -PlanAttachment.position,
             plan_date,
         ),
+        (
+            Milestone,
+            4,
+            MilestoneAttachment,
+            MilestoneAttachment.milestone_id,
+            MilestoneAttachment.attachment_id,
+            -MilestoneAttachment.position,
+            effective_date_expression(Milestone),
+        ),
     ):
         if model is Plan and visibility is None:
             continue
+        # A client that predates milestone media knows no such parent and asks without.
+        if model is Milestone and not include_milestones:
+            continue
         statement = readable(model, context).where(model.privacy_class == privacy)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
         if relation is not None and parent_id is not None:
             statement = statement.join(relation, parent_id == model.id)
         statement = statement.join(Attachment, Attachment.id == attachment_id)

@@ -15,6 +15,12 @@ async function open(page: Page, options = '') {
       if (await fulfillFreeEntitlements(route, SPACE_ID)) return;
       if (await fulfillSettingsOverviewStatuses(route, SPACE_ID)) return;
       const pathname = new URL(route.request().url()).pathname;
+      if (pathname === `/api/v1/spaces/${SPACE_ID}`)
+        return route.fulfill({ json: { id: SPACE_ID, partners: [] } });
+      if (pathname === '/api/v1/account/language-preference')
+        return route.fulfill({
+          json: { preference: 'auto', effectiveLocale: 'de', version: 0 },
+        });
       if (pathname.endsWith('/notifications/unread-count'))
         return route.fulfill({ json: { unreadCount: 0 } });
       if (pathname.endsWith('/appearance/app-icon'))

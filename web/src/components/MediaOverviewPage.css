@@ -98,6 +98,8 @@
   }
 }
 /* Keep tile positions stable while hovering and restoring a gallery origin. */
-.media-overview-tile:hover:not(:disabled) {
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .media-overview-tile:hover:not(:disabled) {
+    transform: none;
+  }
 }

@@ -13,11 +13,17 @@ Name | Type
 `audioTitle` | string
 `emotion` | [HeartEmotion](HeartEmotion.md)
 `happenedOn` | Date
+`happenedUntil` | Date
 `location` | [HeartMomentLocation](HeartMomentLocation.md)
+`locations` | [Array&lt;HeartMomentLocation&gt;](HeartMomentLocation.md)
+`newPeople` | Array&lt;string&gt;
+`personIds` | Array&lt;string&gt;
 `placeId` | string
+`placeIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
 `tags` | Array&lt;string&gt;
 `text` | string
+`title` | string
 `visibility` | [ContentVisibility](ContentVisibility.md)
 
 ## Example
@@ -34,11 +40,17 @@ const example = {
   "audioTitle": null,
   "emotion": null,
   "happenedOn": null,
+  "happenedUntil": null,
   "location": null,
+  "locations": null,
+  "newPeople": null,
+  "personIds": null,
   "placeId": null,
+  "placeIds": null,
   "selectedCoverAttachmentId": null,
   "tags": null,
   "text": null,
+  "title": null,
   "visibility": null,
 } satisfies HeartMomentCreate
 

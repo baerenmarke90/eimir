@@ -37,6 +37,13 @@
   margin: 0;
 }
 
+/* The painted world fills its box and has no size of its own, so the stage
+   gives it one. A landscape box makes the camera frame the whole lawn. */
+.garden-playback-stage {
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+}
+
 .garden-playback-caption {
   margin: 0;
   color: var(--color-text);

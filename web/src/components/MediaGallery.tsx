@@ -15,7 +15,9 @@ import type { ObjectUrlSource } from '../client/objectUrlResource';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useObjectUrlResources } from '../client/useObjectUrlResources';
 import { useTranslation } from '../i18n';
+import { prefersReducedMotion } from '../motion/reducedMotion';
 import { EimirIcon } from './EimirIcon';
+import { attachLightboxSwipeClose } from './lightboxSwipeClose';
 import { MediaProcessingState } from './MediaProcessingState';
 import {
   SensitiveMediaControl,
@@ -311,6 +313,9 @@ export function MediaGallery({
   const controlsQuietTimer = useRef<number | null>(null);
   const userBrowsing = useRef(false);
   const lightboxTrack = useRef<HTMLDivElement | null>(null);
+  const lightboxStage = useRef<HTMLDivElement | null>(null);
+  const lightboxScrim = useRef<HTMLDivElement | null>(null);
+  const lightboxFooter = useRef<HTMLDivElement | null>(null);
   const lightboxSlides = useRef<Array<HTMLDivElement | null>>([]);
   const lightboxScrollFrame = useRef<number | null>(null);
   const lightboxScrollEndTimer = useRef<number | null>(null);
@@ -501,6 +506,20 @@ export function MediaGallery({
   );
 
   const lightboxOpen = activeIndex !== null;
+  const closeLightboxRef = useRef(closeLightbox);
+  closeLightboxRef.current = closeLightbox;
+
+  // Swipe down to close (Motion Contract 4.6 into Exit `surface-exit`).
+  useEffect(() => {
+    const stage = lightboxStage.current;
+    if (!lightboxOpen || !stage) return;
+    const swipe = attachLightboxSwipeClose({
+      stage,
+      linked: () => [lightboxScrim.current, lightboxFooter.current],
+      onClose: () => closeLightboxRef.current(),
+    });
+    return () => swipe.dispose();
+  }, [lightboxOpen]);
 
   useLayoutEffect(() => {
     if (!lightboxOpen || items.length < 2) return;
@@ -543,10 +562,7 @@ export function MediaGallery({
         return;
       }
 
-      const reducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reducedMotion = prefersReducedMotion();
 
       let target: HTMLElement | null =
         lightboxSlides.current[nextIndex] ?? null;
@@ -686,10 +702,7 @@ export function MediaGallery({
       return;
     }
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = prefersReducedMotion();
 
     if (reducedMotion) {
       const realSlide = carouselSlides.current[nextIndex];
@@ -1250,9 +1263,15 @@ export function MediaGallery({
               }}
             >
               <div
+                ref={lightboxScrim}
+                className="media-lightbox-scrim"
+                aria-hidden="true"
+              />
+              <div
                 className={`media-lightbox${renderCaption ? ' media-lightbox-captioned' : ''}`}
               >
                 <div
+                  ref={lightboxStage}
                   className={`media-lightbox-stage${activeItem.mediaType === MediaType.VIDEO ? ' is-video' : ''}`}
                 >
                   {items.length > 1 ? (
@@ -1331,8 +1350,8 @@ export function MediaGallery({
                       type="button"
                       className="media-lightbox-close media-overlay"
                       onClick={closeLightbox}
-                      aria-label={t('gallery.close')}
-                      title={t('gallery.close')}
+                      aria-label={t('common.close')}
+                      title={t('common.close')}
                     >
                       <EimirIcon name="close" />
                     </button>
@@ -1369,7 +1388,7 @@ export function MediaGallery({
                   ) : null}
                 </div>
                 {renderCaption ? (
-                  <div className="media-lightbox-footer">
+                  <div ref={lightboxFooter} className="media-lightbox-footer">
                     <div className="media-lightbox-context">
                       {renderCaption(activeIndex, closeLightbox)}
                     </div>

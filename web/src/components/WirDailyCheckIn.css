@@ -1,62 +1,99 @@
 /*
- * Daily check-in on the couple avatars on Wir (#1790 slice A).
+ * Daily check-in on Wir (#1790 slice A): the day band.
  *
- * Quiet and secondary: small badges on the outer lower edge of each avatar,
- * nothing in the overlap. Motion follows the issue's motion table through
- * the shared tokens: fast = --duration-feedback, standard =
- * --duration-transition, emphasized = --duration-context. Reduced motion sets
- * those durations to 0 and removes every transform below.
+ * One band under the head shows both days next to each other: the own half first,
+ * the partner's second, each with the feeling on a chip in the person's colour
+ * and the battery next to it. Nothing sits on a portrait. Motion follows the
+ * shared tokens: fast = --duration-feedback, standard = --duration-transition,
+ * emphasized = --duration-context. Reduced motion sets those durations to 0
+ * and removes every transform below.
  */
 
-/* Each avatar slot anchors its own badge. */
+.wir-day-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  box-sizing: border-box;
+  min-height: var(--touch-target-web);
+  width: 100%;
+  max-width: 22rem;
+  align-items: center;
+  margin: var(--space-3) auto 0;
+  border-radius: var(--radius-large);
+  background: var(--color-surface-raised);
+}
+
+/* The cake and other marks anchor on their portrait. */
 .today-hero .partner-avatar-slot {
   position: relative;
 }
 
-.wir-checkin-badge {
-  position: absolute;
-  bottom: calc(-1 * var(--space-2));
-  z-index: 4;
-  display: inline-flex;
-  min-height: 1.75rem;
-  max-width: 11rem;
+/* The band's place while today's state loads (#2147). */
+.wir-day-band[data-placeholder] {
+  visibility: hidden;
+}
+
+.wir-day-divider {
+  width: var(--border-divider-width);
+  height: 1.75rem;
+  background: var(--color-border-subtle);
+}
+
+/* One half in the band: a pointer shortcut to the same sheet as the portrait
+   above. */
+.wir-day-half {
+  display: flex;
+  min-width: 0;
+  min-height: var(--touch-target-web);
   align-items: center;
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-raised);
-  box-shadow: 0 2px 10px var(--color-shadow-card);
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-large);
+  background: transparent;
+  cursor: pointer;
+}
+
+.wir-day-half:disabled {
+  cursor: default;
+}
+
+/* Neither of the two has said anything today: the own prompt is the band's
+   only content, centred across its whole width. */
+.wir-day-band[data-layout="solo"] .wir-day-half-own {
+  grid-column: 1 / -1;
+}
+
+/* The band splits while Wir is shown (the first value of the day): the
+   divider and the partner half settle in next to the own value, which rises
+   into its half with the same motion. */
+.wir-day-divider.is-arriving,
+.wir-day-half.is-arriving {
+  animation: eimir-motion-enter-fade var(--duration-transition)
+    var(--easing-standard) both;
+}
+
+/* One person's day: the feeling, the battery and a note mark in a row. */
+.wir-checkin-badge {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text);
   font: var(--font-supporting-copy);
   font-weight: 650;
   line-height: 1.2;
-  white-space: nowrap;
-  translate: var(--viewport-clamp-shift, 0px) 0;
-  pointer-events: none;
-}
-
-/* The row's place while today's state loads (#2147). */
-.wir-checkin-badge[data-placeholder] {
-  visibility: hidden;
-}
-
-/* Own: outer bottom-left of the own avatar, growing outwards (left). */
-.wir-checkin-badge-own {
-  right: 46%;
-}
-
-/* Partner: outer bottom-right of the partner avatar, growing outwards. */
-.wir-checkin-badge-partner {
-  left: 34%;
 }
 
 .wir-checkin-badge-content {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--space-2);
 }
 
 /* A value that changes while Wir is shown settles in (never its first
-   appearance: then the badge belongs to the Wir opening, #2147). */
+   appearance: then the band belongs to the Wir opening, #2147). */
 .wir-checkin-badge-content.is-changed {
   --motion-enter-rise: 6px;
 
@@ -68,84 +105,88 @@
   animation-duration: var(--duration-context);
 }
 
-.wir-checkin-badge .wir-checkin-glyph {
-  width: 1.15rem;
-  height: 1.15rem;
+/* The feeling, or the lock of a day that is still hidden, on the person's
+   colour. */
+.wir-day-face {
+  display: grid;
+  width: 2.125rem;
+  height: 2.125rem;
   flex: 0 0 auto;
-  color: var(--color-brand-text);
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--person-own-surface);
+}
+
+.wir-checkin-badge-partner .wir-day-face {
+  background: var(--person-partner-surface);
+}
+
+.wir-checkin-badge .wir-checkin-glyph {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-text);
 }
 
 .wir-checkin-badge .daily-energy-battery-icon {
-  width: 1.3rem;
-  height: 0.8rem;
+  width: 2.4rem;
+  height: 1.4rem;
+  color: var(--color-text);
 }
 
-.wir-checkin-badge[data-pending="true"] {
-  box-shadow:
-    0 0 0 var(--border-surface-width) var(--color-brand),
-    0 2px 10px var(--color-shadow-card);
+/* The battery is drawn larger here, so its outline stays as fine as before. */
+.wir-checkin-badge .daily-energy-battery-shell,
+.wir-checkin-badge .daily-energy-battery-tip {
+  stroke-width: 1.25;
 }
 
+.wir-checkin-badge[data-pending="true"] .wir-day-face {
+  box-shadow: 0 0 0 var(--border-surface-width) var(--color-brand);
+}
+
+/* The prompt wraps rather than truncating in a narrow half or with enlarged
+   text; the plus and the question stay together. */
 .wir-checkin-prompt {
   color: var(--color-brand-text);
-}
-
-/* The pill that lifted off keeps its place, unseen, while its line flies. */
-.wir-checkin-badge[data-flight-source],
-.wir-checkin-prompt[data-flight-source] {
-  visibility: hidden;
-}
-
-/* Once the line has explained the plus, the row stays but shows nothing. */
-.wir-checkin-badge[data-empty] {
-  opacity: 0;
-  visibility: hidden;
-  /* Visibility stays visible for the whole fade and flips at its end. */
-  transition:
-    opacity var(--duration-context) var(--easing-standard),
-    visibility var(--duration-context) var(--easing-standard);
+  overflow-wrap: break-word;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .wir-checkin-lock {
-  width: 1rem;
-  height: 1rem;
-  color: var(--color-text-secondary);
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-text);
 }
 
-/* Unread partner note: outer top corner of the partner avatar. */
-.wir-checkin-note-dot {
-  position: absolute;
-  top: calc(-1 * var(--space-1));
-  right: calc(-1 * var(--space-1));
-  z-index: 4;
-  display: grid;
-  width: 1.6rem;
-  height: 1.6rem;
-  place-items: center;
+/* The partner has not shared today: a quiet line holds the half. */
+.wir-day-none {
+  width: 0.75rem;
+  height: calc(var(--border-divider-width) * 2);
   border-radius: var(--radius-pill);
-  background: var(--color-brand);
-  box-shadow: 0 0 0 2px var(--color-surface);
-  color: var(--color-on-action-primary);
-  pointer-events: none;
+  background: var(--color-text-muted);
+  opacity: 0.55;
+}
+
+/* A note, the own one or an unread one of the partner, next to the battery. */
+.wir-checkin-badge-note,
+.wir-checkin-note-dot {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--color-brand-text);
+}
+
+.wir-checkin-badge-note .eimir-icon,
+.wir-checkin-note-dot .eimir-icon {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* A note revealed while Wir is shown pops in; one that is already there on
-   opening belongs to the portrait (#2147). */
+   opening belongs to the band (#2147). */
 .wir-checkin-note-dot.is-new {
   animation: eimir-motion-enter-pop var(--duration-context)
     var(--easing-standard) both;
-}
-
-.wir-checkin-note-dot .eimir-icon {
-  width: 0.9rem;
-  height: 0.9rem;
-}
-
-/* The note dot owns the outer top corner; presence moves to the outer side. */
-.today-hero .partner-avatar-pair-split .partner-presence-avatar-state {
-  top: 50%;
-  right: -6px;
-  bottom: auto;
 }
 
 /* ---------- "Dein Tag" sheet ----------
@@ -573,7 +614,7 @@
 
 /*
  * Send flight (Fertig): the chosen values lift out of the sheet and fly to the
- * own badge. The layer lives in the top layer, above the modal sheet; it is
+ * own half of the day band. The layer lives in the top layer, above the modal sheet; it is
  * decoration only. Durations and easings come from the motion roles in the
  * script, so reduced motion (zero durations) never creates it.
  */
@@ -625,6 +666,13 @@
   align-items: center;
 }
 
+/* On its chip the feeling is centred. The chip is a slot too, and the slot's
+   row would otherwise start the glyph at the chip's left edge. */
+.wir-checkin-slot.wir-day-face,
+.wir-day-face .wir-checkin-farewell {
+  justify-content: center;
+}
+
 /* The old feeling stays visible in its slot while the new one rises, then
  * shrinks away; the slot itself is invisible until the new one lands. */
 .wir-checkin-farewell {
@@ -636,26 +684,6 @@
   pointer-events: none;
 }
 
-/* Own note on the badge: a small bubble on its corner. */
-.wir-checkin-badge-note {
-  position: absolute;
-  top: -0.45rem;
-  right: -0.45rem;
-  display: grid;
-  width: 1.35rem;
-  height: 1.35rem;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand);
-  box-shadow: 0 0 0 2px var(--color-surface);
-  color: var(--color-on-action-primary);
-}
-
-.wir-checkin-badge-note .eimir-icon {
-  width: 0.8rem;
-  height: 0.8rem;
-}
-
 .wir-checkin-badge [data-flight-hidden="true"] {
   visibility: hidden;
 }
@@ -665,7 +693,7 @@
     var(--easing-standard);
 }
 
-/* Partner arrival: the values rise out of the partner avatar and settle in. */
+/* Partner arrival: the values fly from the partner's portrait into the band. */
 .wir-checkin-flight-ghost.is-arrival {
   background: var(--color-surface-raised);
   color: var(--color-brand-text);
@@ -693,20 +721,12 @@
   height: 1.2rem;
 }
 
-.wir-checkin-note-dot[data-flight-hidden="true"] {
-  visibility: hidden;
-}
-
-.wir-checkin-note-dot[data-flight-landing="true"] {
-  animation: eimir-motion-feedback-land var(--duration-context)
-    var(--easing-standard);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .wir-checkin-badge .wir-checkin-badge-content.is-changed,
   .wir-checkin-badge [data-flight-landing="true"],
-  .wir-checkin-note-dot[data-flight-landing="true"],
   .wir-checkin-note-dot.is-new,
+  .wir-day-divider.is-arriving,
+  .wir-day-half.is-arriving,
   .wir-checkin-vibe.is-selected .wir-checkin-vibe-circle {
     animation: none;
   }
@@ -714,7 +734,7 @@
 
 @media (forced-colors: active) {
   .wir-checkin-flight-ghost,
-  .wir-checkin-badge,
+  .wir-day-band,
   .wir-checkin-partner-block {
     border: 1px solid CanvasText;
   }

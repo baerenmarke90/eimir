@@ -99,7 +99,12 @@
   border-radius: var(--radius-large);
   transition: background var(--duration-feedback) var(--easing-standard);
 }
-.content-overview-row:hover {
+@media (hover: hover) and (pointer: fine) {
+  .content-overview-row:hover {
+    background: var(--color-surface);
+  }
+}
+.content-overview-row:is(:active, [data-control-pressed]) {
   background: var(--color-surface);
 }
 .content-overview-row:focus-visible {
@@ -216,6 +221,81 @@
 .collection-card-items .is-done .collection-card-mark {
   border-color: var(--color-shared);
   background: var(--color-shared);
+}
+/* Set off by surface and weight; the count above the results says it too. */
+.collection-card-hit {
+  border-radius: var(--radius-small);
+  padding-inline: 2px;
+  margin-inline: -2px;
+  background: color-mix(in srgb, var(--color-link-text) 22%, transparent);
+  /* Also on a completed entry, whose quiet tone would be too faint here. */
+  color: var(--color-text);
+  font-weight: 700;
+  box-decoration-break: clone;
+}
+.collection-search-results {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.collection-search-results:focus {
+  outline: none;
+}
+.collection-search-count,
+.collection-search-notice {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.collection-search-rest {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-target-web);
+  /* In line with the entries above. */
+  padding: 0 var(--space-3) var(--space-2)
+    calc(var(--space-3) + var(--space-5) + var(--space-3));
+  color: var(--color-link-text);
+  font: var(--font-supporting-copy);
+  font-weight: 600;
+  text-decoration: none;
+}
+.collection-search-elsewhere {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-comfortable);
+  border-radius: calc(var(--touch-target-comfortable) / 2);
+  background: var(--color-surface-subtle);
+}
+.collection-search-none {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  padding: var(--space-8) var(--space-3);
+  text-align: center;
+}
+.collection-search-none h2,
+.collection-search-none p {
+  max-inline-size: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.collection-search-none p {
+  color: var(--color-text-secondary);
+}
+.collection-search-none button {
+  max-inline-size: 100%;
+  /* A pill on one line that does not round off a long name on several. */
+  border-radius: calc(var(--touch-target-comfortable) / 2);
+  overflow-wrap: anywhere;
+}
+.collection-search-none button .eimir-icon {
+  flex: none;
+}
+/* The field grows with the text, so the row below makes as much room. */
+.shared-root-page
+  > .planen-panel:has(> .planen-search:not(.is-closing))
+  > .planen-status-scope {
+  margin-top: calc(max(var(--touch-target-web), 2.75rem) + var(--space-4));
 }
 .collection-card-items .collection-card-more {
   padding-inline-start: calc(var(--space-5) + var(--space-3));
@@ -361,22 +441,6 @@
   color: var(--color-text);
   background: var(--color-brand-surface);
 }
-.shared-content-page .planning-inline-create {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-}
-.shared-content-page .planning-inline-create input {
-  min-width: 0;
-  /* Wide enough for the full placeholder: on a phone the add button moves to
-     its own line instead of cutting the hint off (#2063). */
-  flex: 1 1 15rem;
-}
-.shared-content-page .planning-inline-create .add-action {
-  margin-inline-start: auto;
-}
 .shared-list-items > li {
   display: flex;
   align-items: center;
@@ -431,20 +495,6 @@
   width: var(--space-5);
   height: var(--space-5);
 }
-.shared-place-details {
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-.shared-place-details summary {
-  display: flex;
-  align-items: center;
-  min-height: var(--space-12);
-  cursor: pointer;
-  font-weight: 600;
-}
-.shared-place-details p {
-  margin: var(--space-2) 0;
-}
 .shared-place-attribution {
   margin: 0;
   font: var(--font-supporting-copy);
@@ -463,8 +513,10 @@
   box-shadow: none;
   border: 0;
 }
-.shared-content-page .planning-relation-target:hover {
-  color: var(--color-link-text);
+@media (hover: hover) and (pointer: fine) {
+  .shared-content-page .planning-relation-target:hover {
+    color: var(--color-link-text);
+  }
 }
 .shared-content-page .layout-section-head {
   flex-direction: row;
@@ -477,20 +529,11 @@
 .shared-content-page .layout-section-head h2 {
   font: var(--font-section-heading);
 }
-.shared-content-page .relation-moment-add {
-  width: auto;
-  margin: 0;
-  justify-self: start;
-}
 @media (prefers-reduced-motion: reduce) {
   .content-overview-row,
   .shared-list-items > li {
     transition: none;
   }
-}
-.shared-place-intro {
-  display: grid;
-  gap: var(--space-2);
 }
 .shared-place-description {
   margin: 0;
@@ -547,8 +590,87 @@
   font: var(--font-supporting-copy);
   white-space: nowrap;
 }
-.shared-content-page .planning-inline-create input.shared-list-quantity-field {
-  flex: 0 1 7rem;
+/* The page's own list: one calm card, a line between its rows (2026-11-30). */
+.shared-content-page .shared-list-toolbar:empty {
+  display: none;
+}
+.shared-list-section:focus {
+  outline: none;
+}
+.shared-content-page .shared-list-items {
+  gap: 0;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-1) var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+/* The sheet has the card's own surface, so the card is tinted there. */
+.shared-content-page.shared-list-in-sheet
+  :is(.shared-list-items, .shared-list-add) {
+  background: var(--color-background);
+}
+.shared-content-page .shared-list-items > li {
+  flex-wrap: wrap;
+  min-block-size: 3.25rem;
+  padding: 0;
+  border-radius: 0;
+}
+.shared-content-page .shared-list-items > li + li {
+  border-block-start: var(--border-divider-width) solid
+    var(--color-border-subtle);
+}
+.shared-content-page .shared-list-item-copy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* The name keeps a readable measure; who took it moves below first. */
+  flex: 1 1 5rem;
+}
+.shared-content-page .shared-list-item-copy > p {
+  flex: 1;
+  min-inline-size: 0;
+}
+.shared-content-page .shared-list-item-copy > p:has(> .shared-list-item-title),
+.shared-content-page .shared-list-item-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.shared-content-page .shared-list-item-title {
+  flex: 1 1 6rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.shared-content-page .shared-list-items .shared-list-item-quantity {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: end;
+  margin-inline-start: auto;
+}
+.shared-list-taken-by {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.shared-list-item-people {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.shared-list-item-people > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* The entry's name opens its sheet (quantity, rename, delete) (#1808). */
@@ -575,37 +697,11 @@
   text-decoration: line-through;
 }
 
-/* An entry that was just checked or put back glides into its new place
-   (Enter `travel` from the motion catalogue, src/motion/motion.css). The
-   motion tokens are 0 ms under reduced motion, so it simply appears there. */
-.shared-list-items > li[data-arriving="true"] {
-  --motion-enter-from: 0 calc(-1 * var(--space-4));
-  animation: eimir-motion-enter-travel var(--duration-context)
-    var(--easing-enter);
-}
-
 /* The pin and the list menu sit next to each other in the heading (#1808). */
 .shared-content-page .page-heading-action {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* The short way to the first shopping list sits above the lists (#1808). */
-.shopping-starter {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-  margin-block: var(--space-4);
-}
-.shopping-starter h2 {
-  font-family: var(--font-display);
-  margin: 0;
-}
-.shopping-starter p {
-  margin: 0;
-  color: var(--color-text-muted);
-  max-width: 36rem;
 }
 
 /* A checked entry flies into the cart; the copy is decoration only (#1808). */
@@ -638,4 +734,12 @@
   font: var(--font-supporting-copy);
   font-weight: 600;
   justify-self: start;
+}
+
+/* The title is edited beside Back; a narrow row gives it the whole width. */
+.shared-content-page .planning-collection-title-row {
+  flex-wrap: wrap;
+}
+.shared-content-page .planning-collection-title-row > input {
+  flex: 1 1 100%;
 }

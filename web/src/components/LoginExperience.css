@@ -84,6 +84,9 @@
     0 12px 36px var(--color-shadow-soft),
     0 2px 10px var(--color-shadow-brand);
   text-align: center;
+  /* Long words break instead of leaving the card with large text. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
   --motion-enter-rise: 12px;
   animation: eimir-motion-enter-rise var(--duration-context) var(--easing-enter)
     both;
@@ -105,6 +108,11 @@
   font-weight: 750;
   letter-spacing: -0.02em;
   color: var(--color-text);
+}
+
+/* Focused by script only, so the screen reader announces the new step. */
+.login-card h2[tabindex="-1"]:focus {
+  outline: none;
 }
 
 .login-card .muted {
@@ -135,7 +143,9 @@
     transform var(--duration-feedback) var(--easing-standard),
     box-shadow var(--duration-feedback) var(--easing-standard),
     background var(--duration-feedback) var(--easing-standard),
-    border-color var(--duration-feedback) var(--easing-standard);
+    border-color var(--duration-feedback) var(--easing-standard),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
 .login-card button:not(.secondary, .tertiary, .provider-button) {
@@ -149,10 +159,12 @@
   box-shadow: 0 4px 16px var(--color-shadow-brand);
 }
 
-.login-card
-  button:not(.secondary, .tertiary, .provider-button):hover:not(:disabled) {
-  transform: translateY(-1.5px);
-  box-shadow: 0 6px 20px var(--color-shadow-brand);
+@media (hover: hover) and (pointer: fine) {
+  .login-card
+    button:not(.secondary, .tertiary, .provider-button):hover:not(:disabled) {
+    transform: translateY(-1.5px);
+    box-shadow: 0 6px 20px var(--color-shadow-brand);
+  }
 }
 
 /* Forgot-password style actions are text, not a second primary button. */
@@ -165,8 +177,10 @@
   font-weight: 700;
 }
 
-.login-card button.tertiary:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .login-card button.tertiary:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 
 .login-card button.secondary {
@@ -176,10 +190,12 @@
   box-shadow: 0 2px 8px var(--color-shadow-soft);
 }
 
-.login-card button.secondary:hover {
-  transform: translateY(-1.5px);
-  background: var(--color-brand-surface);
-  border-color: var(--color-brand);
+@media (hover: hover) and (pointer: fine) {
+  .login-card button.secondary:hover {
+    transform: translateY(-1.5px);
+    background: var(--color-brand-surface);
+    border-color: var(--color-brand);
+  }
 }
 
 .login-card input:not([type="checkbox"], [type="radio"]) {
@@ -223,15 +239,19 @@
   transition:
     background var(--duration-feedback) var(--easing-standard),
     color var(--duration-feedback) var(--easing-standard),
-    box-shadow var(--duration-feedback) var(--easing-standard);
+    box-shadow var(--duration-feedback) var(--easing-standard),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
   white-space: nowrap;
   padding: 0 var(--space-3);
 }
 
-.entry-mode-toggle
-  button.entry-mode-btn:hover:not(.active):not([aria-pressed="true"]) {
-  color: var(--color-text);
-  background: rgba(0, 0, 0, 0.04);
+@media (hover: hover) and (pointer: fine) {
+  .entry-mode-toggle
+    button.entry-mode-btn:hover:not(.active):not([aria-pressed="true"]) {
+    color: var(--color-text);
+    background: rgba(0, 0, 0, 0.04);
+  }
 }
 
 .entry-mode-toggle button.entry-mode-btn.active,
@@ -331,8 +351,10 @@
   border-color: rgba(255, 101, 142, 0.35);
 }
 
-:root[data-theme="dark"] .login-card button.secondary:hover {
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="dark"] .login-card button.secondary:hover {
+    background: var(--color-brand-surface);
+  }
 }
 
 @media (prefers-color-scheme: dark) {

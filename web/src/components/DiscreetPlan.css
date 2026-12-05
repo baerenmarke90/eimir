@@ -160,16 +160,14 @@
 }
 
 /* Inline beside a one-line title in Wir and activity rows. */
-.today-agenda-title .discreet-lock,
-.activity-card-target .discreet-lock {
+.today-agenda-title .discreet-lock {
   width: var(--space-6);
   height: var(--space-6);
   margin-inline-start: var(--space-2);
   vertical-align: middle;
 }
 
-.today-agenda-title .discreet-lock .eimir-icon,
-.activity-card-target .discreet-lock .eimir-icon {
+.today-agenda-title .discreet-lock .eimir-icon {
   width: var(--space-3);
   height: var(--space-3);
 }
@@ -282,15 +280,4 @@
 .anticipation-event .discreet-lock .eimir-icon {
   width: var(--space-3);
   height: var(--space-3);
-}
-
-/* Activity rows: the lock sits beside the title, not under it. */
-.activity-card-target:has(.discreet-lock) {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.activity-card-target .discreet-lock {
-  margin-inline-start: 0;
 }

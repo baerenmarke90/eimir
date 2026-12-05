@@ -33,6 +33,7 @@ from eimir.engagement.models import (
 )
 from eimir.identity import effects
 from eimir.identity.models import Account
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.outbox import service as outbox
 from eimir.outbox.models import OutboxEvent
@@ -244,6 +245,7 @@ def _memory_candidates(
     *,
     at: datetime,
     own_occasion: UUID | None = None,
+    hidden: frozenset[UUID] = frozenset(),
 ) -> Select[tuple[Memory]]:
     excluded = exists(
         select(GentleMemoryExclusion.memory_id).where(
@@ -268,7 +270,8 @@ def _memory_candidates(
     )
     if own_occasion is not None:
         repeated = repeated.where(GentleOccasion.id != own_occasion)
-    return readable(Memory, context).where(
+    # A Moment an open game hides is no gentle reminder until it is revealed (#2483).
+    return concealment.exclude(readable(Memory, context), hidden).where(
         Memory.privacy_class == PrivacyClass.SPACE_SHARED.value,
         ~excluded,
         ~viewed,
@@ -286,7 +289,12 @@ def source_available(
 ) -> bool:
     return (
         session.scalar(
-            _memory_candidates(context, at=at, own_occasion=own_occasion)
+            _memory_candidates(
+                context,
+                at=at,
+                own_occasion=own_occasion,
+                hidden=concealment.hidden_memory_ids(session, context),
+            )
             .where(Memory.id == memory_id)
             .with_only_columns(Memory.id)
             .with_for_update(read=True)
@@ -298,7 +306,7 @@ def source_available(
 def _select_memory(session: Session, context: AuthorizationContext, at: datetime) -> UUID | None:
     # One metadata query with indexed exclusion/view/repeat predicates.
     return session.scalar(
-        _memory_candidates(context, at=at)
+        _memory_candidates(context, at=at, hidden=concealment.hidden_memory_ids(session, context))
         .where(
             Memory.privacy_class == PrivacyClass.SPACE_SHARED.value,
             Memory.created_at < at - policy.VIEW_SUPPRESSION,

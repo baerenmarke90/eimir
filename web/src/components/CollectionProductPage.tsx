@@ -11,22 +11,19 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { DashboardApi } from '../api/generated/apis/DashboardApi';
-import {
-  type CollectionDetail,
-  CollectionDetailFromJSON,
-  CollectionDetailToJSON,
-} from '../api/generated/models/CollectionDetail';
+import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
+import type { AuthorSummary } from '../api/generated/models/AuthorSummary';
+import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
 import type { CollectionSuggestion } from '../api/generated/models/CollectionSuggestion';
+import { authorDisplayName } from '../client/authorPresentation';
 import {
   authorSummaryQueryKeys,
   invalidateCollectionConsumers,
 } from '../client/authorSummaryConsumers';
-import { captureCollectionItemUpdate } from '../client/collectionItemUpdate';
 import { captureCollectionOrder } from '../client/collectionOrder';
 import { assertOnlineWrite, isClientOnline } from '../client/connectivity';
 import { dashboardPreferencesQueryKey } from '../client/dashboardPreferences';
@@ -35,7 +32,13 @@ import {
   type InfiniteItemsData,
   PLANNING_DELETE_FOCUS_STATE_KEY,
 } from '../client/deleteFocusTarget';
-import { usePartnerNickname } from '../client/partnerNickname';
+import {
+  knownListKind,
+  PACKING_IDEAS,
+  takeListEntryFocus,
+  wantsListEntryFocus,
+} from '../client/listTemplates';
+import { usePartnerNickname, usePartnerText } from '../client/partnerNickname';
 import { firstNameFromDisplayName } from '../client/personalName';
 import { personRoleResolver } from '../client/personColours';
 import {
@@ -45,14 +48,11 @@ import {
 import {
   deleteCollectionOutbox,
   deleteProductReadCacheEntry,
-  loadProductWithReadCache,
 } from '../client/productReadCache';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
 import { MORE_COLLECTIONS_ROUTE } from '../client/routes';
-import { sharedAchievementKind } from '../client/sharedAchievements';
 import {
   knownPersonName,
-  listPeople,
   summarizeSharedList,
 } from '../client/sharedListSummary';
 import {
@@ -76,6 +76,7 @@ import {
   leaveItemMenu,
 } from './ItemActions';
 import { ListEntryIconButton, useListItemReorder } from './ListEntryActions';
+import type { ListMarker } from './ListPersonMarker';
 import { PageHeader } from './PageHeader';
 import {
   PlanningDiscardConfirmation,
@@ -83,27 +84,44 @@ import {
 } from './PlanningEditorLifecycle';
 import { ProblemState } from './ProblemState';
 import { SharedCollectionItemRow } from './SharedCollectionItemRow';
-import type { ShortTaskSheetHandle } from './ShortTaskSheet';
+import { SharedListAddForm } from './SharedListAddForm';
 import { SharedListCartBar } from './SharedListCartBar';
 import {
   type FinishBlock,
   FinishTripButton,
+  FinishTripUndo,
   SharedListTripEnd,
-  type TripEnd,
 } from './SharedListFinish';
+import { SharedListOutboxStatus } from './SharedListOutboxStatus';
 import { SharedListSuggestions } from './SharedListSuggestions';
 import { SharedListSummary } from './SharedListSummary';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { UiState } from './UiState';
 import { useCollectionOutbox } from './useCollectionOutbox';
 import { useCollectionPin } from './useCollectionPin';
+import {
+  collectionDetailQuery,
+  finishFailureKey,
+  LIST_COPY,
+  listEntryActions,
+  suggestionsQueryKey,
+  useCollectionItemCreate,
+  useCollectionItemUpdate,
+  useCollectionSuggestions,
+  useFinishTrip,
+  useListOnline,
+} from './useSharedList';
 import { useTransientFlag } from './useTransientFlag';
 import './SharedPlanningPages.css';
 import './SharedContentPages.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 type Props = {
   apis: Pick<SharedPlanningApis, 'collections'>;
   spaceId: string;
   dashboardApi?: DashboardApi;
+  /** Where it is given, people show their profile picture. */
+  profilesApi?: ProfilesApi;
   accountId?: string;
   collectionId?: string;
   embedded?: boolean;
@@ -152,6 +170,7 @@ function CollectionProductDetail({
   apis,
   spaceId,
   dashboardApi,
+  profilesApi,
   accountId,
   collectionId,
   embedded = false,
@@ -161,6 +180,7 @@ function CollectionProductDetail({
   onDirtyChange,
 }: Props) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const navigate = useNavigate();
   const location = useLocation();
   const { resolveOrigin, requestReturn } = useTaskOrigin();
@@ -191,16 +211,12 @@ function CollectionProductDetail({
   // The menu's second step asks before sending the list to the partner (#1907 E2).
   const [sendStep, setSendStep] = useState(false);
   const [showSent, showSentForFeedbackWindow] = useTransientFlag(4000);
-  const { state: partnerState, nicknameFor } = usePartnerNickname();
+  const {
+    state: partnerState,
+    nicknameFor,
+    relationshipLabel,
+  } = usePartnerNickname();
   const partnerId = partnerState?.partnerId ?? null;
-  // The entry that was just checked or put back arrives in its new place with
-  // a short glide; the rest of the list does not move (#1808).
-  const [arrivingId, setArrivingId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!arrivingId) return;
-    const timer = window.setTimeout(() => setArrivingId(null), 700);
-    return () => window.clearTimeout(timer);
-  }, [arrivingId]);
   // A checked entry flies from its row into the cart (#1808). The flight is
   // started after the render that shows the cart, so even the first entry of a
   // trip, which makes the cart bar appear, has a place to fly to.
@@ -232,44 +248,13 @@ function CollectionProductDetail({
     variables: ReorderRequest;
     isCurrentQuery: () => boolean;
   } | null>(null);
-  const itemUpdateInFlightRef = useRef(false);
   const key = authorSummaryQueryKeys.collectionDetail(spaceId, collectionId);
   const hasCurrentReorder = () =>
     Boolean(reorderInFlightRef.current?.isCurrentQuery());
 
   const collectionQuery = useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      if (!collectionId) throw new Error('Missing Collection route parameter.');
-      const load = () =>
-        apiCall(() =>
-          apis.collections.getCollection({ spaceId, collectionId }),
-        );
-      if (!accountId) return load();
-      // A list opens from its last saved copy when there is no connection, so
-      // a shopping list still works after the app was closed in a store.
-      const read = await loadProductWithReadCache({
-        accountId,
-        spaceId,
-        kind: 'collection',
-        resourceId: collectionId,
-        load,
-        // A saved copy is an extra: if it cannot be written, reading still works.
-        serialize: (value) => {
-          try {
-            return CollectionDetailToJSON(value);
-          } catch {
-            return null;
-          }
-        },
-        deserialize: (payload) => CollectionDetailFromJSON(payload),
-      });
-      return read.value;
-    },
+    ...collectionDetailQuery({ apis, accountId, spaceId, collectionId }),
     enabled: Boolean(collectionId),
-    // A read that knows it is offline must still resolve its saved copy.
-    networkMode: 'always',
-    retry: false,
     staleTime: embedded ? undefined : LIST_RETURN_STALE_MS,
     refetchInterval: () =>
       embedded || pollPausedRef.current || !onlineManager.isOnline()
@@ -295,12 +280,7 @@ function CollectionProductDetail({
         displayName: knownPersonName(collectionQuery.data, accountId),
       })
     : undefined;
-  const online =
-    useSyncExternalStore(
-      (listener) => onlineManager.subscribe(listener),
-      () => onlineManager.isOnline(),
-      () => true,
-    ) && navigator.onLine !== false;
+  const online = useListOnline();
 
   useEffect(() => {
     const target = deleteFocusRef.current;
@@ -410,56 +390,23 @@ function CollectionProductDetail({
     },
   });
 
-  const createItem = useMutation({
+  const createItem = useCollectionItemCreate({
+    apis,
+    spaceId,
+    collectionId,
     onSettled: () => {
       createItemInFlightRef.current = false;
-    },
-    networkMode: 'always',
-    mutationFn: ({
-      collection,
-      title,
-      quantity,
-    }: {
-      collection: CollectionDetail;
-      title: string;
-      quantity?: string;
-    }) =>
-      apiCall(() => {
-        assertOnlineWrite();
-        return apis.collections.createCollectionItem({
-          spaceId,
-          collectionId: collection.id,
-          collectionItemCreate: quantity ? { title, quantity } : { title },
-        });
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: key });
-      await invalidateCollectionConsumers(queryClient, spaceId);
     },
   });
 
   // Suggestions from earlier trips and finishing the trip (#1808).
   const isShopping = collectionQuery.data?.kind === 'SHOPPING';
-  const suggestionsKey = [
-    'm5-s3',
-    'collection-suggestions',
+  const suggestionsKey = suggestionsQueryKey(spaceId, collectionId);
+  const suggestionsQuery = useCollectionSuggestions({
+    apis,
     spaceId,
     collectionId,
-  ] as const;
-  const suggestionsQuery = useQuery({
-    queryKey: suggestionsKey,
-    queryFn: async () =>
-      (
-        await apiCall(() =>
-          apis.collections.listCollectionSuggestions({
-            spaceId,
-            collectionId: collectionId ?? '',
-          }),
-        )
-      ).items,
-    enabled: Boolean(collectionId) && isShopping && !embedded,
-    retry: false,
-    staleTime: 30_000,
+    enabled: isShopping && !embedded,
   });
   const removeSuggestion = useMutation({
     networkMode: 'always',
@@ -490,41 +437,31 @@ function CollectionProductDetail({
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: suggestionsKey }),
   });
-  const [tripEnd, setTripEnd] = useState<TripEnd | null>(null);
-  const finishTrip = useMutation({
-    networkMode: 'always',
-    retry: false,
-    mutationFn: async ({
-      itemIds,
-    }: {
-      itemIds: string[];
-      shares: TripEnd['shares'];
-    }) => {
-      assertOnlineWrite();
-      const response = await apiCall(() =>
-        apis.collections.finishCollectionShoppingRaw({
-          spaceId,
-          collectionId: collectionId ?? '',
-          collectionFinish: { itemIds },
-        }),
-      );
-      return {
-        result: await response.value(),
-        celebrate:
-          sharedAchievementKind(response.raw) === 'collection-completed',
-      };
-    },
-    onSuccess: async ({ result, celebrate }, variables) => {
-      await commitCollection(result.collection);
-      await queryClient.invalidateQueries({ queryKey: suggestionsKey });
-      if (result.finishedCount > 0)
-        setTripEnd({
-          finishedCount: result.finishedCount,
-          shares: variables.shares,
-          celebrate,
-        });
-    },
+  const trip = useFinishTrip({ apis, spaceId, collectionId });
+  const { finishing, tripEnd } = trip;
+  // Undo goes away with its focus; keyboard users stay in the list.
+  const listRef = useRef<HTMLElement>(null);
+  const refocusListRef = useRef(false);
+  useEffect(() => {
+    if (
+      refocusListRef.current &&
+      (!document.activeElement || document.activeElement === document.body)
+    ) {
+      refocusListRef.current = false;
+      listRef.current?.focus({ preventScroll: true });
+    }
   });
+  const { undoOffered } = trip;
+  const undoWasOffered = useRef(false);
+  useEffect(() => {
+    if (
+      undoWasOffered.current &&
+      !undoOffered &&
+      (!document.activeElement || document.activeElement === document.body)
+    )
+      listRef.current?.focus({ preventScroll: true });
+    undoWasOffered.current = undoOffered;
+  }, [undoOffered]);
 
   // Checking an entry moves it into the tray, which mounts a new button. Focus
   // follows the entry so keyboard and screen-reader users keep their place.
@@ -552,10 +489,24 @@ function CollectionProductDetail({
   });
 
   useEffect(() => {
-    if (!focusAddRequested || focusAddDoneRef.current) return;
+    if (focusAddDoneRef.current) return;
+    if (
+      !focusAddRequested &&
+      !(collectionId && wantsListEntryFocus(collectionId))
+    )
+      return;
     const input = addInputRef.current;
     if (!input || input.disabled) return;
     focusAddDoneRef.current = true;
+    // Keeps the route handoff from moving the focus on to the heading.
+    if (collectionId && takeListEntryFocus(collectionId)) {
+      input.dataset.routeEntryFocus = '';
+      input.addEventListener(
+        'blur',
+        () => delete input.dataset.routeEntryFocus,
+        { once: true },
+      );
+    }
     input.focus();
   });
 
@@ -567,99 +518,18 @@ function CollectionProductDetail({
     addInputRef.current?.focus();
   }, [createItem.isPending]);
 
-  const updateItem = useMutation({
-    networkMode: 'always',
-    retry: false,
-    mutationFn: ({
-      collection,
-      item,
-      title,
-      completed,
-    }: {
-      collection: CollectionDetail;
-      item: CollectionItemDetail;
-      title?: string;
-      completed?: boolean;
-    }) => {
-      assertOnlineWrite();
-      return apiCall(() =>
-        apis.collections.updateCollectionItem({
-          spaceId: collection.spaceId,
-          collectionId: collection.id,
-          itemId: item.id,
-          ifMatch: planningIfMatch(item),
-          collectionItemUpdate: { title, completed },
-        }),
-      );
-    },
-    onMutate: ({ collection, item, title, completed }) =>
-      captureCollectionItemUpdate<CollectionDetail>(
-        queryClient,
-        authorSummaryQueryKeys.collectionDetail(
-          collection.spaceId,
-          collection.id,
-        ),
-        item,
-        { title, completed },
-      ),
-    onError: (_error, _variables, context) => context?.rollback(),
-    onSuccess: async (updatedItem, variables, context) => {
-      if (!context?.isCurrentQuery()) return;
-      context.confirm(updatedItem);
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: context.key,
-          exact: true,
-          refetchType: isClientOnline() ? 'active' : 'none',
-        }),
-        invalidateCollectionConsumers(
-          queryClient,
-          variables.collection.spaceId,
-        ),
-      ]);
-    },
-    onSettled: () => {
-      itemUpdateInFlightRef.current = false;
-    },
+  const {
+    mutation: updateItem,
+    submit: submitItemUpdate,
+    retry: retryItemUpdate,
+    error: itemUpdateError,
+  } = useCollectionItemUpdate({
+    apis,
+    spaceId,
+    collectionId,
+    isBlocked: hasCurrentReorder,
+    refetch: () => collectionQuery.refetch(),
   });
-
-  const submitItemUpdate = (variables: {
-    collection: CollectionDetail;
-    item: CollectionItemDetail;
-    title?: string;
-    completed?: boolean;
-  }) => {
-    if (itemUpdateInFlightRef.current || hasCurrentReorder())
-      return Promise.resolve(false);
-    itemUpdateInFlightRef.current = true;
-    return updateItem.mutateAsync(variables).then(
-      () => true,
-      () => false,
-    );
-  };
-
-  const retryItemUpdate = () => {
-    const failed = updateItem.variables;
-    if (
-      !failed ||
-      !updateItem.context?.isCurrentQuery() ||
-      failed.collection.spaceId !== spaceId ||
-      failed.collection.id !== collectionId ||
-      clientProblemKind(updateItem.error) === 'conflict'
-    ) {
-      updateItem.reset();
-      void collectionQuery.refetch();
-      return;
-    }
-    const current = queryClient.getQueryData<CollectionDetail>(key);
-    const item = current?.items.find((entry) => entry.id === failed.item.id);
-    if (!current || !item) {
-      updateItem.reset();
-      void collectionQuery.refetch();
-      return;
-    }
-    submitItemUpdate({ ...failed, collection: current, item });
-  };
 
   const deleteItem = useMutation({
     networkMode: 'always',
@@ -804,6 +674,7 @@ function CollectionProductDetail({
       ),
     }),
     onSuccess: async (_result, deleted, context) => {
+      trip.undo();
       if (accountId) {
         // The list is gone: its saved copy and unsent changes go with it.
         void deleteProductReadCacheEntry(
@@ -902,7 +773,7 @@ function CollectionProductDetail({
     deleteItem.isPending ||
     reorderItems.isPending ||
     updateCollection.isPending ||
-    finishTrip.isPending;
+    trip.mutation.isPending;
 
   if (
     collectionQuery.error &&
@@ -921,32 +792,50 @@ function CollectionProductDetail({
   if (!collection) return null;
   const shown = viewed?.collection ?? collection;
   const itemById = new Map(shown.items.map((item) => [item.id, item]));
+  // What is being finished is off the page, also when a poll still has it; an
+  // entry the partner puts back meanwhile is open again and shows.
+  const finishingIds = new Set(finishing?.itemIds);
   const items = reorder.orderedItemIds
     .map((itemId) => itemById.get(itemId))
-    .filter((item): item is CollectionItemDetail => Boolean(item));
+    .filter((item): item is CollectionItemDetail => Boolean(item))
+    .filter((item) => !(item.completed && finishingIds.has(item.id)));
   const shopping = collection.kind === 'SHOPPING';
+  const listKind = knownListKind(collection.kind);
+  const listCopy = LIST_COPY[embedded ? 'GENERIC' : listKind];
   const roleOf = personRoleResolver(accountId);
   const summary = summarizeSharedList(items, roleOf);
-  const markerFor = (item: CollectionItemDetail) => {
-    const finisher = item.completed ? item.completer : null;
-    const person = finisher ?? item.creator;
+  const nameOf = (personId: string, displayName: string) =>
+    relationshipLabel(
+      personId,
+      displayName,
+      personId === accountId ? t('m5s3.collection.you') : '',
+    );
+  const markerFor = (
+    item: CollectionItemDetail,
+    did: 'added' | 'taken',
+  ): ListMarker | undefined => {
+    const person: AuthorSummary | null | undefined =
+      did === 'added' ? item.creator : item.completed ? item.completer : null;
     if (!person) return undefined;
-    const name =
-      person.displayName ||
-      (person.id === accountId ? t('m5s3.collection.you') : '');
+    const name = person.isFormerMember
+      ? authorDisplayName(person)
+      : nameOf(person.id, person.displayName);
     return {
+      person,
       name,
       role: roleOf(person.id),
       caption: name
         ? t(
-            finisher
-              ? shopping
+            did === 'added'
+              ? 'm5s3.collection.addedBy'
+              : shopping
                 ? 'm5s3.collection.completedByShopping'
-                : 'm5s3.collection.completedByGeneric'
-              : 'm5s3.collection.addedBy',
+                : 'm5s3.collection.completedByGeneric',
             { name },
           )
         : '',
+      profilesApi,
+      spaceId,
     };
   };
   const openItems = items.filter((item) => !item.completed);
@@ -959,16 +848,14 @@ function CollectionProductDetail({
       : null;
   const finishControl = canFinish ? (
     <FinishTripButton
-      pending={finishTrip.isPending}
+      pending={finishing !== null}
       blocked={finishBlock}
-      failed={finishTrip.isError}
-      onFinish={() => {
-        setTripEnd(null);
-        finishTrip.mutate({
+      onFinish={() =>
+        trip.start({
           itemIds: doneItems.map((entry) => entry.id),
           shares: summarizeSharedList(doneItems, roleOf).shares,
-        });
-      }}
+        })
+      }
     />
   ) : null;
   // The list's one actions menu: Edit first, the list's own actions, Delete
@@ -1006,21 +893,63 @@ function CollectionProductDetail({
     shopping && !embedded && !isSorting && collection.capabilities.canEdit
       ? visibleSuggestions(suggestionsQuery.data ?? [], items)
       : [];
-  const addSuggestion = (suggestion: CollectionSuggestion) => {
-    const title = suggestion.title;
-    const quantity = suggestion.quantity ?? null;
-    if (outbox.active) {
-      void outbox.addItem({ title, quantity });
-      return;
-    }
-    if (createItemInFlightRef.current || hasCurrentReorder()) return;
-    createItemInFlightRef.current = true;
-    createItem.mutate({
-      collection,
-      title,
-      quantity: quantity ?? undefined,
-    });
+  const entries = listEntryActions({
+    collection,
+    outbox,
+    createItem,
+    submitUpdate: submitItemUpdate,
+    beginCreate: () => {
+      if (createItemInFlightRef.current || hasCurrentReorder()) return false;
+      createItemInFlightRef.current = true;
+      return true;
+    },
+  });
+  // The tapped chip goes away; focus stays in the list instead of getting lost.
+  const addSuggestion = async (suggestion: CollectionSuggestion) => {
+    refocusListRef.current = await entries.add(
+      suggestion.title,
+      suggestion.quantity ?? null,
+    );
   };
+  const packingIdeas =
+    listKind === 'PACKING' &&
+    !embedded &&
+    !isSorting &&
+    collection.capabilities.canEdit
+      ? visibleSuggestions(
+          PACKING_IDEAS.map((idea) => ({
+            id: idea,
+            title: t(`m5s3.collection.packingIdeas.${idea}`),
+            quantity: null,
+            lastBoughtAt: new Date(0),
+            timesBought: 0,
+          })),
+          items,
+        )
+      : [];
+  // Focus stays in the entry field, unlike a tap on the entry's own toggle.
+  const putBack = (item: CollectionItemDetail, quantity: string | null) =>
+    entries.putBack(item, quantity);
+  // Directly below what is still open, before the cart.
+  const suggestionChips =
+    suggestionsShown.length > 0 ? (
+      <SharedListSuggestions
+        key="suggestions"
+        suggestions={suggestionsShown}
+        disabled={createItem.isPending || isReordering}
+        onAdd={(suggestion) => void addSuggestion(suggestion)}
+        onRemove={(suggestion) => removeSuggestion.mutate(suggestion)}
+      />
+    ) : packingIdeas.length > 0 ? (
+      <SharedListSuggestions
+        key="packing-ideas"
+        heading={t('m5s3.collection.packingIdeas.heading')}
+        addLabel="m5s3.collection.packingIdeas.add"
+        suggestions={packingIdeas}
+        disabled={createItem.isPending || isReordering}
+        onAdd={(suggestion) => void addSuggestion(suggestion)}
+      />
+    ) : null;
   const groups = isSorting
     ? [{ key: 'all', title: null, list: items }]
     : [
@@ -1052,7 +981,6 @@ function CollectionProductDetail({
       id: targetItem.id,
       completed: !targetItem.completed,
     };
-    setArrivingId(targetItem.id);
     const row =
       collection.kind === 'SHOPPING' && !targetItem.completed
         ? document.querySelector<HTMLElement>(
@@ -1067,14 +995,7 @@ function CollectionProductDetail({
           at: performance.now(),
         }
       : null;
-    if (outbox.active)
-      void outbox.setCompleted(targetItem.id, !targetItem.completed);
-    else
-      submitItemUpdate({
-        collection,
-        item: targetItem,
-        completed: !targetItem.completed,
-      });
+    void entries.setCompleted(targetItem, !targetItem.completed);
   }
 
   function submitItem(event: FormEvent<HTMLFormElement>) {
@@ -1113,12 +1034,6 @@ function CollectionProductDetail({
     );
   }
 
-  const itemUpdateError =
-    updateItem.variables?.collection.id === collectionId &&
-    updateItem.variables.collection.spaceId === spaceId &&
-    updateItem.context?.isCurrentQuery()
-      ? updateItem.error
-      : null;
   const reorderError =
     reorderItems.variables?.collection.spaceId === spaceId &&
     reorderItems.variables?.collection.id === collectionId &&
@@ -1141,7 +1056,6 @@ function CollectionProductDetail({
       {!embedded && !inSheet ? (
         <PageHeader
           className="shared-authored-heading"
-          itemLabel={t('m5s3.collection.detailEyebrow')}
           title={
             <span
               style={{
@@ -1173,7 +1087,7 @@ function CollectionProductDetail({
                 }}
               >
                 <label htmlFor="collection-edit-title" className="sr-only">
-                  {t('m5s3.common.title')}
+                  {t('common.title')}
                 </label>
                 <div className="planning-collection-title-row">
                   <input
@@ -1184,8 +1098,8 @@ function CollectionProductDetail({
                     maxLength={200}
                     value={titleDraft}
                     onChange={(e) => setTitleDraft(e.target.value)}
-                    placeholder={t('m5s3.common.title')}
-                    aria-label={t('m5s3.common.title')}
+                    placeholder={t('common.title')}
+                    aria-label={t('common.title')}
                   />
                   <ListEntryIconButton
                     type="submit"
@@ -1193,7 +1107,7 @@ function CollectionProductDetail({
                     className="tertiary"
                     label={
                       updateCollection.isPending
-                        ? t('m5s3.common.saving')
+                        ? t('common.saving')
                         : t('m5s3.common.saveChanges')
                     }
                     disabled={
@@ -1231,6 +1145,10 @@ function CollectionProductDetail({
           }
         />
       ) : null}
+      <FirstVisitTipSlot
+        tip="shopping"
+        eligible={shopping && !embedded && !inSheet}
+      />
 
       {collectionQuery.error ? (
         <ProblemState
@@ -1246,7 +1164,9 @@ function CollectionProductDetail({
       ) : null}
 
       <section
-        className="planning-subsection"
+        ref={listRef}
+        tabIndex={-1}
+        className="planning-subsection shared-list-section"
         aria-labelledby="collection-items-heading"
       >
         <h2 id="collection-items-heading" className="sr-only">
@@ -1254,13 +1174,13 @@ function CollectionProductDetail({
         </h2>
 
         {tripEnd ? (
-          <SharedListTripEnd end={tripEnd} onDismiss={() => setTripEnd(null)} />
+          <SharedListTripEnd end={tripEnd} onDismiss={trip.dismissTripEnd} />
         ) : null}
         {!embedded ? (
           <SharedListSummary
             summary={summary}
             shopping={shopping}
-            people={listPeople(collection, items, roleOf)}
+            nameOf={nameOf}
           />
         ) : null}
         <div className="shared-list-toolbar">
@@ -1280,81 +1200,36 @@ function CollectionProductDetail({
               disabled={isReordering || outbox.pendingCount > 0}
               onClick={() => setIsSorting(false)}
             >
-              {t('m5s3.collection.finishSorting')}
+              {t('common.done')}
             </button>
           ) : null}
           {inSheet && listMenuButton}
         </div>
-        {outbox.active ? (
-          <>
-            {outbox.pendingCount > 0 ? (
-              <p className="shared-list-outbox" role="status">
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                  className="shared-list-outbox-icon inline-icon"
-                >
-                  {online ? (
-                    <path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" />
-                  ) : (
-                    <>
-                      <path d="M7 18h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.3 9.5 4.4 4.4 0 0 0 7 18z" />
-                      <path d="M4 4l16 16" />
-                    </>
-                  )}
-                </svg>
-                {t(
-                  online
-                    ? 'm5s3.collection.outbox.waitingOnline'
-                    : 'm5s3.collection.outbox.waitingOffline',
-                  { count: outbox.pendingCount },
-                )}
-              </p>
-            ) : null}
-            {outbox.storageFailed ? (
-              <p className="shared-list-outbox-warning" role="alert">
-                {t('m5s3.collection.outbox.storageFailed')}
-              </p>
-            ) : null}
-            {outbox.notices.map((notice) => (
-              <p
-                key={notice.id}
-                className="shared-list-outbox-notice"
-                role="status"
-              >
-                <span>
-                  {notice.kind === 'addDropped'
-                    ? t(
-                        notice.reason === 'expired'
-                          ? 'm5s3.collection.outbox.noticeExpired'
-                          : 'm5s3.collection.outbox.noticeRejected',
-                        { title: notice.title },
-                      )
-                    : t(
-                        {
-                          itemGone: 'm5s3.collection.outbox.noticeItemGone',
-                          collectionGone:
-                            'm5s3.collection.outbox.noticeCollectionGone',
-                          full: 'm5s3.collection.outbox.noticeFull',
-                        }[notice.kind],
-                      )}
-                </span>
-                <button
-                  type="button"
-                  className="tertiary"
-                  onClick={() => outbox.dismissNotice(notice.id)}
-                >
-                  {t('m5s3.collection.outbox.dismiss')}
-                </button>
-              </p>
-            ))}
-          </>
-        ) : null}
+        <SharedListOutboxStatus outbox={outbox} online={online} />
         {isSorting ? (
           <p className="planning-meta">{t('m5s3.collection.sortHelp')}</p>
         ) : null}
-        {collection.capabilities.canEdit && !isSorting ? (
+        {trip.mutation.isError ? (
+          <p className="shared-list-finish-failed" role="alert">
+            {t(finishFailureKey(trip.mutation.error))}
+          </p>
+        ) : null}
+        {!embedded && collection.capabilities.canEdit && !isSorting ? (
+          <SharedListAddForm
+            shopping={shopping}
+            placeholderKey={listCopy.placeholder}
+            items={items}
+            suggestions={suggestionsQuery.data ?? []}
+            pending={createItem.isPending}
+            disabled={isReordering}
+            inputRef={addInputRef}
+            buttonRef={addButtonRef}
+            onAdd={entries.add}
+            onPutBack={putBack}
+            onChangeQuantity={entries.changeQuantity}
+          />
+        ) : null}
+        {embedded && collection.capabilities.canEdit && !isSorting ? (
           <form className="planning-inline-create" onSubmit={submitItem}>
             <label className="sr-only" htmlFor="collection-new-item">
               {t('m5s3.collection.newItem')}
@@ -1393,14 +1268,15 @@ function CollectionProductDetail({
               type="submit"
               label={t('m5s3.collection.addItem')}
               pending={createItem.isPending}
-              pendingLabel={t('m5s3.common.saving')}
+              pendingLabel={t('common.saving')}
               disabled={createItem.isPending || isReordering}
             />
           </form>
         ) : null}
         {items.length > 0 ? (
           <div ref={itemsRef} className="shared-list-groups">
-            {groups.map((group) => (
+            {groups.map((group) => [
+              group.key === 'done' ? suggestionChips : null,
               <section
                 key={group.key}
                 className={
@@ -1445,8 +1321,9 @@ function CollectionProductDetail({
                       }
                       onToggleComplete={toggleItem}
                       waiting={viewed?.pendingItemIds.has(item.id)}
-                      marker={markerFor(item)}
-                      arriving={arrivingId === item.id}
+                      added={markerFor(item, 'added')}
+                      taken={markerFor(item, 'taken')}
+                      embedded={embedded}
                       onDelete={(targetItem) => {
                         const index = items.findIndex(
                           (item) => item.id === targetItem.id,
@@ -1491,21 +1368,13 @@ function CollectionProductDetail({
                   ))}
                 </ol>
                 {shopping && group.key === 'done' ? finishControl : null}
-              </section>
-            ))}
+              </section>,
+            ])}
           </div>
-        ) : (
-          <p className="planning-empty">{t('m5s3.collection.itemsEmpty')}</p>
+        ) : finishing ? null : (
+          <p className="planning-empty">{t(listCopy.empty)}</p>
         )}
-        {/* Below the list, so the list itself stays the first thing on the page. */}
-        {suggestionsShown.length > 0 ? (
-          <SharedListSuggestions
-            suggestions={suggestionsShown}
-            disabled={createItem.isPending || isReordering}
-            onAdd={addSuggestion}
-            onRemove={(suggestion) => removeSuggestion.mutate(suggestion)}
-          />
-        ) : null}
+        {groups.some((group) => group.key === 'done') ? null : suggestionChips}
         {removeSuggestion.error ? (
           <ProblemState error={removeSuggestion.error} />
         ) : null}
@@ -1538,7 +1407,7 @@ function CollectionProductDetail({
       >
         {sendStep ? (
           <div className="shared-content-actions">
-            <p>{t('m5s3.collection.menu.sendBody')}</p>
+            <p>{partnerText('m5s3.collection.menu.sendBody')}</p>
             <button
               type="button"
               disabled={sendToPartner.isPending}
@@ -1617,7 +1486,7 @@ function CollectionProductDetail({
               <ItemMenuOption
                 icon="trash"
                 danger
-                title={t('m5s3.common.delete')}
+                title={t('common.delete')}
                 onClick={() => {
                   closeMenu();
                   deleteCollection.reset();
@@ -1646,7 +1515,7 @@ function CollectionProductDetail({
         title={t('m5s3.common.deleteHeading')}
         body={t('m5s3.collection.deleteConsequence')}
         confirmLabel={t('m5s3.common.confirmDelete')}
-        pendingLabel={t('m5s3.common.deleting')}
+        pendingLabel={t('common.deleting')}
         pending={deleteCollection.isPending}
         error={deleteCollection.error}
         restoreFocusRef={menuTriggerRef}
@@ -1654,11 +1523,12 @@ function CollectionProductDetail({
         onConfirm={() => deleteCollection.mutate(collection)}
       />
 
+      {undoOffered ? <FinishTripUndo onUndo={trip.undo} /> : null}
       {shopping && !embedded && !isSorting ? (
         <SharedListCartBar
           entries={doneItems.map((entry) => ({
             item: entry,
-            marker: markerFor(entry),
+            marker: markerFor(entry, 'taken'),
           }))}
           disabled={updateItem.isPending || isReordering}
           onPutBack={toggleItem}

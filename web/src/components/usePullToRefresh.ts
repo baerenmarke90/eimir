@@ -70,12 +70,102 @@ function touchRefreshSupported(): boolean {
   );
 }
 
+/**
+ * The root class that lets CSS suppress the browser's own pull to refresh.
+ * Several surfaces can enable the gesture at once (the app surface and
+ * Momente); the class stays while any of them is enabled, so it is not
+ * toggled on every tab change (which also invalidated the motion token cache).
+ */
+const ROOT_CLASS = 'app-pull-refresh-enabled';
+let enabledSurfaces = 0;
+
+function enableRootClass(): () => void {
+  enabledSurfaces += 1;
+  if (enabledSurfaces === 1) document.documentElement.classList.add(ROOT_CLASS);
+  return () => {
+    enabledSurfaces -= 1;
+    if (enabledSurfaces === 0)
+      document.documentElement.classList.remove(ROOT_CLASS);
+  };
+}
+
 function isAtDocumentTop(): boolean {
   const scrollingElement = document.scrollingElement;
   return (
     window.scrollY <= TOP_TOLERANCE &&
     (!scrollingElement || scrollingElement.scrollTop <= TOP_TOLERANCE)
   );
+}
+
+/**
+ * Whether the document is at its top, followed without reading the scroll
+ * position per scroll event (#2548 P7): other scroll and frame handlers dirty
+ * the page first, so each read forced style and layout while scrolling. A
+ * sentinel as tall as `TOP_TOLERANCE` sits at the top of the document; it
+ * meets the viewport exactly while `scrollY <= TOP_TOLERANCE`. One observer
+ * serves every mounted surface, like the root class above.
+ */
+type DocumentTopListener = (top: boolean) => void;
+
+interface DocumentTopFollow {
+  top: boolean;
+  release: () => void;
+}
+
+const documentTopListeners = new Set<DocumentTopListener>();
+let documentTopObserver: IntersectionObserver | null = null;
+let documentTopSentinel: HTMLElement | null = null;
+let documentTop = false;
+
+function reportDocumentTop(top: boolean) {
+  if (documentTop === top) return;
+  documentTop = top;
+  for (const listener of [...documentTopListeners]) listener(top);
+}
+
+/**
+ * Subscribes to the document top. Returns null where the platform has no
+ * IntersectionObserver; the caller then keeps a cancelable listener.
+ */
+function followDocumentTop(
+  listener: DocumentTopListener,
+): DocumentTopFollow | null {
+  if (typeof IntersectionObserver !== 'function') return null;
+  if (!documentTopObserver) {
+    const sentinel = document.createElement('div');
+    sentinel.setAttribute('aria-hidden', 'true');
+    sentinel.dataset.pullToRefreshTop = '';
+    Object.assign(sentinel.style, {
+      position: 'absolute',
+      top: '0',
+      left: '0',
+      width: '1px',
+      height: `${TOP_TOLERANCE}px`,
+      pointerEvents: 'none',
+      visibility: 'hidden',
+    });
+    document.body.append(sentinel);
+    // Read once, until the observer's first report arrives.
+    documentTop = isAtDocumentTop();
+    documentTopObserver = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry) reportDocumentTop(entry.isIntersecting);
+    });
+    documentTopObserver.observe(sentinel);
+    documentTopSentinel = sentinel;
+  }
+  documentTopListeners.add(listener);
+  return {
+    top: documentTop,
+    release: () => {
+      documentTopListeners.delete(listener);
+      if (documentTopListeners.size > 0) return;
+      documentTopObserver?.disconnect();
+      documentTopObserver = null;
+      documentTopSentinel?.remove();
+      documentTopSentinel = null;
+    },
+  };
 }
 
 /**
@@ -290,13 +380,16 @@ export function usePullToRefresh({
       return;
     }
 
-    const root = document.documentElement;
-    root.classList.add('app-pull-refresh-enabled');
+    const releaseRootClass = enableRootClass();
 
     // Where the disc rests while a refresh runs: fully shown, no further.
     const restOffset = threshold * INDICATOR_RATIO;
     const tracker = new VelocityTracker();
     let tracking = false;
+    // Whether the document is at its top, read once when a touch starts and
+    // then followed by scroll events: reading the scroll position per touch
+    // sample would force a layout while a swipe moves the pages.
+    let atTop = false;
     let claimed = false;
     let startX: number | null = null;
     let startY: number | null = null;
@@ -304,6 +397,7 @@ export function usePullToRefresh({
     let travel = 0;
     let peak = 0;
     let suppressClick = false;
+    let documentTopFollow: DocumentTopFollow | null = null;
 
     const clearGesture = () => {
       tracking = false;
@@ -343,15 +437,23 @@ export function usePullToRefresh({
         document.querySelector(
           'dialog[open], [aria-modal="true"], [role="menu"]',
         ) ||
-        refreshInFlightRef.current ||
-        !isAtDocumentTop()
+        refreshInFlightRef.current
       ) {
+        cancelGesture();
+        return;
+      }
+      // Read once per touch. It also corrects the listener mode when the
+      // observer's report is still a frame behind a scroll that just ended.
+      const top = isAtDocumentTop();
+      if (documentTopFollow) reportDocumentTop(top);
+      if (!top) {
         cancelGesture();
         return;
       }
       clearGesture();
       resetReady();
       tracking = true;
+      atTop = true;
       startElement = target instanceof Element ? target : null;
       startX = event.touches[0]?.clientX ?? null;
       startY = event.touches[0]?.clientY ?? null;
@@ -366,11 +468,10 @@ export function usePullToRefresh({
         event.touches.length !== 1
       )
         return;
-      if (
-        refreshInFlightRef.current ||
-        window.getSelection()?.isCollapsed === false ||
-        !isAtDocumentTop()
-      ) {
+      // A selection made during the pull ends it (`onSelectionChange`), and
+      // leaving the top ends it through `onScroll`: neither is read here, as
+      // that would force style and layout per sample.
+      if (refreshInFlightRef.current || !atTop) {
         cancelGesture();
         return;
       }
@@ -423,7 +524,7 @@ export function usePullToRefresh({
 
       // Once the gesture is clearly a downward pull at the document top,
       // keep the browser's own pull-to-refresh from competing with the app.
-      event.preventDefault();
+      if (event.cancelable) event.preventDefault();
       suppressClick = true;
       followOffset(rubberBand(travel * INDICATOR_RATIO, 0, FOLLOW_MAX));
       const thresholdReached = travel >= threshold;
@@ -486,21 +587,54 @@ export function usePullToRefresh({
       suppressClick = false;
     };
 
+    // A touchmove listener that may cancel makes every touch sequence wait
+    // for the main thread before it scrolls (#2548 P7). A pull can only
+    // start at the document top, so the listener may cancel only there;
+    // below the top it listens passively. Chromium fixes a sequence's
+    // cancelability when it starts, so the mode follows the scroll position
+    // ahead of the next touch. The shared document-top observer drives it, so
+    // scrolling reads no layout; without an observer the listener stays
+    // cancelable.
+    let moveCancelable: boolean | null = null;
+    const syncMoveListener = (top: boolean) => {
+      if (moveCancelable === top) return;
+      if (moveCancelable !== null)
+        document.removeEventListener('touchmove', onTouchMove);
+      moveCancelable = top;
+      document.addEventListener('touchmove', onTouchMove, { passive: !top });
+    };
+    documentTopFollow = followDocumentTop(syncMoveListener);
+
+    // Only a touch that started at the top follows the position per scroll.
+    const onScroll = () => {
+      if (tracking) atTop = isAtDocumentTop();
+    };
+
+    const onSelectionChange = () => {
+      if (tracking && window.getSelection()?.isCollapsed === false)
+        cancelGesture();
+    };
+
     document.addEventListener('touchstart', onTouchStart, { passive: true });
-    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    syncMoveListener(documentTopFollow?.top ?? true);
     document.addEventListener('touchend', onTouchEnd, { passive: true });
     document.addEventListener('touchcancel', onTouchCancel, { passive: true });
     document.addEventListener('click', onClick, true);
     document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('selectionchange', onSelectionChange);
+    window.addEventListener('scroll', onScroll, { passive: true });
 
     return () => {
-      root.classList.remove('app-pull-refresh-enabled');
+      releaseRootClass();
+      documentTopFollow?.release();
       document.removeEventListener('touchstart', onTouchStart);
       document.removeEventListener('touchmove', onTouchMove);
       document.removeEventListener('touchend', onTouchEnd);
       document.removeEventListener('touchcancel', onTouchCancel);
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('selectionchange', onSelectionChange);
+      window.removeEventListener('scroll', onScroll);
       resetReady();
       if (claimed && !refreshInFlightRef.current) {
         stopSettle();

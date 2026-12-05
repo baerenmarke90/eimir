@@ -2,7 +2,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defaultAvatarUrl } from '../client/defaultAvatar';
 import navigation from '../i18n/locales/navigation';
 import { HeaderProfileMenu } from './HeaderProfileMenu';
 
@@ -40,7 +41,79 @@ function renderMenu(onLogout = vi.fn()) {
   return { ...result, onLogout };
 }
 
+function mockReducedMotion(reduce: boolean): void {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query === '(prefers-reduced-motion: reduce)' ? reduce : false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+}
+
+/** jsdom has no AnimationEvent, so React also listens for the prefixed name. */
+function fireReactAnimationEnd(element: Element): void {
+  fireEvent.animationEnd(element);
+  if (element.isConnected) {
+    fireEvent(element, new Event('webkitAnimationEnd', { bubbles: true }));
+  }
+}
+
+describe('HeaderProfileMenu presence (Motion Contract 4.1, 4.2)', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  function openAndClose() {
+    const { container } = renderMenu();
+    const trigger = screen.getByRole('button', {
+      name: navigation.profileMenu,
+    });
+    act(() => {
+      fireEvent.click(trigger);
+    });
+    const popover = container.querySelector<HTMLElement>(
+      '.header-profile-popover',
+    );
+    if (!popover) throw new Error('popover not found');
+    expect(popover.hidden).toBe(false);
+    act(() => {
+      fireEvent.pointerDown(screen.getByTestId('outside-button'));
+    });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    return popover;
+  }
+
+  it('keeps the closed menu inert until its exit ends', () => {
+    mockReducedMotion(false);
+    const popover = openAndClose();
+    expect(popover.hidden).toBe(false);
+    expect(popover.getAttribute('data-presence')).toBe('exiting');
+    expect(popover.hasAttribute('inert')).toBe(true);
+
+    act(() => fireReactAnimationEnd(popover));
+    expect(popover.hidden).toBe(true);
+  });
+
+  it('hides the closed menu at once with reduced motion', () => {
+    mockReducedMotion(true);
+    const popover = openAndClose();
+    expect(popover.hidden).toBe(true);
+  });
+});
+
 describe('HeaderProfileMenu', () => {
+  it('shows the neutral stand-in picture while the account has no profile picture', () => {
+    const { container } = renderMenu();
+    const image = container.querySelector('.header-profile-trigger img');
+    expect(image?.getAttribute('src')).toBe(defaultAvatarUrl('account-1'));
+  });
+
   it('opens on trigger click and closes on outside click', () => {
     renderMenu();
     const trigger = screen.getByRole('button', {
@@ -115,7 +188,7 @@ describe('HeaderProfileMenu', () => {
       fireEvent.click(trigger);
     });
 
-    const logoutBtn = screen.getByRole('button', { name: navigation.logout });
+    const logoutBtn = screen.getByRole('button', { name: 'Abmelden' });
     act(() => {
       fireEvent.click(logoutBtn);
     });

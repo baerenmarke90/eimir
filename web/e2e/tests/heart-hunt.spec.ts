@@ -4,6 +4,7 @@ import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
@@ -19,6 +20,22 @@ const PHOTO = Buffer.from(
   'base64',
 );
 const copy = games.heartHunt;
+/**
+ * A real photo for the trail views (#2485): the curated CC0 demo image of a
+ * cabin by a lake (Pixabay, Darkmoon_Art; provenance in
+ * backend/demo_assets/manifest.json), read from the repository, never fetched.
+ */
+const SCENE_PHOTO = fs.readFileSync(
+  new URL(
+    '../../../backend/demo_assets/images/cabin-lake.jpg',
+    import.meta.url,
+  ),
+);
+
+interface MockPhoto {
+  body: Buffer;
+  type: string;
+}
 
 function localized(template: string, values: Record<string, string>) {
   return Object.entries(values).reduce(
@@ -61,7 +78,11 @@ function seekerRound(): Round {
   };
 }
 
-async function installMocks(page: Page, initial: Round[]) {
+async function installMocks(
+  page: Page,
+  initial: Round[],
+  photo: MockPhoto = { body: PHOTO, type: 'image/png' },
+) {
   const unexpected: string[] = [];
   const writes: { path: string; body: unknown }[] = [];
   const state = { rounds: initial, taps: 0, uploaded: false };
@@ -74,8 +95,8 @@ async function installMocks(page: Page, initial: Round[]) {
     height: 1,
     width: 1,
     mediaType: 'IMAGE',
-    mimeType: 'image/png',
-    size: PHOTO.length,
+    mimeType: photo.type,
+    size: photo.body.length,
     status,
     version: 1,
   });
@@ -118,6 +139,7 @@ async function installMocks(page: Page, initial: Round[]) {
       version: 0,
     },
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
   };
   for (const [id, displayName] of [
     [ACCOUNT_ID, 'Lea'],
@@ -136,6 +158,7 @@ async function installMocks(page: Page, initial: Round[]) {
     };
   }
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     if (await fulfillDefaultAppIcon(route)) return;
     const request = route.request();
     const method = request.method();
@@ -220,7 +243,7 @@ async function installMocks(page: Page, initial: Round[]) {
         state.uploaded = true;
         await route.fulfill({ status: 204 });
       } else if (action === 'content' && method === 'GET') {
-        await route.fulfill({ contentType: 'image/png', body: PHOTO });
+        await route.fulfill({ contentType: photo.type, body: photo.body });
       } else if (action === 'finalize' && method === 'POST') {
         await route.fulfill({ json: attachment('READY') });
       } else if (action === 'read-access' && method === 'POST') {
@@ -294,7 +317,10 @@ for (const scenario of [
       colorScheme: scenario.theme,
       reducedMotion: scenario.reduce ? 'reduce' : 'no-preference',
     });
-    const network = await installMocks(page, [seekerRound()]);
+    const network = await installMocks(page, [seekerRound()], {
+      body: SCENE_PHOTO,
+      type: 'image/jpeg',
+    });
     await openHeartHunt(page);
 
     await expect(
@@ -345,7 +371,29 @@ for (const scenario of [
     await expect(
       page.getByRole('heading', { name: copy.found.title }),
     ).toBeVisible();
-    await expect(page.locator('.heart-hunt-heart.is-found')).toBeVisible();
+    // After the find the seeker sees their own search trail (#2485, PO
+    // 2026-12-02): one line in their own colour, ending at the heart. With
+    // reduced motion it appears only on request.
+    const replayOwn = page.getByRole('button', { name: copy.trail.replay });
+    await expect(replayOwn).toHaveCount(1);
+    if (scenario.reduce) {
+      await expect(page.locator('.heart-hunt-trail')).toHaveCount(0);
+      await replayOwn.click();
+    }
+    await expect(page.locator('.heart-hunt-trail.person-role-own')).toHaveCount(
+      1,
+    );
+    await expect(page.locator('.heart-hunt-trail-point')).toHaveCount(3);
+    await expect(page.locator('.heart-hunt-trail-line')).toHaveCount(1);
+    await expect(page.locator('.heart-hunt-trail')).toHaveText('');
+    await expect(
+      page.getByText(localized(copy.trail.summaryOwn_other, { count: '3' })),
+    ).toBeVisible();
+    await expect(page.locator('.heart-hunt-heart.is-trail-end')).toHaveCSS(
+      'opacity',
+      '1',
+      { timeout: 5000 },
+    );
     await expect(
       page.getByText(
         localized(copy.found.bodySeeker, {
@@ -435,3 +483,247 @@ test('hider picks a photo, moves the heart, sends it and then waits', async ({
   expect(network.state.uploaded).toBe(true);
   expect(network.unexpected).toEqual([]);
 });
+
+// A search over the cabin photo: sky, lake, reeds, roof, then the window.
+const TRAIL: { x: number; y: number }[] = [
+  { x: 180, y: 150 },
+  { x: 300, y: 820 },
+  { x: 880, y: 700 },
+  { x: 640, y: 330 },
+  { x: 735, y: 540 },
+  { x: 690, y: 470 },
+  { x: 670, y: 486 },
+];
+const HEART = { x: 668, y: 482 };
+
+function foundRound(role: Round['role']): Round {
+  return {
+    ...seekerRound(),
+    role,
+    state: 'FOUND',
+    taps: TRAIL,
+    tapCount: TRAIL.length,
+    bestLevel: 3,
+    heart: HEART,
+    foundAt: CREATED_AT,
+    deleteAfter: '2026-11-30T08:00:00Z',
+  };
+}
+
+/** The drawn share of the trail line, 0 (nothing) .. 1 (complete). */
+function drawnShare(page: Page) {
+  return page
+    .locator('.heart-hunt-trail-line')
+    .evaluate(
+      (line) => 1 - Number.parseFloat(getComputedStyle(line).strokeDashoffset),
+    );
+}
+
+// #2485: after the find the hider watches the partner's search drawn as one
+// line over the photo (Product Owner review 2026-12-02: a line, no numbers).
+for (const scenario of [
+  { width: 360, theme: 'light', reduce: false },
+  { width: 360, theme: 'dark', reduce: true },
+  { width: 390, theme: 'light', reduce: false },
+  { width: 390, theme: 'dark', reduce: false },
+  { width: 430, theme: 'light', reduce: false },
+  { width: 430, theme: 'dark', reduce: false },
+  { width: 1280, theme: 'light', reduce: false },
+  { width: 1280, theme: 'dark', reduce: true },
+  // The seeker sees their own search the same way (PO 2026-12-02).
+  { width: 390, theme: 'light', reduce: false, seeker: true },
+  { width: 430, theme: 'dark', reduce: true, seeker: true },
+] as const) {
+  const seeker = 'seeker' in scenario;
+  const suffix = `${seeker ? 'seeker-' : ''}${scenario.width}-${scenario.theme}${scenario.reduce ? '-reduced' : ''}`;
+  test(`${seeker ? 'seeker' : 'hider'} replays the search line at ${scenario.width}px ${scenario.theme}${scenario.reduce ? ' reduced motion' : ''}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: scenario.width, height: 900 });
+    await page.emulateMedia({
+      colorScheme: scenario.theme,
+      reducedMotion: scenario.reduce ? 'reduce' : 'no-preference',
+    });
+    const network = await installMocks(
+      page,
+      [foundRound(seeker ? 'SEEKER' : 'HIDER')],
+      {
+        body: SCENE_PHOTO,
+        type: 'image/jpeg',
+      },
+    );
+    await openHeartHunt(page);
+
+    await expect(
+      page.getByRole('heading', { name: copy.found.title }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        localized(
+          seeker ? copy.trail.summaryOwn_other : copy.trail.summary_other,
+          {
+            name: 'Alex',
+            count: String(TRAIL.length),
+          },
+        ),
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('img', {
+        name: seeker
+          ? copy.trail.photoLabelOwn
+          : localized(copy.trail.photoLabel, { name: 'Alex' }),
+      }),
+    ).toBeVisible();
+    await expect(page.locator('.heart-hunt-photo')).toHaveJSProperty(
+      'complete',
+      true,
+    );
+    const replay = page.getByRole('button', { name: copy.trail.replay });
+    const heart = page.locator('.heart-hunt-heart');
+    const trailLayer = page.locator('.heart-hunt-trail');
+    const box = await replay.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    if (scenario.reduce) {
+      // Reduced motion: photo and heart only; the line comes on request.
+      await expect(trailLayer).toHaveCount(0);
+      await expect(heart).toHaveCSS('opacity', '1');
+      await capture(page, info, `heart-hunt-trail-before-${suffix}.png`);
+      await replay.click();
+    }
+
+    // One line in the searcher's colour, soft points, no numbers.
+    await expect(
+      page.locator(
+        `.heart-hunt-trail.person-role-${seeker ? 'own' : 'partner'}`,
+      ),
+    ).toBeVisible();
+    await expect(page.locator('.heart-hunt-trail-line')).toHaveCount(1);
+    await expect(page.locator('.heart-hunt-trail-point')).toHaveCount(
+      TRAIL.length,
+    );
+    await expect(trailLayer).toHaveText('');
+
+    // Nothing is clipped: every point and the heart lie fully inside the frame.
+    const clear = await page.evaluate(() => {
+      const frame = document
+        .querySelector('.heart-hunt-found .heart-hunt-frame')
+        ?.getBoundingClientRect();
+      const marks = [
+        ...document.querySelectorAll('.heart-hunt-trail-point'),
+        document.querySelector('.heart-hunt-heart'),
+      ];
+      return marks.map((mark) => {
+        const box = mark?.getBoundingClientRect();
+        return Boolean(
+          frame &&
+            box &&
+            box.left >= frame.left &&
+            box.right <= frame.right &&
+            box.top >= frame.top &&
+            box.bottom <= frame.bottom,
+        );
+      });
+    });
+    expect(clear).toEqual([...TRAIL.map(() => true), true]);
+
+    const layerOpacity = () =>
+      trailLayer.evaluate((node) => Number(getComputedStyle(node).opacity));
+    if (scenario.reduce) {
+      // Complete and still: no animation runs, and the line stays.
+      expect(await drawnShare(page)).toBe(1);
+      expect(
+        await page
+          .locator('.heart-hunt-found .heart-hunt-frame')
+          .evaluate((frame) =>
+            frame
+              .getAnimations({ subtree: true })
+              .map((animation) => (animation as CSSAnimation).animationName),
+          ),
+      ).toEqual([]);
+      await page.waitForTimeout(500);
+      expect(await layerOpacity()).toBe(1);
+      await expect(heart).toHaveCSS('opacity', '1');
+    } else {
+      // The opening sequence: draw, heart, a bounded heartbeat, fade out.
+      await expect.poll(() => drawnShare(page), { timeout: 5000 }).toBe(1);
+      await expect(heart).toHaveCSS('opacity', '1', { timeout: 5000 });
+      const beats = await heart.evaluate((node) =>
+        node
+          .getAnimations()
+          .filter(
+            (animation) =>
+              (animation as CSSAnimation).animationName ===
+              'eimir-motion-heart-hunt-heart-beat',
+          )
+          .map((animation) => animation.effect?.getTiming().iterations),
+      );
+      expect(beats).toEqual([2]);
+      await expect.poll(layerOpacity, { timeout: 8000 }).toBe(0);
+      await expect(heart).toHaveCSS('opacity', '1');
+      await capture(page, info, `heart-hunt-trail-faded-${suffix}.png`);
+
+      // Replay. Hold every animation at chosen moments so the evidence
+      // frames are deterministic, then let the sequence finish.
+      await replay.click();
+      await expect.poll(layerOpacity).toBe(1);
+      const holdAt = (moment: 'draw' | 'beat') =>
+        page.evaluate((which) => {
+          const animations = document.getAnimations();
+          const timing = (name: string) =>
+            animations
+              .find(
+                (animation) =>
+                  (animation as CSSAnimation).animationName === name,
+              )
+              ?.effect?.getTiming();
+          const draw = timing('eimir-motion-heart-hunt-trail-draw');
+          const beat = timing('eimir-motion-heart-hunt-heart-beat');
+          const at =
+            which === 'draw'
+              ? Number(draw?.duration ?? 0) / 2
+              : Number(beat?.delay ?? 0) + Number(beat?.duration ?? 0) / 4;
+          for (const animation of animations) {
+            animation.pause();
+            animation.currentTime = at;
+          }
+        }, moment);
+      await holdAt('draw');
+      const half = await drawnShare(page);
+      expect(half).toBeGreaterThan(0.2);
+      expect(half).toBeLessThan(0.8);
+      expect(
+        await heart.evaluate((node) => Number(getComputedStyle(node).opacity)),
+      ).toBeLessThan(1);
+      // Tap points ahead of the line stay hidden; the first one is there.
+      const pointOpacity = await page
+        .locator('.heart-hunt-trail-point')
+        .evaluateAll((points) =>
+          points.map((point) => Number(getComputedStyle(point).opacity)),
+        );
+      expect(pointOpacity[0]).toBeGreaterThan(0);
+      expect(pointOpacity.at(-1)).toBe(0);
+      await capture(page, info, `heart-hunt-trail-mid-${suffix}.png`);
+
+      await holdAt('beat');
+      expect(await drawnShare(page)).toBe(1);
+      expect(await layerOpacity()).toBe(1);
+      const scale = await heart.evaluate(
+        (node) => new DOMMatrix(getComputedStyle(node).transform).a,
+      );
+      expect(scale).toBeGreaterThan(1.35);
+      await capture(page, info, `heart-hunt-trail-pulse-${suffix}.png`);
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) animation.play();
+      });
+      await expect.poll(layerOpacity, { timeout: 8000 }).toBe(0);
+      await expect(heart).toHaveCSS('opacity', '1');
+      await replay.focus();
+      await expect(replay).toBeFocused();
+    }
+    await capture(page, info, `heart-hunt-trail-${suffix}.png`);
+    await expectReflow(page);
+    expect(network.writes).toEqual([]);
+    expect(network.unexpected).toEqual([]);
+  });
+}

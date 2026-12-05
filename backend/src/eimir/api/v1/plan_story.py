@@ -7,8 +7,8 @@ from fastapi import APIRouter, Path, Query
 from eimir.api.deps import Authorization, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.v1.story import StoryHeartMomentItem, StoryPage, project_story_items
-from eimir.authorization import ContentVisibility, require_readable
-from eimir.plans.models import Plan
+from eimir.authorization import ContentVisibility
+from eimir.plans import resting
 from eimir.story import service
 
 router = APIRouter(tags=["plans"])
@@ -27,7 +27,7 @@ def list_plan_story(
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=service.MAX_LIMIT)] = service.DEFAULT_LIMIT,
 ) -> StoryPage:
-    plan = require_readable(session, Plan, authorization, plan_id)
+    plan = resting.require_readable_plan(session, authorization, plan_id)
     page = service.read_timeline(
         session, authorization, plan_id=plan.id, cursor=cursor, limit=limit
     )

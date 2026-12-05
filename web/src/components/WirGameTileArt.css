@@ -1,0 +1,112 @@
+/*
+ * The games' small pictures on Wir and in the Games overview. Their palette
+ * (garden greens, the sun dot) lives here at the token boundary as
+ * `--wir-game-*` roles with Light and Dark values (docs/DESIGN-TOKEN-POLICY.md).
+ */
+.wir-waiting-games,
+.games-shelf,
+.contextual-create-games {
+  --wir-game-stem: #4f8a4a;
+  --wir-game-leaf: #7fb98f;
+  --wir-game-soil: #9a7b5f;
+  --wir-game-sun: #f0b429;
+  --wir-game-fog: #ffffffcc;
+  --wir-game-tint-garden: #e4f0e6;
+  --wir-game-tint-garden-end: #d3e6d7;
+}
+
+:root[data-theme="dark"]
+  :is(.wir-waiting-games, .games-shelf, .contextual-create-games) {
+  --wir-game-stem: #8cc08a;
+  --wir-game-leaf: #5f9a6a;
+  --wir-game-soil: #b39373;
+  --wir-game-sun: #f6d77a;
+  --wir-game-fog: #ffffff40;
+  --wir-game-tint-garden: #263a31;
+  --wir-game-tint-garden-end: #1f3029;
+}
+
+.wir-game-art {
+  display: grid;
+  place-items: center;
+}
+
+.wir-game-art svg {
+  width: 2.9rem;
+  height: 1.8rem;
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wir-game-art-cool {
+  stroke: var(--identity-icon-cool);
+}
+
+.wir-game-art-accent {
+  stroke: var(--identity-icon-accent);
+}
+
+.wir-game-art-fill-cool {
+  fill: var(--identity-icon-cool);
+  opacity: 0.85;
+}
+
+.wir-game-art-fill-accent {
+  fill: var(--identity-icon-accent);
+  opacity: 0.8;
+}
+
+.wir-game-art-card-cool,
+.wir-game-art-card-accent {
+  fill: var(--color-surface-raised);
+  stroke-width: 2.5;
+}
+
+.wir-game-art-card-cool {
+  stroke: var(--identity-icon-cool);
+}
+
+.wir-game-art-card-accent {
+  stroke: var(--identity-icon-accent);
+}
+
+.wir-game-art-bloom-cool {
+  fill: var(--identity-icon-cool);
+}
+
+.wir-game-art-bloom-accent {
+  fill: var(--identity-icon-accent);
+}
+
+.wir-game-art-mark {
+  stroke: var(--color-text-inverse);
+  stroke-width: 2.6;
+}
+
+.wir-game-art-sun {
+  fill: var(--wir-game-sun);
+  stroke: none;
+}
+
+.wir-game-art-stem {
+  stroke: var(--wir-game-stem);
+}
+
+.wir-game-art-leaf {
+  fill: var(--wir-game-leaf);
+  stroke: var(--wir-game-stem);
+  stroke-width: 2;
+}
+
+.wir-game-art-soil {
+  stroke: var(--wir-game-soil);
+  stroke-width: 4;
+}
+
+.wir-game-art-fog {
+  fill: var(--wir-game-fog);
+  stroke: var(--identity-icon-cool);
+  stroke-width: 2;
+}

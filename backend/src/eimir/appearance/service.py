@@ -1,5 +1,6 @@
 """Versioned personal icon preferences with serialized initial creation."""
 
+from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import select
@@ -10,8 +11,11 @@ from eimir.appearance.models import (
     DEFAULT_WIR_DESIGN,
     AppIconId,
     AppIconPreference,
+    DiaryBackgroundId,
+    MemoryWorldId,
     PersonColoursId,
     WirDesignId,
+    WirReelStyleId,
 )
 from eimir.authorization import AuthorizationContext
 from eimir.core.errors import ConflictError, ErrorCode
@@ -75,6 +79,51 @@ def save_person_colours(
     return _save_selection(session, authorization, expected_token, person_colours=colours)
 
 
+def save_memory_world(
+    session: Session,
+    authorization: AuthorizationContext,
+    world_id: MemoryWorldId | None,
+    expected_token: str,
+) -> AppIconPreference:
+    """Save the personal memory world; ``None`` follows the app design."""
+    return _save_selection(session, authorization, expected_token, memory_world=world_id)
+
+
+def save_wir_reel_style(
+    session: Session,
+    authorization: AuthorizationContext,
+    style_id: WirReelStyleId | None,
+    expected_token: str,
+) -> AppIconPreference:
+    """Save the personal Wir reel style; ``None`` follows the app design."""
+    return _save_selection(session, authorization, expected_token, wir_reel_style=style_id)
+
+
+def save_diary_background(
+    session: Session,
+    authorization: AuthorizationContext,
+    background_id: DiaryBackgroundId | None,
+    expected_token: str,
+) -> AppIconPreference:
+    """Save the personal diary background; ``None`` follows the app design."""
+    return _save_selection(session, authorization, expected_token, diary_background=background_id)
+
+
+def save_appearance(
+    session: Session,
+    authorization: AuthorizationContext,
+    expected_token: str,
+    **changes: Any,
+) -> AppIconPreference:
+    """Save several choices in one write; a choice that is not named stays."""
+    return _save_selection(session, authorization, expected_token, **changes)
+
+
+def _stored(value: StrEnum | None) -> str | None:
+    """The column value; unset and "follows the design" are both stored as NULL."""
+    return None if value is _UNSET or value is None else value.value
+
+
 def _save_selection(
     session: Session,
     authorization: AuthorizationContext,
@@ -84,6 +133,9 @@ def _save_selection(
     design_id: WirDesignId | None = None,
     person_colours: PersonColoursId | None = _UNSET,
     palette_id: WirDesignId | None = _UNSET,
+    memory_world: MemoryWorldId | None = _UNSET,
+    wir_reel_style: WirReelStyleId | None = _UNSET,
+    diary_background: DiaryBackgroundId | None = _UNSET,
 ) -> AppIconPreference:
     preference = read_preference(session, authorization, for_update=True)
     if concurrency_token(preference, authorization) != expected_token:
@@ -112,6 +164,9 @@ def _save_selection(
                     if person_colours is not _UNSET and person_colours is not None
                     else None
                 ),
+                memory_world=_stored(memory_world),
+                wir_reel_style=_stored(wir_reel_style),
+                diary_background=_stored(diary_background),
                 version=1,
             )
             .on_conflict_do_nothing(index_elements=["account_id", "space_id"])
@@ -131,6 +186,12 @@ def _save_selection(
             preference.wir_design_palette = palette_id.value if palette_id else None
         if person_colours is not _UNSET:
             preference.person_colours = person_colours.value if person_colours else None
+        if memory_world is not _UNSET:
+            preference.memory_world = _stored(memory_world)
+        if wir_reel_style is not _UNSET:
+            preference.wir_reel_style = _stored(wir_reel_style)
+        if diary_background is not _UNSET:
+            preference.diary_background = _stored(diary_background)
         preference.version += 1
     session.flush()
     return preference

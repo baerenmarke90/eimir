@@ -1,0 +1,8 @@
+eimir. Android 0.2.0-test.119
+
+- Ideas: "What fits today?" asks for your time, place and budget in one sheet and suggests three fitting ideas.
+- Garden: the garden story stays on the painted paper in Dark, with clearly readable secondary lines.
+- Moment cloud: closing a moment card now shrinks it back into its bubble in one smooth motion, without a jump.
+
+The product changes come from main at 7c53d7a80bd4e6943fce6ad1389b50ae7683c9b4.
+Install over test.118 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 119.

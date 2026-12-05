@@ -8,7 +8,7 @@
   margin-block-end: var(--space-3);
 }
 .monthly-recap-photo {
-  aspect-ratio: 2.2;
+  aspect-ratio: 3 / 2;
   overflow: hidden;
   background: var(--color-surface-subtle);
 }

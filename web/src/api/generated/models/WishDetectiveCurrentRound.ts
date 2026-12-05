@@ -47,6 +47,12 @@ export interface WishDetectiveCurrentRound {
      */
     giverId: string;
     /**
+     * In the JUDGE phase: the guess the wish giver is deciding on.
+     * @type {string}
+     * @memberof WishDetectiveCurrentRound
+     */
+    guess?: string | null;
+    /**
      * 
      * @type {string}
      * @memberof WishDetectiveCurrentRound
@@ -106,6 +112,7 @@ export function WishDetectiveCurrentRoundFromJSONTyped(json: any, ignoreDiscrimi
         
         'clues': json['clues'],
         'giverId': json['giverId'],
+        'guess': json['guess'] === undefined ? undefined : json['guess'] === null ? null : json['guess'],
         'guesserId': json['guesserId'],
         'phase': WishDetectivePhaseFromJSON(json['phase']),
         'round': json['round'],
@@ -127,6 +134,7 @@ export function WishDetectiveCurrentRoundToJSONTyped(value?: WishDetectiveCurren
         
         'clues': value['clues'],
         'giverId': value['giverId'],
+        'guess': value['guess'],
         'guesserId': value['guesserId'],
         'phase': WishDetectivePhaseToJSON(value['phase']),
         'round': value['round'],

@@ -24,10 +24,14 @@ export type DurationRole =
   | 'map-stack'
   | 'controls-return'
   | 'sequence-beat'
+  | 'module-enter'
   | 'send-flight'
   | 'gesture-moment'
   | 'gesture-sequence'
+  | 'garden-flight'
   | 'connection-draw'
+  | 'handwriting'
+  | 'marker-sweep'
   | 'connection-beat'
   | 'connection-travel'
   | 'connection-travel-far'
@@ -36,7 +40,12 @@ export type DurationRole =
   | 'stagger-item'
   | 'stagger-module'
   | 'ambient-rest'
-  | 'loading-cycle';
+  | 'loading-cycle'
+  | 'flight-landing'
+  | 'flight-landing-double'
+  | 'flight-tail'
+  | 'value-settle'
+  | 'trail-draw-max';
 
 export type EasingRole =
   | 'standard'

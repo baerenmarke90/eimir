@@ -59,14 +59,18 @@ def readable[ResourceT: PrivateResourceMixin](
     limits. A ``count()`` based on this statement therefore counts only visible
     rows; otherwise the count itself would disclose information.
     """
-    return select(model).where(access_clause(_rule_model(model), context, Access.READ))
+    return select(model).where(
+        access_clause(_rule_model(model), context, Access.READ), model.presence_clause()
+    )
 
 
 def writable[ResourceT: PrivateResourceMixin](
     model: type[ResourceT], context: AuthorizationContext
 ) -> Select[tuple[ResourceT]]:
     """Equivalent query entry point for write access."""
-    return select(model).where(access_clause(_rule_model(model), context, Access.WRITE))
+    return select(model).where(
+        access_clause(_rule_model(model), context, Access.WRITE), model.presence_clause()
+    )
 
 
 def _identifier(value: UUID | str) -> UUID | None:
@@ -100,6 +104,13 @@ def require_readable[ResourceT: PrivateResourceMixin](
     return found
 
 
+def _still_present[ResourceT: PrivateResourceMixin](found: ResourceT) -> ResourceT:
+    """The row may have been set aside while this transaction waited for its lock."""
+    if not found.is_present:
+        raise absence_of(type(found)).error()
+    return found
+
+
 def require_readable_locked[ResourceT: PrivateResourceMixin](
     session: Session,
     model: type[ResourceT],
@@ -112,7 +123,7 @@ def require_readable_locked[ResourceT: PrivateResourceMixin](
         session.refresh(found, with_for_update=True)
     except InvalidRequestError as error:
         raise absence_of(model).error() from error
-    return found
+    return _still_present(found)
 
 
 def require_readable_shared[ResourceT: PrivateResourceMixin](
@@ -135,11 +146,16 @@ def require_readable_shared[ResourceT: PrivateResourceMixin](
     an unknown ID, matching ``require_writable_locked``.
     """
     found = require_readable(session, model, context, resource_id)
+    # Request sessions do not autoflush, and ``refresh`` replaces unflushed
+    # attribute changes with the stored row. A caller that just wrote the
+    # resource (a gallery bound before its photo Place, #2353) would silently
+    # lose that write, so persist it before re-reading under the lock.
+    session.flush()
     try:
         session.refresh(found, with_for_update={"read": True})
     except InvalidRequestError as error:
         raise absence_of(model).error() from error
-    return found
+    return _still_present(found)
 
 
 def require_writable_locked[ResourceT: PrivateResourceMixin](
@@ -165,7 +181,7 @@ def require_writable_locked[ResourceT: PrivateResourceMixin](
         session.refresh(found, with_for_update=True)
     except InvalidRequestError as error:
         raise absence_of(model).error() from error
-    return found
+    return _still_present(found)
 
 
 def require_writable[ResourceT: PrivateResourceMixin](
@@ -222,7 +238,7 @@ def _require_access[ResourceT: PrivateResourceMixin](
     row = session.execute(
         select(model, access_clause(rule_model, context, access).label("is_writable"))
         .where(access_clause(rule_model, context, Access.READ))
-        .where(rule_model.id == identifier)
+        .where(rule_model.id == identifier, model.presence_clause())
     ).one_or_none()
 
     if row is None:

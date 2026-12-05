@@ -8,7 +8,6 @@ import {
   privateNotePath,
 } from './privateArea';
 import {
-  ACTIVITY_ROUTE,
   appRoutePath,
   CHAPTER_DETAIL_ROUTE_PATTERN,
   COLLECTION_DETAIL_ROUTE_PATTERN,
@@ -35,6 +34,7 @@ import {
   placeDetailPath,
   planDetailPath,
   REMINDER_DETAIL_ROUTE_PATTERN,
+  RESTING_PLAN_ROUTE_PATTERN,
   SEARCH_ROUTE,
   WISH_DETAIL_ROUTE_PATTERN,
   wishDetailPath,
@@ -69,7 +69,6 @@ export const SETTINGS_AUTH_RETURN_HASHES = [
 const CANONICAL_RETURN_PATTERNS = [
   REMINDER_DETAIL_ROUTE_PATTERN,
   appRoutePath('today'),
-  ACTIVITY_ROUTE,
   appRoutePath('story'),
   MEMORY_DETAIL_ROUTE_PATTERN,
   '/story/memories/:memoryId/edit',
@@ -79,6 +78,7 @@ const CANONICAL_RETURN_PATTERNS = [
   '/story/milestones/:milestoneId/edit',
   appRoutePath('plan'),
   WISH_DETAIL_ROUTE_PATTERN,
+  RESTING_PLAN_ROUTE_PATTERN,
   PLAN_DETAIL_ROUTE_PATTERN,
   PLACE_DETAIL_ROUTE_PATTERN,
   CHAPTER_DETAIL_ROUTE_PATTERN,

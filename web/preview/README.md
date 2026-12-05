@@ -13,6 +13,10 @@ on a recording of the public demo Space, which holds fictional data only (`docs/
   (about 1 MB gzipped) loads only after a tap on "Vorschau starten".
 - `data/` is the recording. Re-create it with `record.mjs` (see its header) whenever the product
   changes materially, then shrink the photos to at most 900 px wide JPEGs at quality 74.
+- `poster.webp` is the start page's backdrop: the preview's own Wir screen after "Vorschau starten",
+  captured at 390 x 844 CSS pixels and 2x. Re-capture it together with `data/`.
+- `capture-site.mjs` re-captures the app screens of the start page itself (`docs/assets/site/`) from
+  the public demo; see `docs/assets/site/SOURCES.md`.
 
 ## Build
 

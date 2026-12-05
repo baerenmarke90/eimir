@@ -59,6 +59,13 @@
           "nullable": true,
           "type": "character varying(64)"
         },
+        "shared_content": {
+          "default": "'KEEP'::character varying",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(16)"
+        },
         "status": {
           "default": null,
           "generated": null,
@@ -77,6 +84,10 @@
       "constraints": {
         "ck_account_deletions_confirmation_mail_state_is_valid": {
           "definition": "CHECK (confirmation_mail_attempted_at IS NULL AND confirmation_mail_status IS NULL OR confirmation_mail_attempted_at IS NOT NULL AND (confirmation_mail_status::text = ANY (ARRAY['CLAIMED'::character varying, 'SENT'::character varying, 'UNAVAILABLE'::character varying, 'FAILED'::character varying, 'NO_VERIFIED_PRIMARY'::character varying]::text[])))",
+          "kind": "c"
+        },
+        "ck_account_deletions_shared_content_is_known": {
+          "definition": "CHECK (shared_content::text = ANY (ARRAY['KEEP'::character varying, 'OWN'::character varying, 'ALL_CREATED'::character varying]::text[]))",
           "kind": "c"
         },
         "ck_account_deletions_status_is_known": {
@@ -99,6 +110,80 @@
       "indexes": {
         "ix_account_deletions_status_updated_at": "CREATE INDEX ix_account_deletions_status_updated_at ON public.account_deletions USING btree (status, updated_at)",
         "pk_account_deletions": "CREATE UNIQUE INDEX pk_account_deletions ON public.account_deletions USING btree (account_id)"
+      }
+    },
+    "account_email_claims": {
+      "columns": {
+        "account_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "email": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(320)"
+        },
+        "expires_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "token_hash": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(64)"
+        }
+      },
+      "constraints": {
+        "ck_account_email_claims_email_is_lowercase": {
+          "definition": "CHECK (email::text = lower(email::text))",
+          "kind": "c"
+        },
+        "fk_account_email_claims_account_id_accounts": {
+          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_account_email_claims": {
+          "definition": "PRIMARY KEY (id)",
+          "kind": "p"
+        },
+        "uq_account_email_claims_account_id": {
+          "definition": "UNIQUE (account_id)",
+          "kind": "u"
+        },
+        "uq_account_email_claims_token_hash": {
+          "definition": "UNIQUE (token_hash)",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_account_email_claims_email": "CREATE INDEX ix_account_email_claims_email ON public.account_email_claims USING btree (email)",
+        "pk_account_email_claims": "CREATE UNIQUE INDEX pk_account_email_claims ON public.account_email_claims USING btree (id)",
+        "uq_account_email_claims_account_id": "CREATE UNIQUE INDEX uq_account_email_claims_account_id ON public.account_email_claims USING btree (account_id)",
+        "uq_account_email_claims_token_hash": "CREATE UNIQUE INDEX uq_account_email_claims_token_hash ON public.account_email_claims USING btree (token_hash)"
       }
     },
     "account_emails": {
@@ -571,6 +656,13 @@
           "nullable": false,
           "type": "timestamp with time zone"
         },
+        "diary_background": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "character varying(24)"
+        },
         "icon_id": {
           "default": null,
           "generated": null,
@@ -584,6 +676,13 @@
           "identity": null,
           "nullable": false,
           "type": "uuid"
+        },
+        "memory_world": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "character varying(24)"
         },
         "person_colours": {
           "default": null,
@@ -621,6 +720,13 @@
           "type": "character varying(24)"
         },
         "wir_design_palette": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "character varying(24)"
+        },
+        "wir_reel_style": {
           "default": null,
           "generated": null,
           "identity": null,
@@ -714,7 +820,7 @@
       },
       "constraints": {
         "ck_attachment_playback_grants_playback_parent_known": {
-          "definition": "CHECK (parent_type::text = ANY (ARRAY['MEMORY'::character varying, 'HEART_MOMENT'::character varying]::text[]))",
+          "definition": "CHECK (parent_type::text = ANY (ARRAY['MEMORY'::character varying, 'HEART_MOMENT'::character varying, 'MILESTONE'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_attachment_playback_grants_attachment_id_attachments": {
@@ -975,7 +1081,7 @@
           "kind": "c"
         },
         "fk_attachments_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_attachments_space_id_spaces": {
@@ -1321,7 +1427,7 @@
           "kind": "f"
         },
         "fk_chapter_heart_moments_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_chapter_heart_moments_heart_moment_id_heart_moments": {
@@ -1384,7 +1490,7 @@
           "kind": "f"
         },
         "fk_chapter_memories_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_chapter_memories_memory_id_memories": {
@@ -1447,7 +1553,7 @@
           "kind": "f"
         },
         "fk_chapter_milestones_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_chapter_milestones_milestone_id_milestones": {
@@ -1571,7 +1677,7 @@
           "kind": "c"
         },
         "fk_chapters_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_chapters_place_id_places": {
@@ -1710,7 +1816,7 @@
           "kind": "f"
         },
         "fk_collection_items_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "pk_collection_items": {
@@ -1891,7 +1997,7 @@
           "kind": "c"
         },
         "ck_collections_kind_is_known": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['GENERIC'::character varying, 'SHOPPING'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['GENERIC'::character varying, 'SHOPPING'::character varying, 'TODO'::character varying, 'PACKING'::character varying]::text[]))",
           "kind": "c"
         },
         "ck_collections_privacy_class": {
@@ -1903,7 +2009,7 @@
           "kind": "c"
         },
         "fk_collections_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_collections_space_id_spaces": {
@@ -2025,7 +2131,7 @@
           "kind": "c"
         },
         "fk_comments_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_comments_space_id_spaces": {
@@ -2132,6 +2238,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
         "payload": {
           "default": null,
           "generated": null,
@@ -2156,7 +2269,7 @@
       },
       "constraints": {
         "ck_context_tag_suggestions_context_tag_one_parent": {
-          "definition": "CHECK (((memory_id IS NOT NULL)::integer + (heart_moment_id IS NOT NULL)::integer) = 1)",
+          "definition": "CHECK (((memory_id IS NOT NULL)::integer + (heart_moment_id IS NOT NULL)::integer + (milestone_id IS NOT NULL)::integer) = 1)",
           "kind": "c"
         },
         "ck_context_tag_suggestions_context_tag_versions_valid": {
@@ -2169,6 +2282,10 @@
         },
         "fk_context_tag_suggestions_memory_id_space_id_memories": {
           "definition": "FOREIGN KEY (memory_id, space_id) REFERENCES memories(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_context_tag_suggestions_milestone_id_space_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
           "kind": "f"
         },
         "fk_context_tag_suggestions_space_id_spaces": {
@@ -2186,13 +2303,18 @@
         "uq_context_tag_memory": {
           "definition": "UNIQUE (memory_id)",
           "kind": "u"
+        },
+        "uq_context_tag_milestone": {
+          "definition": "UNIQUE (milestone_id)",
+          "kind": "u"
         }
       },
       "indexes": {
         "ix_context_tag_space_generated": "CREATE INDEX ix_context_tag_space_generated ON public.context_tag_suggestions USING btree (space_id, generated_at)",
         "pk_context_tag_suggestions": "CREATE UNIQUE INDEX pk_context_tag_suggestions ON public.context_tag_suggestions USING btree (id)",
         "uq_context_tag_heart_moment": "CREATE UNIQUE INDEX uq_context_tag_heart_moment ON public.context_tag_suggestions USING btree (heart_moment_id)",
-        "uq_context_tag_memory": "CREATE UNIQUE INDEX uq_context_tag_memory ON public.context_tag_suggestions USING btree (memory_id)"
+        "uq_context_tag_memory": "CREATE UNIQUE INDEX uq_context_tag_memory ON public.context_tag_suggestions USING btree (memory_id)",
+        "uq_context_tag_milestone": "CREATE UNIQUE INDEX uq_context_tag_milestone ON public.context_tag_suggestions USING btree (milestone_id)"
       }
     },
     "couple_games": {
@@ -2218,6 +2340,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "expired_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "game": {
           "default": null,
           "generated": null,
@@ -2232,12 +2361,26 @@
           "nullable": false,
           "type": "uuid"
         },
+        "last_move_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
         "payload": {
           "default": null,
           "generated": null,
           "identity": null,
           "nullable": false,
           "type": "jsonb"
+        },
+        "reminded_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
         },
         "space_id": {
           "default": null,
@@ -2289,6 +2432,10 @@
         },
         "ck_couple_games_ended_by_matches_status": {
           "definition": "CHECK ((status::text = 'ENDED'::text) = (ended_by IS NOT NULL))",
+          "kind": "c"
+        },
+        "ck_couple_games_expired_only_when_ended": {
+          "definition": "CHECK (expired_at IS NULL OR status::text = 'ENDED'::text)",
           "kind": "c"
         },
         "ck_couple_games_game_allowed": {
@@ -3357,6 +3504,102 @@
         "uq_entitlement_grants_source_reference": "CREATE UNIQUE INDEX uq_entitlement_grants_source_reference ON public.entitlement_grants USING btree (source_type, external_reference)"
       }
     },
+    "experience_prompt_gifts": {
+      "columns": {
+        "created_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "experience_kind": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(16)"
+        },
+        "gifted_on": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "date"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "question_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(64)"
+        },
+        "recipient_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "sender_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "ck_experience_prompt_gifts_kind_is_known": {
+          "definition": "CHECK (experience_kind::text = ANY (ARRAY['HAPPINESS'::character varying, 'TIME_TRAVEL'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_experience_prompt_gifts_sender_ne_recipient": {
+          "definition": "CHECK (sender_id <> recipient_id)",
+          "kind": "c"
+        },
+        "fk_experience_prompt_gifts_recipient_id_accounts": {
+          "definition": "FOREIGN KEY (recipient_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_experience_prompt_gifts_sender_id_accounts": {
+          "definition": "FOREIGN KEY (sender_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_experience_prompt_gifts_space_id_spaces": {
+          "definition": "FOREIGN KEY (space_id) REFERENCES spaces(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_experience_prompt_gifts": {
+          "definition": "PRIMARY KEY (space_id, sender_id)",
+          "kind": "p"
+        },
+        "uq_experience_prompt_gifts_id": {
+          "definition": "UNIQUE (id)",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_experience_prompt_gifts_recipient_id": "CREATE INDEX ix_experience_prompt_gifts_recipient_id ON public.experience_prompt_gifts USING btree (recipient_id)",
+        "ix_experience_prompt_gifts_sender_id": "CREATE INDEX ix_experience_prompt_gifts_sender_id ON public.experience_prompt_gifts USING btree (sender_id)",
+        "pk_experience_prompt_gifts": "CREATE UNIQUE INDEX pk_experience_prompt_gifts ON public.experience_prompt_gifts USING btree (space_id, sender_id)",
+        "uq_experience_prompt_gifts_id": "CREATE UNIQUE INDEX uq_experience_prompt_gifts_id ON public.experience_prompt_gifts USING btree (id)"
+      }
+    },
     "garden_bouquets": {
       "columns": {
         "closed_at": {
@@ -4230,7 +4473,7 @@
           "kind": "c"
         },
         "fk_gift_ideas_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_gift_ideas_space_id_spaces": {
@@ -4608,7 +4851,7 @@
           "kind": "c"
         },
         "fk_heart_moment_plans_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_heart_moment_plans_heart_moment_id_space_id_source_p_1240": {
@@ -4628,6 +4871,83 @@
         "ix_heart_moment_plans_plan_id": "CREATE INDEX ix_heart_moment_plans_plan_id ON public.heart_moment_plans USING btree (plan_id)",
         "ix_heart_moment_plans_space_id": "CREATE INDEX ix_heart_moment_plans_space_id ON public.heart_moment_plans USING btree (space_id)",
         "pk_heart_moment_plans": "CREATE UNIQUE INDEX pk_heart_moment_plans ON public.heart_moment_plans USING btree (heart_moment_id, plan_id)"
+      }
+    },
+    "heart_moment_wishes": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "heart_moment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "source_privacy_class": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(12)"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "wish_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "ck_heart_moment_wishes_privacy_class": {
+          "definition": "CHECK (source_privacy_class::text = ANY (ARRAY['SPACE_SHARED'::character varying, 'OWNER_ONLY'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_heart_moment_wishes_relation_source_is_shared": {
+          "definition": "CHECK (source_privacy_class::text = 'SPACE_SHARED'::text)",
+          "kind": "c"
+        },
+        "fk_heart_moment_wishes_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_heart_moment_wishes_heart_moment_id_space_id_source__3d29": {
+          "definition": "FOREIGN KEY (heart_moment_id, space_id, source_privacy_class) REFERENCES heart_moments(id, space_id, privacy_class) ON UPDATE CASCADE ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_heart_moment_wishes_wish_id_space_id_wishes": {
+          "definition": "FOREIGN KEY (wish_id, space_id) REFERENCES wishes(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_heart_moment_wishes": {
+          "definition": "PRIMARY KEY (heart_moment_id, wish_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_heart_moment_wishes_space_id": "CREATE INDEX ix_heart_moment_wishes_space_id ON public.heart_moment_wishes USING btree (space_id)",
+        "ix_heart_moment_wishes_wish_id": "CREATE INDEX ix_heart_moment_wishes_wish_id ON public.heart_moment_wishes USING btree (wish_id)",
+        "pk_heart_moment_wishes": "CREATE UNIQUE INDEX pk_heart_moment_wishes ON public.heart_moment_wishes USING btree (heart_moment_id, wish_id)"
       }
     },
     "heart_moments": {
@@ -4658,6 +4978,13 @@
           "generated": null,
           "identity": null,
           "nullable": false,
+          "type": "date"
+        },
+        "happened_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
           "type": "date"
         },
         "id": {
@@ -4715,6 +5042,10 @@
           "definition": "CHECK (crypto_version >= 0)",
           "kind": "c"
         },
+        "ck_heart_moments_heart_moment_period_valid": {
+          "definition": "CHECK (happened_until IS NULL OR happened_until >= happened_on)",
+          "kind": "c"
+        },
         "ck_heart_moments_privacy_class": {
           "definition": "CHECK (privacy_class::text = ANY (ARRAY['SPACE_SHARED'::character varying, 'OWNER_ONLY'::character varying]::text[]))",
           "kind": "c"
@@ -4728,7 +5059,7 @@
           "kind": "f"
         },
         "fk_heart_moments_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_heart_moments_space_id_spaces": {
@@ -4891,7 +5222,7 @@
           "kind": "c"
         },
         "fk_important_dates_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_important_dates_related_person": {
@@ -4969,7 +5300,7 @@
       },
       "constraints": {
         "ck_instance_administration_action_events_action_valid": {
-          "definition": "CHECK (action::text = ANY (ARRAY['account_suspended'::character varying, 'account_unsuspended'::character varying, 'account_sessions_revoked'::character varying, 'account_email_verified'::character varying, 'account_recovery_email_requested'::character varying, 'account_recovery_issued'::character varying, 'space_entitlement_granted'::character varying, 'space_entitlement_revoked'::character varying, 'account_deletion_requested'::character varying, 'account_deletion_completed'::character varying, 'account_deletion_failed'::character varying, 'space_configuration_manager_reconciled'::character varying, 'support_report.state_set'::character varying, 'support_report.reply_sent'::character varying, 'support_report.ticket_created'::character varying, 'support_report.ticket_cleared'::character varying, 'support_report.archived'::character varying, 'support_report.unarchived'::character varying, 'support_report.deleted'::character varying]::text[]))",
+          "definition": "CHECK (action::text = ANY (ARRAY['account_suspended'::character varying, 'account_unsuspended'::character varying, 'account_sessions_revoked'::character varying, 'account_email_verified'::character varying, 'account_recovery_email_requested'::character varying, 'account_recovery_issued'::character varying, 'space_entitlement_granted'::character varying, 'space_entitlement_revoked'::character varying, 'space_configuration_manager_reconciled'::character varying, 'account_deletion_requested'::character varying, 'account_deletion_completed'::character varying, 'account_deletion_failed'::character varying, 'support_report.state_set'::character varying, 'support_report.reply_sent'::character varying, 'support_report.ticket_created'::character varying, 'support_report.ticket_cleared'::character varying, 'support_report.archived'::character varying, 'support_report.unarchived'::character varying, 'support_report.deleted'::character varying, 'space_storage_quota_set'::character varying, 'space_storage_quota_cleared'::character varying, 'space_file_viewed'::character varying, 'failed_jobs_seen'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_instance_administration_action_events_actor_id_accounts": {
@@ -5043,7 +5374,7 @@
       },
       "constraints": {
         "ck_instance_administration_events_setting_valid": {
-          "definition": "CHECK (setting::text = ANY (ARRAY['registration_enabled'::character varying, 'maintenance_mode'::character varying]::text[]))",
+          "definition": "CHECK (setting::text = ANY (ARRAY['registration_enabled'::character varying, 'maintenance_mode'::character varying, 'monitoring_alerts_enabled'::character varying, 'monitoring_push_enabled'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_instance_administration_events_actor_id_accounts": {
@@ -5069,8 +5400,29 @@
           "nullable": false,
           "type": "timestamp with time zone"
         },
+        "failed_jobs_seen_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "maintenance_mode": {
           "default": "false",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "boolean"
+        },
+        "monitoring_alerts_enabled": {
+          "default": "true",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "boolean"
+        },
+        "monitoring_push_enabled": {
+          "default": "true",
           "generated": null,
           "identity": null,
           "nullable": false,
@@ -5184,6 +5536,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "code_token_hash": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "character varying(64)"
+        },
         "created_at": {
           "default": "now()",
           "generated": null,
@@ -5258,6 +5617,10 @@
           "definition": "PRIMARY KEY (id)",
           "kind": "p"
         },
+        "uq_invitations_code_token_hash": {
+          "definition": "UNIQUE (code_token_hash)",
+          "kind": "u"
+        },
         "uq_invitations_token_hash": {
           "definition": "UNIQUE (token_hash)",
           "kind": "u"
@@ -5266,6 +5629,7 @@
       "indexes": {
         "ix_invitations_space_id": "CREATE INDEX ix_invitations_space_id ON public.invitations USING btree (space_id)",
         "pk_invitations": "CREATE UNIQUE INDEX pk_invitations ON public.invitations USING btree (id)",
+        "uq_invitations_code_token_hash": "CREATE UNIQUE INDEX uq_invitations_code_token_hash ON public.invitations USING btree (code_token_hash)",
         "uq_invitations_token_hash": "CREATE UNIQUE INDEX uq_invitations_token_hash ON public.invitations USING btree (token_hash)"
       }
     },
@@ -5523,7 +5887,7 @@
           "kind": "c"
         },
         "fk_memberships_account_id_accounts": {
-          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_memberships_space_id_spaces": {
@@ -5665,7 +6029,7 @@
           "kind": "f"
         },
         "fk_memories_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_memories_space_id_spaces": {
@@ -5879,7 +6243,7 @@
       },
       "constraints": {
         "fk_memory_plans_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_memory_plans_memory_id_space_id_memories": {
@@ -5941,7 +6305,7 @@
       },
       "constraints": {
         "fk_memory_wishes_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_memory_wishes_memory_id_space_id_memories": {
@@ -5961,6 +6325,66 @@
         "ix_memory_wishes_space_id": "CREATE INDEX ix_memory_wishes_space_id ON public.memory_wishes USING btree (space_id)",
         "ix_memory_wishes_wish_id": "CREATE INDEX ix_memory_wishes_wish_id ON public.memory_wishes USING btree (wish_id)",
         "pk_memory_wishes": "CREATE UNIQUE INDEX pk_memory_wishes ON public.memory_wishes USING btree (memory_id, wish_id)"
+      }
+    },
+    "milestone_attachments": {
+      "columns": {
+        "attachment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "position": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        }
+      },
+      "constraints": {
+        "fk_milestone_attachments_attachment_id_attachments": {
+          "definition": "FOREIGN KEY (attachment_id) REFERENCES attachments(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_milestone_attachments_milestone_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id) REFERENCES milestones(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_milestone_attachments": {
+          "definition": "PRIMARY KEY (id)",
+          "kind": "p"
+        },
+        "uq_milestone_attachments_attachment": {
+          "definition": "UNIQUE (attachment_id)",
+          "kind": "u"
+        },
+        "uq_milestone_attachments_position": {
+          "definition": "UNIQUE (milestone_id, \"position\")",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_milestone_attachments_milestone_id": "CREATE INDEX ix_milestone_attachments_milestone_id ON public.milestone_attachments USING btree (milestone_id)",
+        "pk_milestone_attachments": "CREATE UNIQUE INDEX pk_milestone_attachments ON public.milestone_attachments USING btree (id)",
+        "uq_milestone_attachments_attachment": "CREATE UNIQUE INDEX uq_milestone_attachments_attachment ON public.milestone_attachments USING btree (attachment_id)",
+        "uq_milestone_attachments_position": "CREATE UNIQUE INDEX uq_milestone_attachments_position ON public.milestone_attachments USING btree (milestone_id, \"position\")"
       }
     },
     "milestone_plans": {
@@ -6003,7 +6427,7 @@
       },
       "constraints": {
         "fk_milestone_plans_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_milestone_plans_milestone_id_space_id_milestones": {
@@ -6023,6 +6447,68 @@
         "ix_milestone_plans_plan_id": "CREATE INDEX ix_milestone_plans_plan_id ON public.milestone_plans USING btree (plan_id)",
         "ix_milestone_plans_space_id": "CREATE INDEX ix_milestone_plans_space_id ON public.milestone_plans USING btree (space_id)",
         "pk_milestone_plans": "CREATE UNIQUE INDEX pk_milestone_plans ON public.milestone_plans USING btree (milestone_id, plan_id)"
+      }
+    },
+    "milestone_wishes": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "wish_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_milestone_wishes_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_milestone_wishes_milestone_id_space_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_milestone_wishes_wish_id_space_id_wishes": {
+          "definition": "FOREIGN KEY (wish_id, space_id) REFERENCES wishes(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_milestone_wishes": {
+          "definition": "PRIMARY KEY (milestone_id, wish_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_milestone_wishes_space_id": "CREATE INDEX ix_milestone_wishes_space_id ON public.milestone_wishes USING btree (space_id)",
+        "ix_milestone_wishes_wish_id": "CREATE INDEX ix_milestone_wishes_wish_id ON public.milestone_wishes USING btree (wish_id)",
+        "pk_milestone_wishes": "CREATE UNIQUE INDEX pk_milestone_wishes ON public.milestone_wishes USING btree (milestone_id, wish_id)"
       }
     },
     "milestones": {
@@ -6046,6 +6532,13 @@
           "generated": null,
           "identity": null,
           "nullable": false,
+          "type": "date"
+        },
+        "happened_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
           "type": "date"
         },
         "id": {
@@ -6103,6 +6596,10 @@
           "definition": "CHECK (crypto_version >= 0)",
           "kind": "c"
         },
+        "ck_milestones_milestone_period_valid": {
+          "definition": "CHECK (happened_until IS NULL OR happened_until >= happened_on)",
+          "kind": "c"
+        },
         "ck_milestones_privacy_class": {
           "definition": "CHECK (privacy_class::text = ANY (ARRAY['SPACE_SHARED'::character varying, 'OWNER_ONLY'::character varying]::text[]))",
           "kind": "c"
@@ -6112,7 +6609,7 @@
           "kind": "c"
         },
         "fk_milestones_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_milestones_space_id_spaces": {
@@ -6135,6 +6632,47 @@
         "ix_milestones_space_id_happened_on": "CREATE INDEX ix_milestones_space_id_happened_on ON public.milestones USING btree (space_id, happened_on)",
         "pk_milestones": "CREATE UNIQUE INDEX pk_milestones ON public.milestones USING btree (id)",
         "uq_milestones_id_space_id": "CREATE UNIQUE INDEX uq_milestones_id_space_id ON public.milestones USING btree (id, space_id)"
+      }
+    },
+    "monitoring_alert_states": {
+      "columns": {
+        "active_since": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "code": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(64)"
+        },
+        "high_water_mark": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "last_sent_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "pk_monitoring_alert_states": {
+          "definition": "PRIMARY KEY (code)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "pk_monitoring_alert_states": "CREATE UNIQUE INDEX pk_monitoring_alert_states ON public.monitoring_alert_states USING btree (code)"
       }
     },
     "notification_preferences": {
@@ -6195,7 +6733,7 @@
           "kind": "c"
         },
         "ck_notification_preferences_notif_pref_kind_allowed": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying, 'COUPLE_GAME_EXPIRING'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_notification_preferences_account_id_accounts": {
@@ -6232,6 +6770,13 @@
           "nullable": false,
           "type": "timestamp with time zone"
         },
+        "dismissed_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "expires_at": {
           "default": null,
           "generated": null,
@@ -6260,6 +6805,13 @@
           "nullable": false,
           "type": "character varying(64)"
         },
+        "operator_topic": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "character varying(32)"
+        },
         "read_at": {
           "default": null,
           "generated": null,
@@ -6285,7 +6837,7 @@
           "default": null,
           "generated": null,
           "identity": null,
-          "nullable": false,
+          "nullable": true,
           "type": "uuid"
         },
         "target_id": {
@@ -6305,7 +6857,19 @@
       },
       "constraints": {
         "ck_notifications_notification_kind_allowed": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying, 'COUPLE_GAME_EXPIRING'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_notifications_notification_operator_topic_allowed": {
+          "definition": "CHECK (operator_topic IS NULL OR (operator_topic::text = ANY (ARRAY['failed_jobs'::character varying, 'space_quota_pressure'::character varying, 'disk_pressure'::character varying, 'delivery_failures'::character varying, 'backup_not_configured'::character varying, 'support_reports'::character varying]::text[])))",
+          "kind": "c"
+        },
+        "ck_notifications_notification_operator_topic_matches_kind": {
+          "definition": "CHECK ((operator_topic IS NULL) = (kind::text <> 'OPERATOR_ALERT'::text))",
+          "kind": "c"
+        },
+        "ck_notifications_notification_space_matches_kind": {
+          "definition": "CHECK ((space_id IS NULL) = (kind::text = 'OPERATOR_ALERT'::text))",
           "kind": "c"
         },
         "ck_notifications_notification_target_reference_complete": {
@@ -6338,6 +6902,8 @@
         }
       },
       "indexes": {
+        "ix_notifications_couple_created_at": "CREATE INDEX ix_notifications_couple_created_at ON public.notifications USING btree (created_at) WHERE (space_id IS NOT NULL)",
+        "ix_notifications_operator_expires_at": "CREATE INDEX ix_notifications_operator_expires_at ON public.notifications USING btree (expires_at) WHERE (space_id IS NULL)",
         "ix_notifications_recipient_space_created_id": "CREATE INDEX ix_notifications_recipient_space_created_id ON public.notifications USING btree (recipient_account_id, space_id, created_at, id)",
         "ix_notifications_recipient_space_unread": "CREATE INDEX ix_notifications_recipient_space_unread ON public.notifications USING btree (recipient_account_id, space_id, created_at) WHERE (read_at IS NULL)",
         "pk_notifications": "CREATE UNIQUE INDEX pk_notifications ON public.notifications USING btree (id)",
@@ -6743,6 +7309,103 @@
         "pk_once_receptions": "CREATE UNIQUE INDEX pk_once_receptions ON public.once_receptions USING btree (space_id, account_id)"
       }
     },
+    "operational_metric_hours": {
+      "columns": {
+        "active_spaces": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        },
+        "disk_total_bytes": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "bigint"
+        },
+        "disk_used_bytes": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "bigint"
+        },
+        "failed_emails": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        },
+        "failed_jobs": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        },
+        "failed_pushes": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        },
+        "hour": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "new_accounts": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        },
+        "p95_ms": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "integer"
+        },
+        "requests": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        },
+        "server_errors": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        },
+        "stored_bytes": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "bigint"
+        }
+      },
+      "constraints": {
+        "pk_operational_metric_hours": {
+          "definition": "PRIMARY KEY (hour)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "pk_operational_metric_hours": "CREATE UNIQUE INDEX pk_operational_metric_hours ON public.operational_metric_hours USING btree (hour)"
+      }
+    },
     "outbox_events": {
       "columns": {
         "actor_id": {
@@ -6903,6 +7566,20 @@
           "nullable": false,
           "type": "boolean"
         },
+        "lead_open_since": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "lead_session_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
         "level": {
           "default": null,
           "generated": null,
@@ -6978,6 +7655,10 @@
           "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
           "kind": "f"
         },
+        "fk_partner_location_consents_lead_session_id_device_sessions": {
+          "definition": "FOREIGN KEY (lead_session_id) REFERENCES device_sessions(id) ON DELETE SET NULL",
+          "kind": "f"
+        },
         "fk_partner_location_consents_recipient_account_id_accounts": {
           "definition": "FOREIGN KEY (recipient_account_id) REFERENCES accounts(id) ON DELETE CASCADE",
           "kind": "f"
@@ -6996,6 +7677,7 @@
         }
       },
       "indexes": {
+        "ix_partner_location_consents_lead_session_id": "CREATE INDEX ix_partner_location_consents_lead_session_id ON public.partner_location_consents USING btree (lead_session_id)",
         "ix_partner_location_due": "CREATE INDEX ix_partner_location_due ON public.partner_location_consents USING btree (next_review_at, id) WHERE (((level)::text <> 'OFF'::text) AND (suspended_at IS NULL))",
         "pk_partner_location_consents": "CREATE UNIQUE INDEX pk_partner_location_consents ON public.partner_location_consents USING btree (id)",
         "uq_partner_location_consents_space_account": "CREATE UNIQUE INDEX uq_partner_location_consents_space_account ON public.partner_location_consents USING btree (space_id, account_id)"
@@ -7092,11 +7774,11 @@
           "kind": "c"
         },
         "fk_partner_nicknames_account_id_accounts": {
-          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_partner_nicknames_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_partner_nicknames_space_id_spaces": {
@@ -7173,7 +7855,7 @@
           "kind": "c"
         },
         "fk_partner_profiles_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_partner_profiles_space_id_spaces": {
@@ -7193,6 +7875,207 @@
         "ix_partner_profiles_space_id": "CREATE INDEX ix_partner_profiles_space_id ON public.partner_profiles USING btree (space_id)",
         "pk_partner_profiles": "CREATE UNIQUE INDEX pk_partner_profiles ON public.partner_profiles USING btree (id)",
         "uq_partner_profiles_space_id_owner_id": "CREATE UNIQUE INDEX uq_partner_profiles_space_id_owner_id ON public.partner_profiles USING btree (space_id, owner_id)"
+      }
+    },
+    "person_heart_moments": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "heart_moment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "person_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "target_privacy_class": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(12)"
+        }
+      },
+      "constraints": {
+        "ck_person_heart_moments_privacy_class": {
+          "definition": "CHECK (target_privacy_class::text = ANY (ARRAY['SPACE_SHARED'::character varying, 'OWNER_ONLY'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_person_heart_moments_relation_target_is_shared": {
+          "definition": "CHECK (target_privacy_class::text = 'SPACE_SHARED'::text)",
+          "kind": "c"
+        },
+        "fk_person_heart_moments_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_person_heart_moments_heart_moment_id_heart_moments": {
+          "definition": "FOREIGN KEY (heart_moment_id, space_id, target_privacy_class) REFERENCES heart_moments(id, space_id, privacy_class) ON UPDATE CASCADE ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_person_heart_moments_person_id_related_persons": {
+          "definition": "FOREIGN KEY (person_id, space_id) REFERENCES related_persons(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_person_heart_moments": {
+          "definition": "PRIMARY KEY (person_id, heart_moment_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_person_heart_moments_heart_moment_id": "CREATE INDEX ix_person_heart_moments_heart_moment_id ON public.person_heart_moments USING btree (heart_moment_id)",
+        "ix_person_heart_moments_space_id": "CREATE INDEX ix_person_heart_moments_space_id ON public.person_heart_moments USING btree (space_id)",
+        "pk_person_heart_moments": "CREATE UNIQUE INDEX pk_person_heart_moments ON public.person_heart_moments USING btree (person_id, heart_moment_id)"
+      }
+    },
+    "person_memories": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "memory_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "person_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_person_memories_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_person_memories_memory_id_memories": {
+          "definition": "FOREIGN KEY (memory_id, space_id) REFERENCES memories(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_person_memories_person_id_related_persons": {
+          "definition": "FOREIGN KEY (person_id, space_id) REFERENCES related_persons(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_person_memories": {
+          "definition": "PRIMARY KEY (person_id, memory_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_person_memories_memory_id": "CREATE INDEX ix_person_memories_memory_id ON public.person_memories USING btree (memory_id)",
+        "ix_person_memories_space_id": "CREATE INDEX ix_person_memories_space_id ON public.person_memories USING btree (space_id)",
+        "pk_person_memories": "CREATE UNIQUE INDEX pk_person_memories ON public.person_memories USING btree (person_id, memory_id)"
+      }
+    },
+    "person_milestones": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "person_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_person_milestones_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_person_milestones_milestone_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_person_milestones_person_id_related_persons": {
+          "definition": "FOREIGN KEY (person_id, space_id) REFERENCES related_persons(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_person_milestones": {
+          "definition": "PRIMARY KEY (person_id, milestone_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_person_milestones_milestone_id": "CREATE INDEX ix_person_milestones_milestone_id ON public.person_milestones USING btree (milestone_id)",
+        "ix_person_milestones_space_id": "CREATE INDEX ix_person_milestones_space_id ON public.person_milestones USING btree (space_id)",
+        "pk_person_milestones": "CREATE UNIQUE INDEX pk_person_milestones ON public.person_milestones USING btree (person_id, milestone_id)"
       }
     },
     "personal_settings": {
@@ -7707,7 +8590,7 @@
           "kind": "c"
         },
         "fk_place_heart_moments_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_place_heart_moments_heart_moment_id_heart_moments": {
@@ -7777,7 +8660,7 @@
       },
       "constraints": {
         "fk_place_memories_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_place_memories_memory_id_memories": {
@@ -7823,6 +8706,13 @@
           "nullable": false,
           "type": "uuid"
         },
+        "photo_generated": {
+          "default": "false",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "boolean"
+        },
         "place_id": {
           "default": null,
           "generated": null,
@@ -7840,7 +8730,7 @@
       },
       "constraints": {
         "fk_place_milestones_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_place_milestones_milestone_id_milestones": {
@@ -7983,7 +8873,7 @@
           "kind": "c"
         },
         "fk_places_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_places_space_id_spaces": {
@@ -8237,7 +9127,7 @@
           "kind": "f"
         },
         "fk_plan_collections_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_plan_collections_plan_id_space_id_plans": {
@@ -8343,7 +9233,7 @@
       },
       "constraints": {
         "fk_plan_notes_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_plan_notes_note_id_space_id_shared_notes": {
@@ -8416,6 +9306,34 @@
           "nullable": true,
           "type": "date"
         },
+        "former_planned_end": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "former_planned_on": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "date"
+        },
+        "former_planned_start": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "former_planned_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "date"
+        },
         "id": {
           "default": null,
           "generated": null,
@@ -8479,6 +9397,13 @@
           "nullable": false,
           "type": "character varying(12)"
         },
+        "resting_since": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "source_wish_id": {
           "default": null,
           "generated": null,
@@ -8532,6 +9457,14 @@
           "definition": "CHECK (discreet_title_mode::text = ANY (ARRAY['PREVIEW'::character varying, 'ORIGINAL'::character varying]::text[]))",
           "kind": "c"
         },
+        "ck_plans_former_schedule_is_valid": {
+          "definition": "CHECK ((former_planned_on IS NULL OR former_planned_start IS NULL) AND (former_planned_until IS NULL OR former_planned_on IS NOT NULL AND former_planned_until >= former_planned_on) AND (former_planned_end IS NULL OR former_planned_start IS NOT NULL AND former_planned_end >= former_planned_start))",
+          "kind": "c"
+        },
+        "ck_plans_former_schedule_only_resting": {
+          "definition": "CHECK (resting_since IS NOT NULL OR former_planned_on IS NULL AND former_planned_until IS NULL AND former_planned_start IS NULL AND former_planned_end IS NULL)",
+          "kind": "c"
+        },
         "ck_plans_idea_has_no_schedule": {
           "definition": "CHECK (status::text <> 'IDEA'::text OR planned_on IS NULL AND planned_start IS NULL AND planned_end IS NULL)",
           "kind": "c"
@@ -8564,6 +9497,10 @@
           "definition": "CHECK (privacy_class::text = 'SPACE_SHARED'::text)",
           "kind": "c"
         },
+        "ck_plans_resting_is_idea_with_wish": {
+          "definition": "CHECK (resting_since IS NULL OR status::text = 'IDEA'::text AND source_wish_id IS NOT NULL AND experienced_on IS NULL)",
+          "kind": "c"
+        },
         "ck_plans_schedule_has_single_start": {
           "definition": "CHECK (planned_on IS NULL OR planned_start IS NULL)",
           "kind": "c"
@@ -8573,7 +9510,7 @@
           "kind": "f"
         },
         "fk_plans_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_plans_place_id_places": {
@@ -9004,7 +9941,7 @@
           "kind": "c"
         },
         "fk_private_collections_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_private_collections_space_id_spaces": {
@@ -9110,7 +10047,7 @@
           "kind": "c"
         },
         "fk_private_notes_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_private_notes_space_id_spaces": {
@@ -9263,11 +10200,11 @@
           "kind": "c"
         },
         "fk_profile_preferences_account_id_accounts": {
-          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_profile_preferences_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_profile_preferences_profile_id_partner_profiles": {
@@ -9597,7 +10534,7 @@
       },
       "constraints": {
         "ck_push_preview_secrets_preview_protocol_version_valid": {
-          "definition": "CHECK (preview_version = ANY (ARRAY[1, 2, 3]))",
+          "definition": "CHECK (preview_version = ANY (ARRAY[1, 2, 3, 4, 5]))",
           "kind": "c"
         },
         "ck_push_preview_secrets_preview_secret_crypto_valid": {
@@ -10036,7 +10973,7 @@
           "kind": "f"
         },
         "fk_recap_reflections_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_recap_reflections_space_id_spaces": {
@@ -10519,7 +11456,7 @@
           "kind": "f"
         },
         "fk_related_persons_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_related_persons_space_id_spaces": {
@@ -10534,6 +11471,10 @@
           "definition": "UNIQUE (avatar_attachment_id)",
           "kind": "u"
         },
+        "uq_related_persons_id_space_id": {
+          "definition": "UNIQUE (id, space_id)",
+          "kind": "u"
+        },
         "uq_related_persons_person_link": {
           "definition": "UNIQUE (id, space_id, privacy_class)",
           "kind": "u"
@@ -10543,6 +11484,7 @@
         "ix_related_persons_space_id": "CREATE INDEX ix_related_persons_space_id ON public.related_persons USING btree (space_id)",
         "pk_related_persons": "CREATE UNIQUE INDEX pk_related_persons ON public.related_persons USING btree (id)",
         "uq_related_persons_avatar_attachment": "CREATE UNIQUE INDEX uq_related_persons_avatar_attachment ON public.related_persons USING btree (avatar_attachment_id)",
+        "uq_related_persons_id_space_id": "CREATE UNIQUE INDEX uq_related_persons_id_space_id ON public.related_persons USING btree (id, space_id)",
         "uq_related_persons_person_link": "CREATE UNIQUE INDEX uq_related_persons_person_link ON public.related_persons USING btree (id, space_id, privacy_class)"
       }
     },
@@ -10951,7 +11893,7 @@
           "kind": "c"
         },
         "fk_reminders_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_reminders_space_id_spaces": {
@@ -10978,6 +11920,47 @@
         "pk_reminders": "CREATE UNIQUE INDEX pk_reminders ON public.reminders USING btree (id)",
         "uq_reminders_generated_identity": "CREATE UNIQUE INDEX uq_reminders_generated_identity ON public.reminders USING btree (space_id, source_type, source_id, rule_key)",
         "uq_reminders_id_space_id": "CREATE UNIQUE INDEX uq_reminders_id_space_id ON public.reminders USING btree (id, space_id)"
+      }
+    },
+    "request_metric_minutes": {
+      "columns": {
+        "latency_buckets": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "jsonb"
+        },
+        "minute": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "requests": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        },
+        "server_errors": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        }
+      },
+      "constraints": {
+        "pk_request_metric_minutes": {
+          "definition": "PRIMARY KEY (minute)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "pk_request_metric_minutes": "CREATE UNIQUE INDEX pk_request_metric_minutes ON public.request_metric_minutes USING btree (minute)"
       }
     },
     "rule_preferences": {
@@ -11079,6 +12062,13 @@
           "nullable": false,
           "type": "smallint"
         },
+        "deleted_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "edited_at": {
           "default": "now()",
           "generated": null,
@@ -11175,7 +12165,7 @@
           "kind": "f"
         },
         "fk_shared_notes_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_shared_notes_space_id_spaces": {
@@ -11192,6 +12182,7 @@
         }
       },
       "indexes": {
+        "ix_shared_notes_deleted_at": "CREATE INDEX ix_shared_notes_deleted_at ON public.shared_notes USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)",
         "ix_shared_notes_edited_by": "CREATE INDEX ix_shared_notes_edited_by ON public.shared_notes USING btree (edited_by)",
         "ix_shared_notes_owner_id": "CREATE INDEX ix_shared_notes_owner_id ON public.shared_notes USING btree (owner_id)",
         "ix_shared_notes_space_id": "CREATE INDEX ix_shared_notes_space_id ON public.shared_notes USING btree (space_id)",
@@ -11413,6 +12404,97 @@
         "uq_space_calendar_targets_space_id": "CREATE UNIQUE INDEX uq_space_calendar_targets_space_id ON public.space_calendar_targets USING btree (space_id)"
       }
     },
+    "space_configuration_suggestions": {
+      "columns": {
+        "created_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "expires_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "feature": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(32)"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "status": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(16)"
+        },
+        "suggested_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "value": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(16)"
+        }
+      },
+      "constraints": {
+        "ck_space_configuration_suggestions_status_is_known": {
+          "definition": "CHECK (status::text = ANY (ARRAY['OPEN'::character varying, 'ACCEPTED'::character varying, 'DECLINED'::character varying, 'DIFFERENTLY'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_space_configuration_suggestions_value_fits_feature": {
+          "definition": "CHECK (feature::text = 'VISIBILITY'::text AND (value::text = ANY (ARRAY['IMMEDIATE'::character varying, 'MUTUAL_REVEAL'::character varying]::text[])) OR (feature::text = ANY (ARRAY['SUPPORT_GESTURES'::character varying, 'SHARED_ACHIEVEMENTS'::character varying, 'VIBE_CHECK'::character varying, 'ENERGY_CHECK_IN'::character varying]::text[])) AND (value::text = ANY (ARRAY['ON'::character varying, 'OFF'::character varying]::text[])))",
+          "kind": "c"
+        },
+        "fk_space_configuration_suggestions_space_id_spaces": {
+          "definition": "FOREIGN KEY (space_id) REFERENCES spaces(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_space_configuration_suggestions_suggested_by_accounts": {
+          "definition": "FOREIGN KEY (suggested_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_space_configuration_suggestions": {
+          "definition": "PRIMARY KEY (space_id)",
+          "kind": "p"
+        },
+        "uq_space_configuration_suggestions_id": {
+          "definition": "UNIQUE (id)",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_space_configuration_suggestions_suggested_by": "CREATE INDEX ix_space_configuration_suggestions_suggested_by ON public.space_configuration_suggestions USING btree (suggested_by)",
+        "pk_space_configuration_suggestions": "CREATE UNIQUE INDEX pk_space_configuration_suggestions ON public.space_configuration_suggestions USING btree (space_id)",
+        "uq_space_configuration_suggestions_id": "CREATE UNIQUE INDEX uq_space_configuration_suggestions_id ON public.space_configuration_suggestions USING btree (id)"
+      }
+    },
     "space_configurations": {
       "columns": {
         "created_at": {
@@ -11541,6 +12623,68 @@
         "uq_space_configurations_space_id": "CREATE UNIQUE INDEX uq_space_configurations_space_id ON public.space_configurations USING btree (space_id)"
       }
     },
+    "space_deletion_proposals": {
+      "columns": {
+        "created_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "expires_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "proposed_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_space_deletion_proposals_proposed_by_accounts": {
+          "definition": "FOREIGN KEY (proposed_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_space_deletion_proposals_space_id_spaces": {
+          "definition": "FOREIGN KEY (space_id) REFERENCES spaces(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_space_deletion_proposals": {
+          "definition": "PRIMARY KEY (space_id)",
+          "kind": "p"
+        },
+        "uq_space_deletion_proposals_id": {
+          "definition": "UNIQUE (id)",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_space_deletion_proposals_proposed_by": "CREATE INDEX ix_space_deletion_proposals_proposed_by ON public.space_deletion_proposals USING btree (proposed_by)",
+        "pk_space_deletion_proposals": "CREATE UNIQUE INDEX pk_space_deletion_proposals ON public.space_deletion_proposals USING btree (space_id)",
+        "uq_space_deletion_proposals_id": "CREATE UNIQUE INDEX uq_space_deletion_proposals_id ON public.space_deletion_proposals USING btree (id)"
+      }
+    },
     "space_presence": {
       "columns": {
         "account_id": {
@@ -11663,6 +12807,66 @@
       "indexes": {
         "pk_space_profiles": "CREATE UNIQUE INDEX pk_space_profiles ON public.space_profiles USING btree (id)",
         "uq_space_profiles_space_id": "CREATE UNIQUE INDEX uq_space_profiles_space_id ON public.space_profiles USING btree (space_id)"
+      }
+    },
+    "space_storage_quota_overrides": {
+      "columns": {
+        "effective_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "quota_bytes": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "bigint"
+        },
+        "set_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "set_by_account_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "ck_space_storage_quota_overrides_quota_positive": {
+          "definition": "CHECK (quota_bytes > 0)",
+          "kind": "c"
+        },
+        "fk_space_storage_quota_overrides_set_by_account_id_accounts": {
+          "definition": "FOREIGN KEY (set_by_account_id) REFERENCES accounts(id) ON DELETE SET NULL",
+          "kind": "f"
+        },
+        "fk_space_storage_quota_overrides_space_id_spaces": {
+          "definition": "FOREIGN KEY (space_id) REFERENCES spaces(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_space_storage_quota_overrides": {
+          "definition": "PRIMARY KEY (space_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "pk_space_storage_quota_overrides": "CREATE UNIQUE INDEX pk_space_storage_quota_overrides ON public.space_storage_quota_overrides USING btree (space_id)"
       }
     },
     "spaces": {
@@ -12195,7 +13399,7 @@
       },
       "constraints": {
         "ck_terms_acceptances_origin_is_known": {
-          "definition": "CHECK (origin::text = ANY (ARRAY['signup_request'::character varying, 'signup_redemption'::character varying, 'oidc_signup'::character varying]::text[]))",
+          "definition": "CHECK (origin::text = ANY (ARRAY['signup_request'::character varying, 'signup_redemption'::character varying, 'oidc_signup'::character varying, 'invitation_join'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_terms_acceptances_account_id_accounts": {
@@ -12637,6 +13841,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
         "mime_type": {
           "default": null,
           "generated": null,
@@ -12693,7 +13904,7 @@
           "kind": "c"
         },
         "ck_transfer_skipped_videos_one_parent": {
-          "definition": "CHECK ((memory_id IS NULL) <> (heart_moment_id IS NULL))",
+          "definition": "CHECK (num_nonnulls(memory_id, heart_moment_id, milestone_id) = 1)",
           "kind": "c"
         },
         "ck_transfer_skipped_videos_position_is_non_negative": {
@@ -12720,6 +13931,10 @@
           "definition": "FOREIGN KEY (memory_id) REFERENCES memories(id) ON DELETE CASCADE",
           "kind": "f"
         },
+        "fk_transfer_skipped_videos_milestone_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id) REFERENCES milestones(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
         "fk_transfer_skipped_videos_owner_id_accounts": {
           "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
           "kind": "f"
@@ -12739,7 +13954,8 @@
         "ix_transfer_skipped_videos_space": "CREATE INDEX ix_transfer_skipped_videos_space ON public.transfer_skipped_videos USING btree (space_id, source_attachment_id)",
         "pk_transfer_skipped_videos": "CREATE UNIQUE INDEX pk_transfer_skipped_videos ON public.transfer_skipped_videos USING btree (id)",
         "uq_transfer_skipped_videos_heart_moment_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_heart_moment_source ON public.transfer_skipped_videos USING btree (heart_moment_id, source_attachment_id) WHERE (heart_moment_id IS NOT NULL)",
-        "uq_transfer_skipped_videos_memory_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_memory_source ON public.transfer_skipped_videos USING btree (memory_id, source_attachment_id) WHERE (memory_id IS NOT NULL)"
+        "uq_transfer_skipped_videos_memory_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_memory_source ON public.transfer_skipped_videos USING btree (memory_id, source_attachment_id) WHERE (memory_id IS NOT NULL)",
+        "uq_transfer_skipped_videos_milestone_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_milestone_source ON public.transfer_skipped_videos USING btree (milestone_id, source_attachment_id) WHERE (milestone_id IS NOT NULL)"
       }
     },
     "webauthn_challenges": {
@@ -13007,11 +14223,11 @@
           "kind": "f"
         },
         "fk_wish_date_proposals_proposed_by_accounts": {
-          "definition": "FOREIGN KEY (proposed_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (proposed_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wish_date_proposals_recipient_id_accounts": {
-          "definition": "FOREIGN KEY (recipient_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (recipient_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wish_date_proposals_wish_id_space_id_wishes": {
@@ -13331,7 +14547,7 @@
           "kind": "c"
         },
         "fk_wish_selection_rounds_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wish_selection_rounds_space_id_spaces": {
@@ -13438,7 +14654,7 @@
           "kind": "c"
         },
         "fk_wish_selections_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wish_selections_round_id_space_id_wish_selection_rounds": {
@@ -13584,7 +14800,7 @@
           "kind": "f"
         },
         "fk_wishes_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wishes_space_id_spaces": {
@@ -13609,6 +14825,58 @@
         "ix_wishes_space_id_status": "CREATE INDEX ix_wishes_space_id_status ON public.wishes USING btree (space_id, status)",
         "pk_wishes": "CREATE UNIQUE INDEX pk_wishes ON public.wishes USING btree (id)",
         "uq_wishes_id_space_id": "CREATE UNIQUE INDEX uq_wishes_id_space_id ON public.wishes USING btree (id, space_id)"
+      }
+    },
+    "worker_heartbeats": {
+      "columns": {
+        "build_revision": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(64)"
+        },
+        "last_progress_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "last_seen_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "role": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(16)"
+        },
+        "worker_name": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(128)"
+        }
+      },
+      "constraints": {
+        "ck_worker_heartbeats_role_valid": {
+          "definition": "CHECK (role::text = ANY (ARRAY['worker'::character varying, 'video-worker'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "pk_worker_heartbeats": {
+          "definition": "PRIMARY KEY (worker_name)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "pk_worker_heartbeats": "CREATE UNIQUE INDEX pk_worker_heartbeats ON public.worker_heartbeats USING btree (worker_name)"
       }
     }
   }

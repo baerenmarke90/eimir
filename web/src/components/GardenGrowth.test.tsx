@@ -16,9 +16,12 @@ import type { GardenView } from '../api/generated/models/GardenView';
 import { gardenFlight } from '../client/garden';
 import games from '../i18n/locales/games';
 import { GardenGamePage, type GardenServices } from './GardenGamePage';
+import germanUi from '../i18n/locales/de';
 
-vi.mock('../client/gardenImage', () => ({
-  renderSvgPng: vi.fn().mockResolvedValue(new Blob(['png'])),
+// jsdom cannot paint; the bouquet card keeps an empty box.
+vi.mock('../garden-world/bouquet', async (original) => ({
+  ...(await original<typeof import('../garden-world/bouquet')>()),
+  bouquetPng: vi.fn().mockResolvedValue(new Blob(['png'])),
 }));
 
 const ME = 'me';
@@ -163,7 +166,9 @@ describe('garden growth and life', () => {
     const card = await screen.findByTestId('garden-news');
     expect(within(card).getByText(growth.newsEyebrow)).toBeTruthy();
     expect(within(card).getByText(growth.forms.GARDEN)).toBeTruthy();
-    expect(within(card).getByText(growth.finds.BENCH)).toBeTruthy();
+    expect(within(card).getByText(growth.finds.TREE)).toBeTruthy();
+    // The garden has no bench any more: its unlock is never announced.
+    expect(within(card).getAllByRole('listitem')).toHaveLength(2);
     expect(
       within(card).getByText(
         fill(growth.newSeeds, { species: copy.species.STRAWBERRY.name }),
@@ -200,7 +205,9 @@ describe('garden growth and life', () => {
     const input = within(book).getByLabelText(growth.nameLabel);
     expect(input.getAttribute('maxlength')).toBe('40');
     fireEvent.change(input, { target: { value: '  Rosengarten ' } });
-    fireEvent.click(within(book).getByRole('button', { name: growth.save }));
+    fireEvent.click(
+      within(book).getByRole('button', { name: germanUi.common.save }),
+    );
     await waitFor(() => expect(api.rename).toHaveBeenCalledWith('Rosengarten'));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Rosengarten' }),
@@ -345,7 +352,9 @@ describe('garden growth and life', () => {
     const api = services(view({ sharedDays: 12, unlocks: ['PATH', 'POND'] }));
     renderPage(api);
 
-    const visitor = await screen.findByTestId(
+    // Which visitors come depends on the hour; the painted world can show
+    // several at once, so any one of them is tapped.
+    const [visitor] = await screen.findAllByTestId(
       /garden-animal-(snail|rabbit|hedgehog|ducks)/,
       undefined,
       { timeout: 4000 },
@@ -353,7 +362,7 @@ describe('garden growth and life', () => {
     const kind = visitor
       .getAttribute('data-testid')
       ?.replace('garden-animal-', '') as keyof typeof growth.reactions;
-    expect(visitor.getAttribute('role')).toBe('button');
+    expect(visitor.tagName).toBe('BUTTON');
     expect(visitor.getAttribute('aria-label')).toBe(
       fill(growth.animalLabel, { animal: growth.animals[kind] }),
     );
@@ -442,7 +451,7 @@ describe('garden growth and life', () => {
     expect((input as HTMLInputElement).value).toBe('Pieks');
     expect(within(hedgehog).getByText('5 / 40')).toBeTruthy();
     fireEvent.click(
-      within(hedgehog).getByRole('button', { name: growth.save }),
+      within(hedgehog).getByRole('button', { name: germanUi.common.save }),
     );
 
     // Optimistic: the name shows before the server answers.
@@ -489,7 +498,9 @@ describe('garden growth and life', () => {
       within(snail).getByLabelText(growth.visitors.question.snail),
       { target: { value: 'Schnecki' } },
     );
-    fireEvent.click(within(snail).getByRole('button', { name: growth.save }));
+    fireEvent.click(
+      within(snail).getByRole('button', { name: germanUi.common.save }),
+    );
 
     expect(await within(snail).findByText(growth.visitors.failed)).toBeTruthy();
     const input = within(snail).getByLabelText(

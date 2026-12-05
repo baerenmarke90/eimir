@@ -281,14 +281,18 @@ describe('PlanProductPage back to wish', () => {
     const { returnPlanToWish } = renderPlan({ sourceWishId: 'wish-1' });
     fireEvent.click(screen.getByRole('button', { name: t('m5s3.plan.menu') }));
     fireEvent.click(
-      await screen.findByRole('button', { name: t('m5s3.plan.returnToWish') }),
+      await screen.findByRole('button', {
+        name: new RegExp(`^${t('m5s3.plan.returnToWish')}`),
+      }),
     );
     const dialog = await screen.findByRole('alertdialog', {
       name: t('m5s3.plan.returnToWishConfirmTitle'),
     });
     expect(returnPlanToWish).not.toHaveBeenCalled();
     fireEvent.click(
-      within(dialog).getByRole('button', { name: t('m5s3.plan.returnToWish') }),
+      within(dialog).getByRole('button', {
+        name: new RegExp(`^${t('m5s3.plan.returnToWish')}`),
+      }),
     );
     await waitFor(() =>
       expect(returnPlanToWish).toHaveBeenCalledWith(
@@ -301,13 +305,17 @@ describe('PlanProductPage back to wish', () => {
     renderPlan({ sourceWishId: 'wish-1' });
     await openEditor();
     expect(
-      screen.queryByRole('button', { name: t('m5s3.plan.returnToWish') }),
+      screen.queryByRole('button', {
+        name: new RegExp(`^${t('m5s3.plan.returnToWish')}`),
+      }),
     ).toBeNull();
     cleanup();
     renderPlan();
     fireEvent.click(screen.getByRole('button', { name: t('m5s3.plan.menu') }));
     expect(
-      screen.queryByRole('button', { name: t('m5s3.plan.returnToWish') }),
+      screen.queryByRole('button', {
+        name: new RegExp(`^${t('m5s3.plan.returnToWish')}`),
+      }),
     ).toBeNull();
   });
 });

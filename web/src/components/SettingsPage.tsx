@@ -1,8 +1,5 @@
 import { useMemo } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
-import { DailyQuoteApi } from '../api/generated/apis/DailyQuoteApi';
-import { DashboardApi } from '../api/generated/apis/DashboardApi';
-import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
+import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import { RulesApi } from '../api/generated/apis/RulesApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
@@ -15,9 +12,11 @@ import {
 import { isDemoModeConfigured } from '../client/demoMode';
 import type { DevicePushController } from '../client/devicePush';
 import {
+  APPEARANCE_PAGE_IDS,
   isSettingsCategoryId,
-  MORE_NOTIFICATIONS_ROUTE,
   MORE_SETTINGS_ROUTE,
+  movedSettingsCategory,
+  profileTaskPath,
   type SettingsCategoryId,
   settingsCategoryIdFromHash,
   settingsCategoryPath,
@@ -25,33 +24,22 @@ import {
 import { settingsCategoryDefinition } from '../client/settingsNavigation';
 import { useTranslation } from '../i18n';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
-import {
-  AnniversaryReminderSettings,
-  PartnerBirthdayReminderSettings,
-} from './AnniversaryReminderSettings';
+import { AppearanceSettings } from './AppearancePages';
 import { AppUpdatesPanel } from './AppUpdatesPanel';
 import { CalendarSyncSettings } from './CalendarSyncSettings';
-import { DailyQuoteSettingsPanel } from './DailyQuoteSettingsPanel';
-import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { GoogleAccountSettings } from './GoogleAccountSettings';
-import { NotificationSettingsPanel } from './NotificationSettingsPanel';
-import { OccasionHolidaySettings } from './OccasionHolidaySettings';
+import { NotificationSettingsSection } from './NotificationSettingsSection';
 import { PageHeader } from './PageHeader';
-import { PartnerConnectionPanel } from './PartnerConnectionPanel';
-import { WirDashboardSettingsPanel } from './PartnerDistanceWirSetting';
-import { PartnerLocationSettingsEntry } from './PartnerLocationSettingsEntry';
 import { PhotoSourceSettingsPanel } from './PhotoSourceSettingsPanel';
-import { ProfileAppearancePanel } from './ProfileAppearancePanel';
-import { RelationshipSettingsSection } from './ProfilePageBase';
 import { ProSettingsRow } from './ProSettingsRow';
 import { SettingsIndexLive } from './SettingsIndexLive';
-import { SettingsScopeNote } from './SettingsScopeNote';
 import { SignInMethodsPanel } from './SignInMethodsPanel';
 import { SpaceConfigurationPanel } from './SpaceConfigurationPanel';
+import { SpaceJointDeletionPanel } from './SpaceJointDeletionPanel';
 import { SpaceOffboardingPanel } from './SpaceOffboardingPanel';
 import { StorageSection } from './StorageSection';
-import { WirStatisticsSetting } from './WirStatisticsSetting';
 import './SettingsPage.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 export interface SettingsPageProps {
   apiBaseUrl: string;
@@ -65,7 +53,10 @@ export interface SettingsPageProps {
 export function SettingsPage(props: SettingsPageProps) {
   const { t } = useTranslation();
   const location = useLocation();
-  const { settingsCategory } = useParams<{ settingsCategory?: string }>();
+  const { settingsCategory, appearancePage } = useParams<{
+    settingsCategory?: string;
+    appearancePage?: string;
+  }>();
 
   const configuration = useMemo(
     () =>
@@ -80,18 +71,6 @@ export function SettingsPage(props: SettingsPageProps) {
     [configuration],
   );
   const rulesApi = useMemo(() => new RulesApi(configuration), [configuration]);
-  const dashboardApi = useMemo(
-    () => new DashboardApi(configuration),
-    [configuration],
-  );
-  const dailyQuoteApi = useMemo(
-    () => new DailyQuoteApi(configuration),
-    [configuration],
-  );
-  const entitlementsApi = useMemo(
-    () => new EntitlementsApi(configuration),
-    [configuration],
-  );
   const notificationsApi = useMemo(
     () => new NotificationsApi(configuration),
     [configuration],
@@ -102,6 +81,8 @@ export function SettingsPage(props: SettingsPageProps) {
     settingsCategory === undefined
       ? settingsCategoryIdFromHash(location.hash)
       : null;
+  if (legacyCategory === 'relationship')
+    return <Navigate replace to={profileTaskPath('invite')} />;
   if (legacyCategory) {
     return <Navigate replace to={settingsCategoryPath(legacyCategory)} />;
   }
@@ -117,8 +98,31 @@ export function SettingsPage(props: SettingsPageProps) {
     settingsCategory && isSettingsCategoryId(settingsCategory)
       ? settingsCategory
       : null;
-  if (categoryId === 'memories')
-    return <Navigate replace to={MORE_SETTINGS_ROUTE} />;
+  // The page is gone: its tasks live in the profile.
+  if (
+    categoryId === 'relationship' &&
+    location.hash === '#partner-connection-title'
+  )
+    return (
+      <Navigate replace to={profileTaskPath('invite')} state={location.state} />
+    );
+  const moved = categoryId && movedSettingsCategory(categoryId);
+  if (moved) return <Navigate replace to={moved} state={location.state} />;
+  const owner = {
+    apiBaseUrl: props.apiBaseUrl,
+    accessToken: props.accessToken,
+    accountId: props.account.id,
+    spaceId: props.spaceId,
+  };
+  if (appearancePage !== undefined) {
+    const page = APPEARANCE_PAGE_IDS.find((id) => id === appearancePage);
+    return page ? (
+      <AppearanceSettings key={page} page={page} owner={owner} />
+    ) : (
+      <Navigate replace to={settingsCategoryPath('appearance')} />
+    );
+  }
+  if (categoryId === 'appearance') return <AppearanceSettings owner={owner} />;
   const category = categoryId ? settingsCategoryDefinition(categoryId) : null;
 
   if (
@@ -132,35 +136,11 @@ export function SettingsPage(props: SettingsPageProps) {
   let categoryContent = null;
   if (categoryId === 'updates') {
     categoryContent = <AppUpdatesPanel adapter={props.updatesAdapter} />;
-  } else if (categoryId === 'relationship') {
-    categoryContent = (
-      <div
-        id="settings-connection"
-        className="settings-category-content settings-connection-block"
-      >
-        <RelationshipSettingsSection
-          spacesApi={spacesApi}
-          spaceId={props.spaceId}
-        />
-        <PartnerLocationSettingsEntry
-          apiBaseUrl={props.apiBaseUrl}
-          accessToken={props.accessToken}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-        />
-        <OccasionHolidaySettings
-          instance={props.apiBaseUrl}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-        />
-        <PartnerConnectionPanel {...props} />
-      </div>
-    );
   } else if (categoryId === 'shared') {
     categoryContent = (
-      <div className="settings-category-content settings-shared-features">
-        <SettingsScopeNote scope="shared" />
+      <div className="settings-category-content">
         <SpaceConfigurationPanel
+          key={`${props.account.id}:${props.spaceId}`}
           spacesApi={spacesApi}
           accountId={props.account.id}
           spaceId={props.spaceId}
@@ -169,114 +149,28 @@ export function SettingsPage(props: SettingsPageProps) {
     );
   } else if (categoryId === 'notifications') {
     categoryContent = (
-      <section
-        id="settings-notifications"
-        className="settings-category-content settings-functional-panel"
-        aria-label={t('profileIdentity.settingsNotifications')}
-      >
-        <SettingsScopeNote scope="personal" />
-        <NotificationSettingsPanel
-          notificationsApi={notificationsApi}
-          accountId={props.account.id}
-          devicePush={props.devicePush}
-        />
-        <section
-          className="important-dates-settings"
-          aria-labelledby="important-dates-heading"
-        >
-          <div className="settings-section-head">
-            <h2 id="important-dates-heading">
-              {t('notificationSettings.dates')}
-            </h2>
-            <p className="settings-section-intro">
-              {t('profileIdentity.importantDatesIntro')}
-            </p>
-          </div>
-          <div className="important-date-reminder-list">
-            <AnniversaryReminderSettings
-              rulesApi={rulesApi}
-              spaceId={props.spaceId}
-            />
-            <PartnerBirthdayReminderSettings
-              rulesApi={rulesApi}
-              spaceId={props.spaceId}
-            />
-          </div>
-        </section>
-        <div className="form-actions settings-notification-inbox-action">
-          <Link
-            className="button-link secondary-link"
-            to={MORE_NOTIFICATIONS_ROUTE}
-          >
-            {t('profileIdentity.settingsNotificationsAction')}
-          </Link>
-        </div>
-      </section>
-    );
-  } else if (categoryId === 'today') {
-    categoryContent = (
-      <div className="settings-category-content">
-        <SettingsScopeNote scope="personal" />
-        <WirDashboardSettingsPanel
-          apiBaseUrl={props.apiBaseUrl}
-          accessToken={props.accessToken}
-          dashboardApi={dashboardApi}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-          moduleControls={{
-            shared_story_summary: (
-              <WirStatisticsSetting
-                api={entitlementsApi}
-                instance={props.apiBaseUrl}
-                accountId={props.account.id}
-                spaceId={props.spaceId}
-              />
-            ),
-            daily_quote: (
-              <DailyQuoteSettingsPanel
-                variant="toggle"
-                quoteApi={dailyQuoteApi}
-                entitlementsApi={entitlementsApi}
-                accountId={props.account.id}
-                spaceId={props.spaceId}
-              />
-            ),
-          }}
-        />
-        <DailyQuoteSettingsPanel
-          variant="categories"
-          quoteApi={dailyQuoteApi}
-          entitlementsApi={entitlementsApi}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-        />
-      </div>
-    );
-  } else if (categoryId === 'appearance') {
-    categoryContent = (
-      <div
-        id="settings-appearance"
-        className="settings-category-content settings-appearance-block"
-      >
-        <ProfileAppearancePanel
-          id="settings-appearance-panel"
-          language={{
-            apiBaseUrl: props.apiBaseUrl,
-            accessToken: props.accessToken,
-            accountId: props.account.id,
-          }}
-        />
-      </div>
-    );
-  } else if (categoryId === 'calendar') {
-    categoryContent = (
-      <CalendarSyncSettings
-        key={`calendar:${props.apiBaseUrl}:${props.account.id}:${props.spaceId}`}
+      <NotificationSettingsSection
+        notificationsApi={notificationsApi}
+        rulesApi={rulesApi}
+        devicePush={props.devicePush}
         apiBaseUrl={props.apiBaseUrl}
         accessToken={props.accessToken}
         accountId={props.account.id}
         spaceId={props.spaceId}
       />
+    );
+  } else if (categoryId === 'calendar') {
+    categoryContent = (
+      <>
+        <FirstVisitTipSlot tip="calendarSync" />
+        <CalendarSyncSettings
+          key={`calendar:${props.apiBaseUrl}:${props.account.id}:${props.spaceId}`}
+          apiBaseUrl={props.apiBaseUrl}
+          accessToken={props.accessToken}
+          accountId={props.account.id}
+          spaceId={props.spaceId}
+        />
+      </>
     );
   } else if (categoryId === 'media') {
     categoryContent = (
@@ -340,6 +234,12 @@ export function SettingsPage(props: SettingsPageProps) {
               spaceId={props.spaceId}
               demoMode={demoMode}
             />
+            {demoMode ? null : (
+              <SpaceJointDeletionPanel
+                spacesApi={spacesApi}
+                spaceId={props.spaceId}
+              />
+            )}
             <AccountSettingsPanel
               apiBaseUrl={props.apiBaseUrl}
               accessToken={props.accessToken}
@@ -363,13 +263,16 @@ export function SettingsPage(props: SettingsPageProps) {
         eyebrow={category ? t('navigation.settings') : undefined}
         title={category ? t(category.titleKey) : t('navigation.settings')}
         description={
-          categoryId === 'today' ||
-          categoryId === 'notifications' ||
-          categoryId === 'shared'
+          categoryId === 'notifications' || categoryId === 'shared'
             ? undefined
             : category
               ? t(category.descriptionKey)
               : t('profileIdentity.settingsPageIntro')
+        }
+        leadsTo={
+          !category || categoryId === 'calendar' || categoryId === 'media'
+            ? 'section'
+            : 'content'
         }
       />
 

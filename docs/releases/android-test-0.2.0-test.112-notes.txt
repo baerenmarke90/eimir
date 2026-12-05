@@ -1,0 +1,8 @@
+eimir. Android 0.2.0-test.112
+
+- An opened "once" message no longer stops writing itself when its size is reported again without a change of width, which could show it finished at once.
+- Emoji now stay in place inside the handwritten "once" message instead of switching the whole message to normal type.
+- Correction to the test.111 notes: the partner's words in an opened "once" message write themselves in handwriting; you do not write them yourself.
+
+The product changes come from main at 49fa7d051654c208ba59a58d97a0262fce2e01f3.
+Install over test.111 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 112.

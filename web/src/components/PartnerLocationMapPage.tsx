@@ -1,4 +1,4 @@
-import { focusManager, useQuery } from '@tanstack/react-query';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   lazy,
   type ReactNode,
@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
 import {
@@ -18,6 +18,8 @@ import {
   type LocationPrecision,
   locationPermission,
 } from '../client/approximateLocation';
+import { demoOwnPosition } from '../client/demoLocation';
+import { isDemoModeConfigured } from '../client/demoMode';
 import { partnerConnectionStyle } from '../client/partnerConnection';
 import {
   DISTANCE_RESUME_MIN_INTERVAL_MS,
@@ -25,18 +27,20 @@ import {
   distanceBandWords,
   distanceUnitFor,
   formatDistanceBand,
+  freshSettings,
   isDistanceFresh,
   type PartnerDistanceLine,
   partnerDistanceQueryKey,
   usePartnerMapArea,
 } from '../client/partnerDistance';
 import {
+  onlyDisplays,
   usePartnerLocationApi,
   usePartnerLocationCapability,
   usePartnerLocationSettings,
   usePartnerName,
 } from '../client/partnerLocation';
-import { usePartnerNickname } from '../client/partnerNickname';
+import { usePartnerLabel, usePartnerNickname } from '../client/partnerNickname';
 import { firstNameFromDisplayName } from '../client/personalName';
 import {
   DEFAULT_APP_ROUTE,
@@ -53,6 +57,7 @@ import type { MapArea, MapConnection, MapFocus } from './PlaceMapCanvas';
 import { ProblemState } from './ProblemState';
 import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
+import { TaskOriginLink } from './TodayDestinationLink';
 import './PartnerLocationMap.css';
 
 const MapCanvas = lazy(() => import('./PlaceMapCanvas'));
@@ -100,6 +105,8 @@ function PersonRow({
 function useOwnPositionWhileOpen(
   enabled: boolean,
   precision: LocationPrecision,
+  /** Asked before every measurement: another device may lead by now. */
+  mayMeasure: () => Promise<boolean>,
 ) {
   const [position, setPosition] = useState<ApproximatePosition | null>(null);
   useEffect(() => {
@@ -111,7 +118,10 @@ function useOwnPositionWhileOpen(
       if (!force && now - lastRun < DISTANCE_RESUME_MIN_INTERVAL_MS) return;
       lastRun = now;
       try {
-        if ((await locationPermission()) !== 'granted') {
+        if (
+          (await locationPermission()) !== 'granted' ||
+          !(await mayMeasure())
+        ) {
           if (!disposed) setPosition(null);
           return;
         }
@@ -129,8 +139,8 @@ function useOwnPositionWhileOpen(
       disposed = true;
       unsubscribe();
     };
-  }, [enabled, precision]);
-  return position;
+  }, [enabled, mayMeasure, precision]);
+  return enabled ? position : null;
 }
 
 function useProfileAvatar(
@@ -189,10 +199,11 @@ export function PartnerLocationMapPage({
   }).data;
   const partnerIdentity = usePartnerName(owner);
   const { relationshipLabel } = usePartnerNickname();
+  const partnerLabel = usePartnerLabel();
   const partnerName = relationshipLabel(
     partnerIdentity.id,
     partnerIdentity.name,
-    t('partnerLocation.partnerFallback'),
+    partnerLabel || t('partnerLocation.partnerFallback'),
   );
   const partnerFirstName = firstNameFromDisplayName(partnerName, partnerName);
   // The same initials as the Wir hero, which shows first names.
@@ -206,9 +217,17 @@ export function PartnerLocationMapPage({
     spaceId,
     enabled: entitled,
   });
-  const ownPosition = useOwnPositionWhileOpen(
-    entitled,
+  const displaysOnly = onlyDisplays(settings);
+  const queryClient = useQueryClient();
+  const mayMeasure = useCallback(async () => {
+    const latest = freshSettings(queryClient, api, account.id, spaceId);
+    return !latest || !onlyDisplays(await latest());
+  }, [account.id, api, queryClient, spaceId]);
+  const measuredOwnPosition = useOwnPositionWhileOpen(
+    // Not before it is known whether another device leads: then only display.
+    entitled && settings !== undefined && !displaysOnly,
     settings?.precision ?? 'APPROXIMATE',
+    mayMeasure,
   );
   // The Wir line's band, if it was read; no additional distance request.
   const distanceLine = useQuery<PartnerDistanceLine>({
@@ -253,6 +272,10 @@ export function PartnerLocationMapPage({
     shared && shared.latitude != null && shared.radiusMeters != null
       ? shared
       : null;
+  // The Demo has no device position: the viewer's example position stands in.
+  const ownPosition = isDemoModeConfigured()
+    ? demoOwnPosition(area)
+    : measuredOwnPosition;
   const partnerZoomLabel = t('partnerLocation.mapZoomToPartner', {
     partner: partnerFirstName,
   });
@@ -368,12 +391,12 @@ export function PartnerLocationMapPage({
     />
   );
   const adjust = (
-    <Link
+    <TaskOriginLink
       className="button-link secondary-link partner-map-adjust"
       to={PARTNER_LOCATION_SETTINGS_ROUTE}
     >
       {t('partnerLocation.mapAdjust')}
-    </Link>
+    </TaskOriginLink>
   );
 
   if (capability.isPending) {
@@ -572,7 +595,7 @@ export function PartnerLocationMapPage({
             </span>
             <span className="partner-map-person-copy">
               <strong>
-                {ownPosition
+                {ownPosition || (displaysOnly && settings?.lastPublishedAt)
                   ? t('partnerLocation.mapYou')
                   : t('partnerLocation.mapYouMissing')}
               </strong>

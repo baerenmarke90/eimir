@@ -20,6 +20,13 @@ import {
     AccountDeletionStatusToJSON,
     AccountDeletionStatusToJSONTyped,
 } from './AccountDeletionStatus';
+import type { ServerAdminAccountSpace } from './ServerAdminAccountSpace';
+import {
+    ServerAdminAccountSpaceFromJSON,
+    ServerAdminAccountSpaceFromJSONTyped,
+    ServerAdminAccountSpaceToJSON,
+    ServerAdminAccountSpaceToJSONTyped,
+} from './ServerAdminAccountSpace';
 import type { ServerAdminAccountEmail } from './ServerAdminAccountEmail';
 import {
     ServerAdminAccountEmailFromJSON,
@@ -64,6 +71,18 @@ export interface ServerAdminAccountDetail {
      * @memberof ServerAdminAccountDetail
      */
     deletionAcceptedAt?: Date | null;
+    /**
+     * 
+     * @type {Date}
+     * @memberof ServerAdminAccountDetail
+     */
+    deletionCompletedAt?: Date | null;
+    /**
+     * 
+     * @type {Date}
+     * @memberof ServerAdminAccountDetail
+     */
+    deletionFailedAt?: Date | null;
     /**
      * 
      * @type {AccountDeletionStatus}
@@ -136,6 +155,12 @@ export interface ServerAdminAccountDetail {
      * @memberof ServerAdminAccountDetail
      */
     primaryEmail: string | null;
+    /**
+     * 
+     * @type {Array<ServerAdminAccountSpace>}
+     * @memberof ServerAdminAccountDetail
+     */
+    spaces?: Array<ServerAdminAccountSpace>;
 }
 
 
@@ -177,6 +202,8 @@ export function ServerAdminAccountDetailFromJSONTyped(json: any, ignoreDiscrimin
         'authMethods': json['authMethods'],
         'createdAt': (new Date(json['createdAt'])),
         'deletionAcceptedAt': json['deletionAcceptedAt'] === undefined ? undefined : json['deletionAcceptedAt'] === null ? null : (new Date(json['deletionAcceptedAt'])),
+        'deletionCompletedAt': json['deletionCompletedAt'] === undefined ? undefined : json['deletionCompletedAt'] === null ? null : (new Date(json['deletionCompletedAt'])),
+        'deletionFailedAt': json['deletionFailedAt'] === undefined ? undefined : json['deletionFailedAt'] === null ? null : (new Date(json['deletionFailedAt'])),
         'deletionStatus': json['deletionStatus'] === undefined ? undefined : json['deletionStatus'] === null ? null : AccountDeletionStatusFromJSON(json['deletionStatus']),
         'disabledAt': (json['disabledAt'] == null ? null : new Date(json['disabledAt'])),
         'displayName': json['displayName'],
@@ -189,6 +216,7 @@ export function ServerAdminAccountDetailFromJSONTyped(json: any, ignoreDiscrimin
         'mailRecoveryAvailable': json['mailRecoveryAvailable'],
         'passkeyCount': json['passkeyCount'],
         'primaryEmail': json['primaryEmail'],
+        'spaces': json['spaces'] == null ? undefined : ((json['spaces'] as Array<any>).map(ServerAdminAccountSpaceFromJSON)),
     };
 }
 
@@ -208,6 +236,8 @@ export function ServerAdminAccountDetailToJSONTyped(value?: ServerAdminAccountDe
         'authMethods': value['authMethods'],
         'createdAt': value['createdAt'].toISOString(),
         'deletionAcceptedAt': value['deletionAcceptedAt'] == null ? value['deletionAcceptedAt'] : value['deletionAcceptedAt'].toISOString(),
+        'deletionCompletedAt': value['deletionCompletedAt'] == null ? value['deletionCompletedAt'] : value['deletionCompletedAt'].toISOString(),
+        'deletionFailedAt': value['deletionFailedAt'] == null ? value['deletionFailedAt'] : value['deletionFailedAt'].toISOString(),
         'deletionStatus': AccountDeletionStatusToJSON(value['deletionStatus']),
         'disabledAt': value['disabledAt'] == null ? value['disabledAt'] : value['disabledAt'].toISOString(),
         'displayName': value['displayName'],
@@ -220,6 +250,7 @@ export function ServerAdminAccountDetailToJSONTyped(value?: ServerAdminAccountDe
         'mailRecoveryAvailable': value['mailRecoveryAvailable'],
         'passkeyCount': value['passkeyCount'],
         'primaryEmail': value['primaryEmail'],
+        'spaces': value['spaces'] == null ? undefined : ((value['spaces'] as Array<any>).map(ServerAdminAccountSpaceToJSON)),
     };
 }
 

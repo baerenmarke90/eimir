@@ -116,6 +116,12 @@ export interface MemorySummary {
     happenedUntil?: Date | null;
     /**
      * 
+     * @type {boolean}
+     * @memberof MemorySummary
+     */
+    hasVoiceNote?: boolean;
+    /**
+     * 
      * @type {string}
      * @memberof MemorySummary
      */
@@ -174,6 +180,7 @@ export function MemorySummaryFromJSONTyped(json: any, ignoreDiscriminator: boole
         'experienceKind': json['experienceKind'] === undefined ? undefined : json['experienceKind'] === null ? null : ExperienceKindFromJSON(json['experienceKind']),
         'happenedOn': (json['happenedOn'] == null ? null : new Date(json['happenedOn'])),
         'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'hasVoiceNote': json['hasVoiceNote'] == null ? undefined : json['hasVoiceNote'],
         'id': json['id'],
         'places': json['places'] == null ? undefined : ((json['places'] as Array<any>).map(StoryPlaceSummaryFromJSON)),
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
@@ -200,6 +207,7 @@ export function MemorySummaryToJSONTyped(value?: MemorySummary | null, ignoreDis
         'experienceKind': ExperienceKindToJSON(value['experienceKind']),
         'happenedOn': value['happenedOn'] == null ? value['happenedOn'] : value['happenedOn'].toISOString().substring(0,10),
         'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'hasVoiceNote': value['hasVoiceNote'],
         'id': value['id'],
         'places': value['places'] == null ? undefined : ((value['places'] as Array<any>).map(StoryPlaceSummaryToJSON)),
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],

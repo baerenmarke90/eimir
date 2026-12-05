@@ -102,6 +102,7 @@ G2 filters:
 - `cursor`: opaque.
 - `limit`: default `50`, maximum `100`.
 - `includeChapters`: optional boolean, default `false` (#1635). The unfiltered diary may opt into `chapterMarkers`, at authored `startOn` only. Markers share the complete keyset cursor and combined page limit, contribute only their start year, and never extend `StoryKind`, Discover, photo flows or relation choices. A type-filtered timeline excludes markers.
+  With `includeChapters`, the first page (no `cursor`) also carries `monthIndex`: every calendar month (`YYYY-MM`) with its count of viewer-authorized entries under the same `type`/`year` filter, newest first, and every chapter whose start marker belongs to that timeline (none with `type`). Later pages and the ordinary timeline send `null`. Counts use the entry's effective date, the month the diary groups it into; chapter markers are not counted.
 
 `q` is **not** part of the M2/G2 contract and remains M4 Search.
 

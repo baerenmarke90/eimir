@@ -4,7 +4,6 @@ import de from '../../src/i18n/locales/de';
 import copy from '../../src/i18n/locales/m5s3';
 import navigation from '../../src/i18n/locales/navigation';
 import privateArea from '../../src/i18n/locales/privateArea';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import wishSelection from '../../src/i18n/locales/wishSelection';
 import fixtures from '../fixtures/locales/de';
 import AxeBuilder from '../support/axe';
@@ -260,10 +259,7 @@ for (const view of [
       expect(searchBox?.height).toBeLessThanOrEqual(56);
     }
     await expect(
-      page.getByRole('link', {
-        name: wishSelection.entryStart,
-        exact: true,
-      }),
+      page.getByRole('link', { name: wishSelection.entryTitle }),
     ).toHaveCount(0);
     // Opening the search on demand moves the focus into its field.
     await expect(planSearch).toBeFocused();
@@ -297,7 +293,7 @@ for (const view of [
       { fullPage: true },
     );
     await page
-      .getByRole('button', { name: taskBoundary.back, exact: true })
+      .getByRole('button', { name: de.common.back, exact: true })
       .click();
     await expect(planSearch).toHaveValue('osterreich');
     await expect(page.locator('.planen-next-link')).toBeFocused();
@@ -344,20 +340,17 @@ for (const view of [
     );
     await expect(wishSearch).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(page.locator('.planen-wish-copy > strong')).toHaveText([
-      fixtures.planningFollowup.wish,
-      fixtures.planningFollowup.secondWish,
       fixtures.planningFollowup.lastWish,
+      fixtures.planningFollowup.secondWish,
+      fixtures.planningFollowup.wish,
     ]);
-    await expect(page.locator('.planen-wish-group > h2')).toHaveText([
-      'A',
-      'B',
-      'Z',
-    ]);
+    // One calm list: neither a letter heading nor a card per wish.
+    await expect(page.locator('.planen-wish-list')).toHaveCount(1);
+    await expect(page.locator('.planen-wish-group')).toHaveCount(0);
     await expect(page.locator('.planen-wish-chevron')).toHaveCount(0);
-    // One slim entry row with one filled action (#1907 J1).
+    // One slim entry row that is the target as a whole (#1907 J1).
     const selection = page.getByRole('link', {
-      name: wishSelection.entryStart,
-      exact: true,
+      name: wishSelection.entryTitle,
     });
     await expect(selection).toBeVisible();
     expect((await selection.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -374,7 +367,7 @@ for (const view of [
     await page.locator('.planen-wish-link').click();
     await expect(page).toHaveURL(new RegExp(`/plan/wishes/${wishId}$`));
     await page
-      .getByRole('button', { name: taskBoundary.back, exact: true })
+      .getByRole('button', { name: de.common.back, exact: true })
       .click();
     await expect(wishSearch).toHaveValue('agypten fruhling');
     await expect(page.locator('.planen-wish-link')).toBeFocused();
@@ -419,7 +412,10 @@ for (const view of [
       .click();
     await expect(
       page.getByRole('link', {
-        name: privateArea.partnerNotes.shortTitle,
+        name: privateArea.partnerNotes.shortTitleNamed.replace(
+          '{{partner}}',
+          'Alex',
+        ),
         exact: true,
       }),
     ).toBeVisible();

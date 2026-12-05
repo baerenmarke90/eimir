@@ -1,0 +1,41 @@
+eimir. ist eine private App für Paare. Ihr haltet Erinnerungen fest, führt ein gemeinsames Tagebuch, sammelt Wünsche und plant zusammen. Euer Bereich gehört nur euch zwei: kein Feed, keine Follower, keine Werbung.
+
+<b>Wir</b>
+Euer Startpunkt zeigt, wie lange ihr schon zusammen seid, eure Stimmung und euren Akkustand von heute und einen Moment aus eurer Geschichte.
+
+<b>Momente</b>
+• Erinnerungen, Gefühle und Meilensteine mit Fotos, Text und Ort
+• Ein Tagebuch nach Monaten, mit Kapiteln wie „Unser Sommer“
+• Eure Geschichte mit Countdown bis zum nächsten Jahrestag, Geburtstag oder Plan
+• Ein Überblick über jedes eurer Jahre
+
+<b>Planen</b>
+• Wünsche sammeln und daraus Pläne machen
+• Anlässe, Geburtstage und wichtige Tage im Blick behalten
+• „Was machen wir?“ hilft, wenn ihr euch nicht einigen könnt
+
+<b>Listen und Notizen</b>
+• Gemeinsame Einkaufs-, Pack- und To-do-Listen
+• Geteilte Notizen
+• Private Notizen und Geschenkideen, die nur sieht, wer sie angelegt hat
+
+<b>eimir. Pro</b>
+• Monats- und Jahresrückblicke als kleiner Film
+• Eine Karte mit den Orten eurer Erinnerungen
+• Spiele zu zweit und ein gemeinsamer Garten
+• 200 Date-Ideen und ein Spruch des Tages
+• Entfernung und Standort teilen, Einmal-Nachrichten
+• Erinnerungswelten und weitere Designs
+• Fotos aus Immich oder Google Fotos übernehmen
+• Pläne im gemeinsamen Kalender, per CalDAV oder Google
+• Kurze Videos und 50 GB statt 5 GB Speicher
+
+Ein Pro-Abo gilt für euren gemeinsamen Bereich. Es kostet 7,99 € im Monat oder 59,99 € im Jahr; maßgeblich sind die Preise im Kaufdialog von Google Play. Das Abo verlängert sich automatisch, bis ihr es in Google Play kündigt. Pro bleibt dann bis zum Ende des bezahlten Zeitraums aktiv. Endet Pro, bleiben eure Erinnerungen, Fotos und fertigen Rückblicke lesbar.
+
+<b>Datenschutz</b>
+• Eure Inhalte und Fotos speichern wir verschlüsselt, die Verbindung läuft über TLS. Das ist keine Ende-zu-Ende-Verschlüsselung.
+• Die App enthält keine Werbung und keine Bibliotheken für Tracking oder Analyse. Wir verkaufen keine Daten.
+• Eine Kopie eurer Daten bekommt ihr jederzeit kostenlos. Euer Konto löscht ihr selbst in der App.
+
+<b>Auch im Browser</b>
+Unter app.eimir.de nutzt ihr dasselbe Konto am Computer oder auf dem iPhone. Euren Partner oder eure Partnerin ladet ihr mit einem Link oder Code ein.

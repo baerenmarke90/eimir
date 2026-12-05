@@ -1,12 +1,22 @@
 import './FreeComposer.css';
-import { type ButtonHTMLAttributes, useEffect, useRef, useState } from 'react';
+import {
+  type ButtonHTMLAttributes,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
 import { isLocalItemId } from '../client/collectionOutbox';
-import type { PersonRole } from '../client/personColours';
+import { displayQuantity } from '../client/listQuantity';
 import { useTranslation } from '../i18n';
 import { ChecklistToggle } from './ChecklistToggle';
 import { ListEntryIconButton } from './ListEntryActions';
-import { PartnerMarker } from './PartnerMarker';
+import {
+  type ListMarker,
+  ListPersonMarker,
+  ListTakenBy,
+} from './ListPersonMarker';
 import { ProblemState } from './ProblemState';
 import { SharedContentSheet } from './SharedContentSheet';
 
@@ -26,8 +36,9 @@ export function SharedCollectionItemRow({
   isDeleting,
   error,
   waiting = false,
-  marker,
-  arriving = false,
+  added,
+  taken,
+  embedded = false,
 }: {
   item: CollectionItemDetail;
   canSort: boolean;
@@ -52,10 +63,12 @@ export function SharedCollectionItemRow({
   error: unknown;
   /** A change to this item has not been sent yet (#1808). */
   waiting?: boolean;
-  /** Who added the entry, or who finished it once it is done (#1808). */
-  marker?: { name: string; role: PersonRole; caption: string };
-  /** The entry just moved between the open entries and the cart. */
-  arriving?: boolean;
+  /** Who added the entry: said in its sheet, not on the row. */
+  added?: ListMarker;
+  /** Who finished it: shown on the row once it is done. */
+  taken?: ListMarker;
+  /** Inside the Plan composer the row keeps its one quiet marker. */
+  embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<'edit' | 'delete' | null>(null);
@@ -79,17 +92,27 @@ export function SharedCollectionItemRow({
     setQuantityDraft(item.quantity ?? '');
   }
 
+  const canChange = item.capabilities.canEdit || item.capabilities.canDelete;
+  const people = embedded
+    ? []
+    : [added, taken].filter((marker): marker is ListMarker => Boolean(marker));
+  const quantityId = useId();
+  const rowMarker = taken ?? added;
   const canOpen =
     !isSorting &&
     !isLocalItemId(item.id) &&
-    (item.capabilities.canEdit || item.capabilities.canDelete);
+    (canChange || (!embedded && Boolean(added)));
   const titleText = (
     <>
-      {item.title}
+      {embedded ? (
+        item.title
+      ) : (
+        <span className="shared-list-item-title">{item.title}</span>
+      )}
       {item.quantity ? (
-        <span className="shared-list-item-quantity">
+        <span id={quantityId} className="shared-list-item-quantity">
           {' '}
-          {/^\d+$/u.test(item.quantity) ? `${item.quantity}×` : item.quantity}
+          {displayQuantity(item.quantity)}
         </span>
       ) : null}
     </>
@@ -102,7 +125,6 @@ export function SharedCollectionItemRow({
   return (
     <li
       data-sortable-item-id={item.id}
-      data-arriving={arriving || undefined}
       className={[
         item.completed ? 'planning-item-completed' : '',
         activeItemId === item.id ? 'list-entry-dragging' : '',
@@ -126,7 +148,13 @@ export function SharedCollectionItemRow({
               ref={triggerRef}
               type="button"
               className="shared-list-item-open"
-              aria-label={t('m5s3.collection.openItem', { title: item.title })}
+              aria-label={t(
+                canChange
+                  ? 'm5s3.collection.openItem'
+                  : 'm5s3.collection.showItem',
+                { title: item.title },
+              )}
+              aria-describedby={item.quantity ? quantityId : undefined}
               aria-haspopup="dialog"
               aria-expanded={Boolean(mode)}
               disabled={pending}
@@ -139,7 +167,7 @@ export function SharedCollectionItemRow({
           )}
         </p>
         {isTogglePending ? (
-          <small role="status">{t('m5s3.common.saving')}</small>
+          <small role="status">{t('common.saving')}</small>
         ) : null}
         {waiting ? (
           <small className="shared-list-item-waiting">
@@ -158,12 +186,13 @@ export function SharedCollectionItemRow({
           </small>
         ) : null}
       </div>
-      {marker ? (
+      {embedded && rowMarker ? (
         <>
-          <PartnerMarker name={marker.name} role={marker.role} />
-          <span className="sr-only">{marker.caption}</span>
+          <ListPersonMarker marker={rowMarker} />
+          <span className="sr-only">{rowMarker.caption}</span>
         </>
       ) : null}
+      {!embedded && taken && !isSorting ? <ListTakenBy marker={taken} /> : null}
       {isSorting && canSort ? (
         <ListEntryIconButton
           icon="reorder"
@@ -174,7 +203,11 @@ export function SharedCollectionItemRow({
       ) : null}
       <SharedContentSheet
         open={Boolean(mode)}
-        title={mode === 'delete' ? item.title : t('m5s3.collection.editItem')}
+        title={
+          mode === 'delete' || !item.capabilities.canEdit
+            ? item.title
+            : t('m5s3.collection.editItem')
+        }
         isDirty={isDirty}
         isPending={pending}
         restoreFocusRef={triggerRef}
@@ -183,6 +216,16 @@ export function SharedCollectionItemRow({
       >
         {(requestClose) => (
           <>
+            {mode === 'edit' && people.length > 0 ? (
+              <ul className="shared-list-item-people">
+                {people.map((marker) => (
+                  <li key={marker.caption}>
+                    <ListPersonMarker marker={marker} />
+                    <span>{marker.caption}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {mode === 'edit' && item.capabilities.canEdit ? (
               <form
                 className="form-grid free-composer"
@@ -232,11 +275,7 @@ export function SharedCollectionItemRow({
                     type="submit"
                     disabled={pending || !draft.trim() || !isDirty}
                   >
-                    {t(
-                      pending
-                        ? 'm5s3.common.saving'
-                        : 'm5s3.common.saveChanges',
-                    )}
+                    {t(pending ? 'common.saving' : 'm5s3.common.saveChanges')}
                   </button>
                   <button
                     type="button"
@@ -254,18 +293,18 @@ export function SharedCollectionItemRow({
                     disabled={pending}
                     onClick={() => setMode('delete')}
                   >
-                    {t('m5s3.common.delete')}
+                    {t('common.delete')}
                   </button>
                 ) : null}
               </form>
-            ) : mode === 'edit' ? (
+            ) : mode === 'edit' && item.capabilities.canDelete ? (
               <div className="shared-content-actions">
                 <button
                   type="button"
                   className="tertiary danger-link"
                   onClick={() => setMode('delete')}
                 >
-                  {t('m5s3.common.delete')}
+                  {t('common.delete')}
                 </button>
               </div>
             ) : mode === 'delete' ? (
@@ -285,9 +324,7 @@ export function SharedCollectionItemRow({
                     }}
                   >
                     {t(
-                      pending
-                        ? 'm5s3.common.deleting'
-                        : 'm5s3.common.confirmDelete',
+                      pending ? 'common.deleting' : 'm5s3.common.confirmDelete',
                     )}
                   </button>
                   <button

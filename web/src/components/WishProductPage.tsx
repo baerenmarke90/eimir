@@ -9,38 +9,37 @@ import {
 } from '@tanstack/react-query';
 import {
   type FormEvent,
-  type RefObject,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import type { PlanSchedule } from '../api/generated/models/PlanSchedule';
 import type { WishDetail } from '../api/generated/models/WishDetail';
 import type { WishUpdate } from '../api/generated/models/WishUpdate';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { assertOnlineWrite, isClientOnline } from '../client/connectivity';
-import { invalidateDashboard } from '../client/dashboardQueries';
+import { planListTitle } from '../client/discreetPlans';
 import {
   clientProblemKind,
   normalizeClientError,
 } from '../client/problemDetails';
+import { planContentsSentence, restingPlanQuery } from '../client/restingPlan';
 import {
   appRoutePath,
   MEMORY_CREATE_ROUTE,
+  PLAN_CREATE_ROUTE,
   planDetailPath,
   wishDetailPath,
 } from '../client/routes';
 import {
-  loadAllPlaces,
   planningIfMatch,
-  planScheduleFromInputs,
   type SharedPlanningApis,
 } from '../client/sharedPlanning';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { isHiddenDuringGame } from '../client/wishConcealment';
 import { wishJourneyStage, wishPlanDateLabel } from '../client/wishJourney';
+import { useProposedSchedule } from '../client/wishDateProposal';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import type { ContextTagEditorHandle } from './ContextTagEditor';
@@ -58,12 +57,15 @@ import {
   PlanningDiscardSheet,
   usePlanningEditorLifecycle,
 } from './PlanningEditorLifecycle';
-import { PlanScheduleFields } from './PlanScheduleFields';
 import { ProblemState } from './ProblemState';
-import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
+import {
+  RestingPlanAgainSheet,
+  RestingPlanDeleteSheet,
+  RestingPlanRow,
+} from './RestingPlan';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
-import { useWishCompletion } from './useWishCompletion';
 import { WishComposer } from './WishComposer';
 import { WishDateProposalAction } from './WishDateProposalAction';
 import { HiddenWishNotice } from './WishGameConcealment';
@@ -83,10 +85,12 @@ async function apiCall<T>(request: () => Promise<T>): Promise<T> {
 
 export function WishProductPage({
   accountId,
+  accessToken,
   apiBaseUrl,
   apis,
   spaceId,
 }: {
+  accessToken?: string;
   accountId?: string;
   apiBaseUrl?: string;
   apis: SharedPlanningApis;
@@ -107,8 +111,8 @@ export function WishProductPage({
   const [repeatOpen, setRepeatOpen] = useState(false);
   const repeatTrigger = useRef<HTMLButtonElement>(null);
   const [reminderOpen, setReminderOpen] = useState(false);
-  const [continueOpen, setContinueOpen] = useState(false);
-  const continueSheet = useRef<ShortTaskSheetHandle>(null);
+  const [againOpen, setAgainOpen] = useState(false);
+  const [confirmRestingDelete, setConfirmRestingDelete] = useState(false);
   const [reminderAt, setReminderAt] = useState<Date | null>(null);
   const [editSnapshot, setEditingWish] = useState<WishDetail | null>(null);
   const editingWish =
@@ -125,21 +129,14 @@ export function WishProductPage({
   const tagEditor = useRef<ContextTagEditorHandle>(null);
   const editFocus = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const [dismissedCompletion, setDismissedCompletion] =
-    useState<WishDetail | null>(null);
-  const completionHeadingRef = useRef<HTMLHeadingElement>(null);
   const backLinkRef = useRef<HTMLButtonElement>(null);
-  // "Plan now" on a date idea that is already a Wish opens this canonical
-  // conversion with the idea's editable plan title; nothing is saved before
-  // the couple confirms.
+  // "Plan now" on a date idea or a wish round that is already a Wish opens
+  // the plan editor with this wish linked and the suggestion prefilled;
+  // nothing is saved before the couple confirms.
   const [convertDraft] = useState(
     () => resolveOrigin(originKey)?.planningConvertDraft,
   );
-  const convertHeadingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    // A kept draft reopens the continue dialog where the couple left it.
-    if (convertDraft) setContinueOpen(true);
-  }, [convertDraft]);
+
   const key = authorSummaryQueryKeys.wishDetail(spaceId, wishId);
   const online = useSyncExternalStore(
     onlineManager.subscribe,
@@ -150,11 +147,7 @@ export function WishProductPage({
   const wishWriteKey = ['wish-write', spaceId, wishId] as const;
   const otherWritePending =
     useIsMutating({ mutationKey: wishWriteKey, exact: true }) > 0;
-  const completion = useWishCompletion({ apis, spaceId, wishId });
-  const writesPending = completion.isPending || otherWritePending;
-  const showCompletionContinuation =
-    completion.confirmedResult !== null &&
-    completion.confirmedResult !== dismissedCompletion;
+  const writesPending = otherWritePending;
   const editDirty = Boolean(
     editingWish &&
       (editTitle !== editingWish.title ||
@@ -173,11 +166,6 @@ export function WishProductPage({
     onClose: () => setEditingWish(null),
   });
 
-  useEffect(() => {
-    if (!completion.confirmedResult) return;
-    setEditingWish(null);
-  }, [completion.confirmedResult]);
-
   const wishQuery = useQuery({
     queryKey: key,
     queryFn: () => {
@@ -188,12 +176,23 @@ export function WishProductPage({
     retry: false,
   });
 
-  const placesQuery = useQuery({
-    queryKey: authorSummaryQueryKeys.placeOptions(spaceId),
-    queryFn: () => apiCall(() => loadAllPlaces(apis, spaceId)),
-    staleTime: 30_000,
-    retry: false,
+  const restingQuery = useQuery({
+    ...restingPlanQuery(apis, spaceId, wishId),
+    enabled: Boolean(wishId && wishQuery.data?.hasRestingPlan),
   });
+  const resting = wishQuery.data?.hasRestingPlan
+    ? (restingQuery.data ?? null)
+    : null;
+
+  // A pending date proposal is the first suggestion wherever this Wish becomes
+  // a Plan; a date the couple already chose for the Plan goes first.
+  const proposed = useProposedSchedule(
+    wishQuery.data?.status === 'OPEN' && wishId && accountId && apiBaseUrl
+      ? { api: apis.wishes, apiBaseUrl, accountId, spaceId, wishId }
+      : null,
+    // Read with the open wish, so Plan offers the proposed day at once.
+    true,
+  );
 
   const updateMutation = useMutation({
     mutationKey: wishWriteKey,
@@ -227,54 +226,6 @@ export function WishProductPage({
     },
   });
 
-  const convertMutation = useMutation({
-    mutationKey: wishWriteKey,
-    mutationFn: ({
-      wish,
-      title,
-      description,
-      placeId,
-      schedule,
-    }: {
-      wish: WishDetail;
-      title?: string;
-      description?: string;
-      placeId?: string;
-      schedule?: PlanSchedule;
-    }) =>
-      apiCall(() =>
-        apis.plans.convertWishToPlan({
-          spaceId,
-          wishId: wish.id,
-          ifMatch: planningIfMatch(wish),
-          wishToPlan: { title, description, placeId, schedule },
-        }),
-      ),
-    onSuccess: async (result) => {
-      queryClient.setQueryData(key, result.wish);
-      queryClient.setQueryData(
-        authorSummaryQueryKeys.planDetail(spaceId, result.plan.id),
-        result.plan,
-      );
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'wishes', spaceId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'plans', spaceId],
-        }),
-        queryClient.invalidateQueries({ queryKey: key }),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      navigate(planDetailPath(result.plan.id), {
-        replace: true,
-        state: resolveOrigin(originKey)
-          ? { taskOriginKey: originKey }
-          : undefined,
-      });
-    },
-  });
-
   const deleteMutation = useMutation({
     mutationKey: wishWriteKey,
     networkMode: 'always',
@@ -285,8 +236,14 @@ export function WishProductPage({
           spaceId,
           wishId: wish.id,
           ifMatch: planningIfMatch(wish),
+          // Deleting the resting Plan needs the version the couple was shown.
+          ...(resting ? { restingPlanVersion: resting.plan.version } : {}),
         }),
       );
+    },
+    onError: () => {
+      void wishQuery.refetch();
+      if (resting) void restingQuery.refetch();
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
@@ -304,48 +261,19 @@ export function WishProductPage({
 
   function isWishWritePending() {
     return (
-      completion.isInFlight() ||
       queryClient.isMutating({ mutationKey: wishWriteKey, exact: true }) > 0
     );
   }
 
-  // Once the wish is no longer open the continue dialog has done its job. It
-  // closes without returning focus to the menu, so the continuation heading
-  // keeps it.
   const wishStatus = wishQuery.data?.status;
+  // A suggestion to plan this wish (date idea, wish round) opens the plan
+  // editor straight away.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the wish is known.
   useEffect(() => {
-    if (wishStatus && wishStatus !== 'OPEN' && continueOpen)
-      continueSheet.current?.closeForNavigation(() => setContinueOpen(false), {
-        animateExit: false,
-      });
-  }, [wishStatus, continueOpen]);
-
-  // A modal dialog can still be leaving (its exit animation) when the wish
-  // turns completed, and it hands focus back to its opener as it goes. The
-  // confirmed continuation takes focus once no dialog is open any more.
-  useEffect(() => {
-    if (!showCompletionContinuation || continueOpen) return;
-    if (wishStatus !== 'COMPLETED') return;
-    let frame = 0;
-    let tries = 0;
-    const settle = () => {
-      const heading = completionHeadingRef.current;
-      if (!heading?.isConnected) return;
-      if (document.querySelector('dialog[open]') && tries < 120) {
-        tries += 1;
-        frame = requestAnimationFrame(settle);
-        return;
-      }
-      heading.focus();
-      heading.scrollIntoView?.({ block: 'center' });
-      frame = requestAnimationFrame(() => {
-        if (heading.isConnected && document.activeElement !== heading)
-          heading.focus({ preventScroll: true });
-      });
-    };
-    settle();
-    return () => cancelAnimationFrame(frame);
-  }, [showCompletionContinuation, continueOpen, wishStatus]);
+    if (!convertDraft || wishStatus !== 'OPEN') return;
+    // Replaces this page, so Back from the editor does not land here again.
+    openPlanEditor(convertDraft, true);
+  }, [wishStatus]);
 
   if (!wishId) {
     return (
@@ -389,26 +317,6 @@ export function WishProductPage({
     });
   }
 
-  function submitConvert(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!wish || isWishWritePending()) return;
-    const data = new FormData(event.currentTarget);
-    const title = String(data.get('title')).trim();
-    const description = String(data.get('description')).trim();
-    const placeId = String(data.get('placeId')).trim();
-    const schedule = planScheduleFromInputs(
-      String(data.get('plannedDate') ?? ''),
-      String(data.get('plannedTime') ?? ''),
-    );
-    convertMutation.mutate({
-      wish,
-      title: title || undefined,
-      description: description || undefined,
-      placeId: placeId || undefined,
-      schedule,
-    });
-  }
-
   function startEdit() {
     if (!wish || isWishWritePending()) return;
     updateMutation.reset();
@@ -419,22 +327,57 @@ export function WishProductPage({
     setEditingWish(wish);
   }
 
-  function openMemoryComposer() {
+  function openPlanEditor(
+    draft: { title?: string; description?: string; plannedOn?: string } = {},
+    replace = false,
+  ) {
+    if (!wish || !accountId || !apiBaseUrl) return;
+    const continuationOriginKey = captureOrigin({
+      planningSegment: 'wishes',
+      selectedKey: wish.id,
+    });
+    // A pending date proposal is the first suggestion for the Plan's day.
+    const plannedOn = draft.plannedOn || proposed.date || undefined;
+    navigate(PLAN_CREATE_ROUTE, {
+      replace,
+      state: {
+        ...(continuationOriginKey
+          ? { taskOriginKey: continuationOriginKey }
+          : {}),
+        sourceWish: {
+          id: wish.id,
+          spaceId,
+          accountId,
+          instance: apiBaseUrl,
+          draft: { ...draft, ...(plannedOn ? { plannedOn } : {}) },
+        },
+      },
+    });
+  }
+
+  /** `completeOnSave`: "We did it", the saved moment marks the wish experienced. */
+  function openMemoryComposer(completeOnSave = false) {
     if (!wish) return;
     const continuationOriginKey = captureOrigin({
       planningSegment: 'wishes',
       selectedKey: wish.id,
     });
+    // The moment that fulfilled the wish is linked to it once it is saved.
     navigate(MEMORY_CREATE_ROUTE, {
-      state: continuationOriginKey
-        ? { taskOriginKey: continuationOriginKey }
-        : undefined,
+      state: {
+        ...(continuationOriginKey
+          ? { taskOriginKey: continuationOriginKey }
+          : {}),
+        sourceWish: {
+          id: wish.id,
+          title: wish.title,
+          spaceId,
+          accountId,
+          instance: apiBaseUrl,
+          ...(completeOnSave ? { completeOnSave: true } : {}),
+        },
+      },
     });
-  }
-
-  function dismissCompletionContinuation() {
-    backLinkRef.current?.focus();
-    setDismissedCompletion(completion.confirmedResult);
   }
 
   const backButton = (
@@ -445,7 +388,7 @@ export function WishProductPage({
       className="back-link tertiary"
       onClick={() => requestReturn(originKey, `${appRoutePath('plan')}#wishes`)}
     >
-      {t(resolveOrigin(originKey) ? 'taskBoundary.back' : 'm5s3.common.back')}
+      {t(resolveOrigin(originKey) ? 'common.back' : 'm5s3.common.back')}
     </TaskBackButton>
   );
 
@@ -534,7 +477,6 @@ export function WishProductPage({
       <WishJourneyPath
         className="wish-detail-journey"
         stage={wishJourneyStage(wish)}
-        advancing={showCompletionContinuation}
       />
       {wish.status === 'PLANNED' && wish.plan ? (
         <Link
@@ -550,19 +492,21 @@ export function WishProductPage({
         </Link>
       ) : null}
 
-      {completion.pendingRequest ? (
-        <p className="planen-detail-pending" role="status">
-          {t('m5s3.wish.completePending')}
-        </p>
-      ) : null}
-      {/* Outside the dialog, so a failed completion stays visible after it closes. */}
-      {completion.error ? (
+      {resting ? (
+        <RestingPlanRow
+          resting={resting}
+          wishId={wish.id}
+          apis={apis}
+          spaceId={spaceId}
+          apiBaseUrl={apiBaseUrl}
+          accessToken={accessToken}
+        />
+      ) : wish.hasRestingPlan && restingQuery.error ? (
         <ProblemState
-          error={completion.error}
-          onRetry={() => void wishQuery.refetch()}
+          error={restingQuery.error}
+          onRetry={() => void restingQuery.refetch()}
         />
       ) : null}
-
       {wish.description ? (
         <div className="page-reading planen-section planen-section-content">
           <ExpandableDescription
@@ -610,35 +554,7 @@ export function WishProductPage({
         />
       ) : null}
       <div className="planning-detail-grid">
-        {wish.status === 'COMPLETED' && showCompletionContinuation ? (
-          <section
-            className="planning-subsection eimir-motion-success"
-            aria-labelledby="wish-completion-heading"
-          >
-            <h2
-              id="wish-completion-heading"
-              ref={completionHeadingRef}
-              tabIndex={-1}
-            >
-              {t('m5s3.wish.completionTitle')}
-            </h2>
-            <p>{t('m5s3.wish.completionIntro')}</p>
-            <div className="form-actions">
-              <button type="button" onClick={openMemoryComposer}>
-                {t('m5s3.wish.createMemory')}
-              </button>
-              <button
-                type="button"
-                className="tertiary"
-                onClick={dismissCompletionContinuation}
-              >
-                {t('m5s3.wish.completionDone')}
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        {wish.status === 'COMPLETED' && !showCompletionContinuation ? (
+        {wish.status === 'COMPLETED' ? (
           <section className="planning-subsection wish-completed-section">
             <p>{t('m5s3.wish.completedBody')}</p>
             {wish.capabilities.canEdit ? (
@@ -674,92 +590,6 @@ export function WishProductPage({
             ) : null}
           </section>
         ) : null}
-
-        {wish.capabilities.canEdit ? (
-          <ShortTaskSheet
-            ref={continueSheet}
-            open={continueOpen}
-            title={t('m5s3.wish.actionsHeading')}
-            restoreFocusRef={menuTrigger}
-            onClose={() => setContinueOpen(false)}
-          >
-            <section className="planning-subsection">
-              <h2>{t('m5s3.wish.completeHeading')}</h2>
-              <p>{t('m5s3.wish.completeIntro')}</p>
-              <button
-                type="button"
-                className="planen-complete-cta"
-                onClick={() => {
-                  if (!isWishWritePending()) completion.complete(wish);
-                }}
-                aria-disabled={writesPending || undefined}
-              >
-                {completion.pendingRequest !== null
-                  ? t('m5s3.wish.completing')
-                  : t('m5s3.wish.complete')}
-              </button>
-            </section>
-            <section className="planning-subsection">
-              <h2 ref={convertHeadingRef}>{t('m5s3.wish.convertHeading')}</h2>
-              <p>{t('m5s3.wish.convertIntro')}</p>
-              <form
-                className="form-grid free-composer"
-                onSubmit={submitConvert}
-              >
-                <fieldset
-                  className="planen-lifecycle-fieldset"
-                  disabled={writesPending}
-                >
-                  <label htmlFor="wish-plan-title">
-                    {t('m5s3.wish.planTitle')}
-                  </label>
-                  <input
-                    id="wish-plan-title"
-                    name="title"
-                    maxLength={200}
-                    placeholder={wish.title}
-                    defaultValue={convertDraft?.title}
-                  />
-                  <label htmlFor="wish-plan-description">
-                    {t('m5s3.common.description')}
-                  </label>
-                  <textarea
-                    id="wish-plan-description"
-                    name="description"
-                    rows={4}
-                    defaultValue={convertDraft?.description}
-                  />
-                  <label htmlFor="wish-plan-place">
-                    {t('m5s3.common.place')}
-                  </label>
-                  <select id="wish-plan-place" name="placeId" defaultValue="">
-                    <option value="">{t('m5s3.common.noPlace')}</option>
-                    {placesQuery.data?.map((place) => (
-                      <option key={place.id} value={place.id}>
-                        {place.name}
-                      </option>
-                    ))}
-                  </select>
-                  <PlanScheduleFields
-                    idPrefix="wish-plan-schedule"
-                    defaultDate={convertDraft?.plannedOn}
-                  />
-                  <button type="submit" disabled={writesPending}>
-                    {convertMutation.isPending
-                      ? t('m5s3.wish.converting')
-                      : t('m5s3.wish.convert')}
-                  </button>
-                </fieldset>
-                {convertMutation.error ? (
-                  <ProblemState
-                    error={convertMutation.error}
-                    onRetry={() => void wishQuery.refetch()}
-                  />
-                ) : null}
-              </form>
-            </section>
-          </ShortTaskSheet>
-        ) : null}
       </div>
 
       <ItemMenuSheet
@@ -769,6 +599,54 @@ export function WishProductPage({
         sheetRef={menuSheet}
         onClose={() => setMenuOpen(false)}
       >
+        {wish.status === 'OPEN' &&
+        wish.capabilities.canEdit &&
+        accountId &&
+        apiBaseUrl &&
+        !resting &&
+        !wish.hasRestingPlan ? (
+          <ItemMenuOption
+            icon="kalender"
+            title={t('m5s3.wish.planAction')}
+            hint={t('m5s3.wish.planHint')}
+            disabled={writesPending}
+            onClick={() =>
+              leaveItemMenu(
+                menuSheet,
+                () => openPlanEditor(),
+                () => setMenuOpen(false),
+              )
+            }
+          />
+        ) : null}
+        {wish.status === 'OPEN' && wish.capabilities.canEdit ? (
+          <ItemMenuOption
+            icon="momente"
+            title={t('m5s3.wish.experiencedAction')}
+            hint={t('m5s3.wish.experiencedHint')}
+            disabled={writesPending}
+            onClick={() =>
+              leaveItemMenu(
+                menuSheet,
+                () => openMemoryComposer(true),
+                () => setMenuOpen(false),
+              )
+            }
+          />
+        ) : null}
+        {resting && wish.status === 'OPEN' && wish.capabilities.canEdit ? (
+          <ItemMenuOption
+            icon="kalender"
+            title={t('restingPlan.again.action')}
+            hint={t('restingPlan.again.hint')}
+            disabled={writesPending}
+            onClick={() => {
+              if (isWishWritePending()) return;
+              setMenuOpen(false);
+              setAgainOpen(true);
+            }}
+          />
+        ) : null}
         {wish.capabilities.canEdit ? (
           <ItemMenuOption
             icon="pen"
@@ -803,14 +681,16 @@ export function WishProductPage({
             }}
           />
         ) : null}
-        {wish.status === 'OPEN' && wish.capabilities.canEdit ? (
+        {resting && wish.capabilities.canEdit ? (
           <ItemMenuOption
-            icon="sparkle"
-            title={t('m5s3.wish.actionsHeading')}
+            icon="trash"
+            danger
+            title={t('restingPlan.delete.menu')}
             disabled={writesPending}
             onClick={() => {
+              if (isWishWritePending()) return;
               setMenuOpen(false);
-              setContinueOpen(true);
+              setConfirmRestingDelete(true);
             }}
           />
         ) : null}
@@ -818,7 +698,8 @@ export function WishProductPage({
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('m5s3.common.delete')}
+            title={t(resting ? 'restingPlan.wishDelete.menu' : 'common.delete')}
+            hint={resting ? t('restingPlan.wishDelete.hint') : undefined}
             disabled={writesPending}
             onClick={() => {
               if (isWishWritePending()) return;
@@ -830,13 +711,51 @@ export function WishProductPage({
         ) : null}
       </ItemMenuSheet>
 
+      {resting ? (
+        <>
+          <RestingPlanAgainSheet
+            apis={apis}
+            spaceId={spaceId}
+            wish={wish}
+            resting={resting}
+            open={againOpen}
+            proposed={proposed}
+            restoreFocusRef={menuTrigger}
+            onClose={() => setAgainOpen(false)}
+            onRestored={(plan) =>
+              navigate(planDetailPath(plan.id), {
+                replace: true,
+                state: resolveOrigin(originKey)
+                  ? { taskOriginKey: originKey }
+                  : undefined,
+              })
+            }
+          />
+          <RestingPlanDeleteSheet
+            apis={apis}
+            spaceId={spaceId}
+            wish={wish}
+            resting={resting}
+            open={confirmRestingDelete}
+            restoreFocusRef={menuTrigger}
+            onClose={() => setConfirmRestingDelete(false)}
+          />
+        </>
+      ) : null}
       <ItemDeleteSheet
         sheetRef={deleteSheet}
         open={confirmDelete}
         title={t('m5s3.common.deleteHeading')}
-        body={t('m5s3.wish.deleteConsequence')}
+        body={
+          resting
+            ? t('restingPlan.wishDelete.body', {
+                title: planListTitle(resting.plan, t),
+                contents: planContentsSentence(resting.contents, t),
+              })
+            : t('m5s3.wish.deleteConsequence')
+        }
         confirmLabel={t('m5s3.common.confirmDelete')}
-        pendingLabel={t('m5s3.common.deleting')}
+        pendingLabel={t('common.deleting')}
         pending={deleteMutation.isPending}
         error={deleteMutation.error}
         restoreFocusRef={menuTrigger}

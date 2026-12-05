@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
   issues: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -29,6 +30,9 @@ jobs:
       - name: Check living status against GitHub
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Optional repository variable; unset or empty means this repository.
+          # The workflow token reads Issues of this repository (or a public one).
+          EIMIR_STATUS_TRACKER_REPOSITORY: ${{ vars.EIMIR_STATUS_TRACKER_REPOSITORY }}
         run: python3 tools/ci/status_drift.py --online
 
       # Automated version bumps do not make a new reuse decision. The component
@@ -117,3 +121,67 @@ jobs:
 
           echo "Required reuse documentation sections are present."
 
+      # The design review shares this job. Its steps also run after a failed reuse
+      # step, so one run reports both results.
+      - name: Verify classifier unit tests
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts.test_classify_product_design_paths
+
+      - name: Verify product design review gate unit tests
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts.test_verify_product_design_review
+
+      - name: Detect client UI changes
+        id: ui
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          files="$(gh api --paginate "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename')"
+          printf '%s\n' "$files"
+
+          # Presentation and runtime design sources classified according to the
+          # Web-first Product Reference: design/**, web/public/**, web/index.html,
+          # and web/src/** (excluding web/src/api/generated/**). Capacitor wrapper
+          # and native capability paths are not a second product-UI surface.
+          ui_files="$(python3 scripts/classify_product_design_paths.py <<< "$files")"
+
+          if [ -n "$ui_files" ]; then
+            printf 'User-facing client paths changed:\n%s\n' "$ui_files"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No user-facing client path changed."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify Product Design / UX declarations
+        if: ${{ !cancelled() && steps.ui.outcome == 'success' }}
+        shell: bash
+        env:
+          UI_CHANGED: ${{ steps.ui.outputs.changed }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_product_design_review.py
+
+  # The Android release gate requires a check with this name on release/ branches.
+  product-design-review:
+    name: Product Design Review
+    needs: reuse-review
+    if: startsWith(github.head_ref, 'release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: echo "Reuse Review includes the Product Design review and passed."

@@ -26,6 +26,7 @@ import {
   signIn,
 } from '../support/storyTimelineFixture';
 import { editViaMenu } from '../support/itemMenu';
+import germanUi from '../../src/i18n/locales/de';
 
 const PHOTO = fs.readFileSync(
   path.resolve(
@@ -60,7 +61,7 @@ async function finishPlaceEditor(page: Page) {
     exact: true,
   });
   await picker
-    .getByRole('button', { name: experiences.finish, exact: true })
+    .getByRole('button', { name: germanUi.common.done, exact: true })
     .click();
   await expect(picker).toHaveCount(0);
 }
@@ -112,7 +113,7 @@ test('the saved Place opens the pinned map directly, restores the moment and ret
     }),
   ).toBeVisible();
   await page
-    .getByRole('button', { name: taskBoundary.back, exact: true })
+    .getByRole('button', { name: germanUi.common.back, exact: true })
     .click();
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   await expect(place).toBeVisible();
@@ -123,7 +124,7 @@ test('the saved Place opens the pinned map directly, restores the moment and ret
       exact: true,
     }),
   ).toBeVisible();
-  await editViaMenu(page, memoryProduct.edit);
+  await editViaMenu(page, germanUi.common.edit);
   const picker = await openPlaceEditor(page);
   await expect(
     picker
@@ -131,9 +132,10 @@ test('the saved Place opens the pinned map directly, restores the moment and ret
       .getByText(localeFixture.photoPlaces.resolvedAddress, { exact: true }),
   ).toBeVisible();
   await finishPlaceEditor(page);
+  // Nothing changed, so the editor closes without asking.
   await page
     .locator('.composer-header')
-    .getByRole('link', { name: taskBoundary.back, exact: true })
+    .getByRole('button', { name: germanUi.common.close, exact: true })
     .click();
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   expect(state.writes).toEqual([]);
@@ -169,11 +171,11 @@ test('a pending photo location becomes a readable address without another upload
     }),
   ).toBeVisible();
   await page
-    .getByRole('button', { name: taskBoundary.back, exact: true })
+    .getByRole('button', { name: germanUi.common.back, exact: true })
     .click();
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   await expect(place).toBeFocused();
-  await editViaMenu(page, memoryProduct.edit);
+  await editViaMenu(page, germanUi.common.edit);
   const picker = await openPlaceEditor(page);
   await expect(
     picker
@@ -201,7 +203,7 @@ test('canonical Place correction returns to the originating saved moment', async
       exact: true,
     }),
   ).toBeVisible();
-  await editViaMenu(page, m5s3.common.edit);
+  await editViaMenu(page, germanUi.common.edit);
   await page
     .getByLabel(m5s3.place.name, { exact: true })
     .fill(localeFixture.photoPlaces.correctedName);
@@ -215,7 +217,7 @@ test('canonical Place correction returns to the originating saved moment', async
     }),
   ).toBeVisible();
   await page
-    .getByRole('button', { name: taskBoundary.back, exact: false })
+    .getByRole('button', { name: germanUi.common.back, exact: false })
     .click();
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal\/edit$/);
   await expect(
@@ -233,7 +235,7 @@ test('leaving the Memory editor for a Place requires a deliberate decision about
   const state = await installPhotoPlaces(page);
   await signIn(page);
   await page.goto('/story/memories/mem-canal/edit');
-  const body = page.locator('#memory-edit-body');
+  const body = page.locator('#moment-edit-body');
   await body.fill('An unsaved personal memory');
   const openPlace = async () => {
     const actions = await openPlaceActions(page);
@@ -568,7 +570,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         page.getByRole('button', { name: photoPlaceCopy.add }),
       ).toHaveCount(0);
       await expect(page.locator('.moment-place-overflow')).toHaveCount(0);
-      await editViaMenu(page, memoryProduct.edit);
+      await editViaMenu(page, germanUi.common.edit);
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal\/edit$/);
       const dialog = await openPlaceActions(page);
       await expect(
@@ -629,14 +631,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await finishPlaceEditor(page);
       await expect(page.locator('.composer-place-context')).toHaveCount(0);
       await page
-        .getByRole('button', { name: memoryProduct.save, exact: true })
+        .getByRole('button', { name: germanUi.common.save, exact: true })
         .click();
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
       await expect(
         page.getByText(localeFixture.photoPlaces.resolvedName, { exact: true }),
       ).toHaveCount(0);
       expect(state.writes).toEqual(['save']);
-      await editViaMenu(page, memoryProduct.edit);
+      await editViaMenu(page, germanUi.common.edit);
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal\/edit$/);
       await expect(
         page.getByText(localeFixture.photoPlaces.resolvedName, { exact: true }),

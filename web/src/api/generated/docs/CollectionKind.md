@@ -1,7 +1,7 @@
 
 # CollectionKind
 
-Presentation variant of a Collection, fixed when it is created (#1808).
+Presentation variant of a Collection, fixed when it is created (#1808).  Only ``SHOPPING`` changes what a list can do. ``TODO`` and ``PACKING`` say how the list is presented; in every other respect they are generic lists.
 
 ## Properties
 

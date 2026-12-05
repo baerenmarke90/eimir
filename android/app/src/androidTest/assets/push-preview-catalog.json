@@ -5357,6 +5357,828 @@
         "de": "Kommentare ansehen",
         "en": "View comments"
       }
+    },
+    {
+      "id": "v4-OPERATOR_ALERT-FAILED_JOBS",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756560000",
+        "kind": "OPERATOR_ALERT",
+        "name": "",
+        "title": "",
+        "targetType": "FAILED_JOBS",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 4600,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..4yLpS6DCiVGUmj-I.5kGG7qLld2aC7hL6lnvmyA-NB0LTM203zUfXlQsPcH5z174IhX3AVRh6OKaarK3HNK7EQjABLDe1kQde-WFuiuzM7y2j2YoiCFNeyGZqcyXOVGNFKrnpj5dXxpohNOdf1KmKROmL43e2tQb_qug7ejUBQ70EfbaT978liYt-uj8HGHI8tu_lEJQE0SI4_lQB42_Lf9H63AkdlJai1LNmtDMdHDBcKEpcCj9fKly9in5TklvGWJGGjd5t-NUwvtcQKbq_z6cEbNjEsSKuPZ6Ep4zlwK6ESg.0Ee-rIGx-33tBS217z4QlQ",
+      "expectedBody": {
+        "de": "Serververwaltung: Hintergrundjobs sind fehlgeschlagen.",
+        "en": "ServerAdmin: background jobs failed."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v4-OPERATOR_ALERT-SPACE_QUOTA_PRESSURE",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756560001",
+        "kind": "OPERATOR_ALERT",
+        "name": "",
+        "title": "",
+        "targetType": "SPACE_QUOTA_PRESSURE",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 4600,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..FqCzpc93-KAvs8bi.de6KCKbDLVQsO4sKPOeE-bgFOQcHbpXTlH7S-kh5j1COJZk1cAlnRoG3aF10bcC2XNSCxXhbR2ea_3cnToyHvauQ-fVuC2rU-DL40rbL7cD9TYxe91kZCZeLDus8CELwQJF2D0DfkDg6IWDad5GfPqs0JVMShQ6eexM9P7pDefxlg7uDb1xBECUwXYmBXqQ9VIDLOr1w9YE6b6Z_rqqOM1OLxy0nSZsxSAjnh3XeQYz0Z8jraxcI2TJUrQWQB1JnuQuewRlHmD0NkkFDH6rTpI1WS5dwuT3bGEUvwIIXeg.r88Lp8YkZpWdRAjjUMC95w",
+      "expectedBody": {
+        "de": "Serververwaltung: Ein Space ist fast voll.",
+        "en": "ServerAdmin: a Space is almost full."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v4-OPERATOR_ALERT-DISK_PRESSURE",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756560002",
+        "kind": "OPERATOR_ALERT",
+        "name": "",
+        "title": "",
+        "targetType": "DISK_PRESSURE",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 4600,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..-M1uUE6bSYeCN_Nn.Ar8YOF8dk-ZNS8KeWVq_ZOTn1dtbTWMdkD-iEnuajE3rxfxyNDhYzrcNWvB3qdi0bJ6WHiG-THbaR-apLAqcOSLdbL5l60ELGqeUIaNSQ7Ov8x-ZGDEQm37wnfVhHp36lNuXwQNXCbcMmIi_S9ckjx7ar_xnC9emVm0L4q0fqS-9Yfs-IH10PL_VNT-cO5C6xLSralJmifwAJKUahxefYJ3K5W6NPksGGUmuBuaaLkYaL0iN7y7-jqpcWvWDW4XuUJoY4USnHbwOq5eAxKSLvf9xFjxTzRq0.fxP-DJHpiS9E6h-gV4TjYQ",
+      "expectedBody": {
+        "de": "Serververwaltung: Der Medienspeicher ist fast voll.",
+        "en": "ServerAdmin: media storage is almost full."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v4-OPERATOR_ALERT-DELIVERY_FAILURES",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756560003",
+        "kind": "OPERATOR_ALERT",
+        "name": "",
+        "title": "",
+        "targetType": "DELIVERY_FAILURES",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 4600,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..FSSaSWQbrMrP4JQ_.bgM0t73oJHFuIBd37mbsdkbi5XfwpK697RkcwPdT4FFNCMF5m-k_-Xx2mqsk8j9WCuP_ScDzJYqERjgot8nh4DfE1fFoygXMDKQHxufAeFGH8gwPhGtIp6j9Bd27K0yj6Mb0Edibh-OrEZvAHL71GoPEn_doWInu7SMJARR6wT02V2w3Z8ALPQ1pTFRv-q3rXI_SddpDDFKEFGVhWKiFhp-u2DCp6x3A2GpU9anO8aavWYPgIs0J4uLb-WQT_7kwAwZNdpYXMAbKetNjOTkqGl1D2g6Vg8kyfEg_Qg.eJebFU1OYxW6gtb_4hAnYw",
+      "expectedBody": {
+        "de": "Serververwaltung: Mails oder Pushes schlagen fehl.",
+        "en": "ServerAdmin: emails or push notices are failing."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v4-OPERATOR_ALERT-BACKUP_NOT_CONFIGURED",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756560004",
+        "kind": "OPERATOR_ALERT",
+        "name": "",
+        "title": "",
+        "targetType": "BACKUP_NOT_CONFIGURED",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 4600,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..fnKaYe_S4xtDSyLb.-b6PLU5VN5axMcrye6fnPGp36YT0jhgs09P5YF6nLkX0SIhXS_liuaZyxKt67Y3d_bivDuTfup5TCoUDAZms3Vn6Upp_7z2Z03cu-kZNaW9vew281_M33LPIa8Xuj4wog5Brr_4YBSfNDeCr48nCTf5J3cYqFqg5dReE1rPqJPJi5EB9ccx2QmyzL-0fcoPT_Pb-YMKIZIlDr7_oaIN2EKD_PC8RSv33Oh-oSboqm3urAzg1SVAeMzNCjSBBsosXGNnH2nS-bpxqTLdis-fBdOblhpW3vc7_WaEk5xFne4w.jbYrL2x5sG9aivKTICxKsg",
+      "expectedBody": {
+        "de": "Serververwaltung: Es ist keine Sicherung eingerichtet.",
+        "en": "ServerAdmin: no backup is set up."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v4-OPERATOR_ALERT-SUPPORT_REPORTS",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756560005",
+        "kind": "OPERATOR_ALERT",
+        "name": "",
+        "title": "",
+        "targetType": "SUPPORT_REPORTS",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 4600,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..YG7jP-TE87ANe8Ri.CyQquITJYTOZP76QYPZhGFwrpaWXff7NLCT9Fwv7fKZ_Jy4qi4MyzjhWNX1-PhYRPfTsT0XbE6IXPax1_A4kp7PIYJCmNSAFXrKMNAO4KTQxinOAkivoY9A983mtieqfL1_gn_NWBf3_NgSVWT0XVJJuCxWOAbiZbURjIPIWvAU8JYSZD5q3lWIp5WRjTjL4hSXW2iQMSTbqOJ1BxTMi4dEGhPRpsH2HYKaSHOpEyJP8wft2j_Ppq_HCDd6rSr6IXg0mcyWef_84Gm2DsPcLvQGmW4YI7MjKr1U.BQ2QOiBN4dQLOswTHzpTGA",
+      "expectedBody": {
+        "de": "Serververwaltung: Neue Support-Meldung.",
+        "en": "ServerAdmin: new support report."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v4-OPERATOR_ALERT-FUTURE_TOPIC",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756560006",
+        "kind": "OPERATOR_ALERT",
+        "name": "",
+        "title": "",
+        "targetType": "FUTURE_TOPIC",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 4600,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..5deVtX5znnSIZ3Nj.CO-zhL8kpf0GO97Tpzouc7eHrpkrGhKTsjK2LFEGKvP76Ja95ky21mpig5LwyNSumm8Xxp_t4BH47iN7raUacWvtbcepbew3LU7j1dDcDKjLWtLqSTDOWlymhYCgPe1DNW0cxsXE4Oe1THYc7IefJYduV-MARod9P8ZB6avzfBfUzeG8WXehLU8WTHjf-t5-ZuVzWF-SEaqV-oIBwnPCSRznPLW0mcBSEKkIcLrolIou0eWbpfklkzV4Ie90DC2VlhHxDY-B_1LKEgncWwqYIaMZub7xJH0.VuxQ6fSY-qV2usShAjnyFg",
+      "expectedBody": {
+        "de": "Neue Warnung in der Serververwaltung.",
+        "en": "New ServerAdmin alert."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v4-GENTLE_PROMPT-empty",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756564444",
+        "kind": "GENTLE_PROMPT",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..4K3FTNUz9KZFJLRC.tyc_fWeKwnd20OzSPEdH-TuHfog6rRep00SDe70-2AHM99buMr-wiJwfkwQWMEBuWVVCuGugrfXet2JGcVojFNlYMRCVBMvhMgysPpVKZG5MYLtAM8SYKZstq5AIeeDzlxAQAj7UtTK6S4b3ScjfJKGcwcY9NcXmQGBiW7rMRz9-GwlCKRYHywVSIDQglKjsVemj6bfc7x1hPoMMA-Oyr9xXkT-MnanYBXGq3HORldF1MGXULRljdcGpFI9M6qVhZUo7jMT3B8MNOihRqF0.ABmYaZhoVmzAF6Ug0ydSyQ",
+      "expectedBody": {
+        "de": "Wenn du magst: Halte einen Moment fest.",
+        "en": "If you feel like it, capture a moment."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v4-GENTLE_PROMPT-title",
+      "payload": {
+        "v": 4,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756564444",
+        "kind": "GENTLE_PROMPT",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..TUig7LlTUiuu8DXS.Pb_Eje_d-bEtmnwh-ZoXF_8E6eynbckAAsvRMBrZ6ddPme4Iv235cltNggkwarXQL6NmcNeaixnQKuhmX3N-4DjvG813h5egASO_UKCYDDP-L0CPVW3HTgCmsA1loEh5dZV5_TPjnRTEWGjN_Ks5R_PZ7MCxK9gDC8TUNjS2O5PSnhrdhv_jiRZzyefRvVsrdRzaGqe1K0k6nfKTw3ebO0kl9pUFz0z5KBiUmc9XqhYghdkbqM9caGOV4ZCsyivNupoanB_rd6rN0b7jfZ4cWyOaH29gakZqWY1UlDKkxQ.syfy3nU3QDmbecuL7uKH4Q",
+      "expectedBody": {
+        "de": "Wenn du magst: Halte einen Moment fest.",
+        "en": "If you feel like it, capture a moment."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v5-ONCE_MESSAGE_RECEIVED",
+      "payload": {
+        "v": 5,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756565555",
+        "kind": "ONCE_MESSAGE_RECEIVED",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..uRu7PIFhRscUm-XO.YzZwVkXRzqgpwxB2YW_pMnLiLWJm-buJ0WVPQxIF9Mfolc05YeUPW3XyBrIML-Cp2ikwmPFlJxboutJe9RxlmUQZcMXyvh7Qc9uzcrG4K08k9O436ZF6PtLH4SqTHBLpU_Nh3AZynlKRQBDKnAV1B_d46V6P5cUwLsv4sYlyIn1jrqxKYxoV4f8yQqiRB32opQzr1oHTdxQWa_4VlcarCGHbvV7wo68_Z2FSNcmLALrbzSDKfKakzOoyAzP8Im1zAhvmngF3XVaTtVUsZ7zimww55UrCOg.3wLsfhp7BiG7p_OT9vfYOg",
+      "expectedBody": {
+        "de": "Alex hat dir eine Einmalnachricht geschickt.",
+        "en": "Alex sent you a one-time message."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v5-ONCE_MESSAGE_RECEIVED-unnamed",
+      "payload": {
+        "v": 5,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756565555",
+        "kind": "ONCE_MESSAGE_RECEIVED",
+        "name": "",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..eEo3OB6A1N_qL9Qg.rpHN3NWC1cTzzZ8G8DtdmoFe9AMUg8STHr7-HD1_f_eVUp9ooWYWTY0hYlgmnx5ncDzVgOLgpXa30vRcwBsA5l-79xDk_mMzjGgfkByNlajpw21J8HTlkbCEnw4VD8EUSmCDwyrVzciOlU4CpTgfuz6O_ymaqv7VJ6w6EHtHeW2KSqgv58UGftBPGfs9sAysvi3UUIAo9SU-W0Rx5VaaqwdDMwOx0EL9mmcJdixyOv32s2VdO61tZs_BAwh_AcOF5vdNC7dn_tlHwt9fpRB80CER.dVQeQIoVosuUocKMkwlpiQ",
+      "expectedBody": {
+        "de": "Dein Partner hat dir eine Einmalnachricht geschickt.",
+        "en": "Your partner sent you a one-time message."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_HAPPINESS-empty",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0000",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..6gT-pJEm0asLMR0H.gjHdMmf35uKNS6IcT-c1jpjDuLa3HadX6zg9ro55OQ1t1Q2l7XXbPpWVMG8Mu2oiVJOvSOuwMprza-wKpY3Wrsv5QXdCM1ldo2iGyOuMgXfSgOOs0GuOxuwXSXx3-hetEMnmWcyA6Z3WQbga1IXnGk_9k97TGysw7whZmGoYHO91a48j1VDMoIOgQ2X-RE7BrJmUuUwNqEN77cE2ohVUyH3CDclpIqX1fi2D325yU0Y6mAMDvI6uBbO6Uw.EPyJE8WTHS4EbsjuKQ0oEA",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_HAPPINESS-title",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0001",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..WNeFpR6csKwe_BCH.9k5hP7lH7dhWeAse8SCZzRGIjXAsoM6EbzMPCxZrZ8jwKEDeqhW0XIAiiRPSmReAj7DvGKJ5CktQWKny7LW96Hf-cV0f9Q7EUt_Mh19UHdQ_eXwTJ-_glAoaopJkuBBd0KSLp1f8yJzJ7HboRfV5yqdosACnekjw2gfIAcXGvISpJfzjubWS8TYZ5g9HrJZVyRcUKqarU7KLjKV5thrCXxc2tXjnJ3Ak1H4nJPfwS_PXIJWDOpeZ4NRjBfaD0ylWbiB6Wo8uStD_dH6q.MXlYySD3kNyxhBmweFqI6Q",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_HAPPINESS-v2-empty",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0002",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..5LrzMX2ej_amqHGZ.XhJZ-S_FG0OlKMkZiD804BSeaKgdPBTimUCKIaue94taDJoF4YkPCx0PxUsSVbFaE3eloHp_7QCtnoDzI3bJV3SGYAlmG-JG9WBqHmkjDQYWh-bfdPM0dJ9LthXxXQLd8N073b30WjMMTZZ0V7mlkoaHkian8yvBFJ0f61ASRVjnniX7tkDktY2uIeB5WmbolKdAVGBZ7l7ViyZYqJFNzlh8F9g5uUhYqW5CQGHMeXKW5_PT5T_fXq7gxWfhPM-EgWJeqbo.y_EKUH7WSIHEIg-JfEvBUw",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v3-EXPERIENCE_GIFT_HAPPINESS-empty",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0003",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..-CyyrzkPyxs32K27.fAeWv9ooSz7sajWPhlPeSgaEi6aOb5mdVC7VXwHQQGTr5by4AC4-JulaEvOO_oS_6BU1HefcEW6TxqRNrlqVhhw0-UN36XKqEgtnDBjKsS69Qa7UwRVQEISR3Dg_LBwGV7vmRnL62sooa_Iudg_SqDnHRtXm7uKwDv1DgmD3fqkm7X2txnM3Sda6jiRCW6IoZVSkHPcZ4-Z0on89tOH5bhZLUpowXqTDVthU4JAjyax0EE0_IvGkEyinOQn8zIBke-CpiqVUuZ4DT42CsVpcIjRnxU1vV5yjTr4.MIOa2vkm_a7lk6_dvRvN7g",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v3-EXPERIENCE_GIFT_HAPPINESS-title",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0004",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..n6hpMdRwD6YiruaQ.HH4vnMHYxNQFxf7rE6qldGBBn5a1qwp6mYC8d-IFO4slSF3G4HdiRY8nKTI0OyypFS-Io2y-QJW6VJZ23DF01rrmnqHSSenHOztnSVl-99XZ9usUHGcA5cN8Az5mPsy4wXZrdulv2urCQx7OgfV9eIx-sJk-cf7DZeVyJkedQkW2lh4ybOrNeESHGKFpj7iMUUAGkN2Sdol9hHXAyLm1s_Wfcj-JF6pStdnqu2OjZVVzTb8C7JzzGVpCvs4icOd2XPG9MiMwnxzrezDBBJrVTUYiAVgE9oh2lMgnyG2gqZeGa_M2fAwU2CCEiA.0pxZQkNwrfIGhMo5Y4Agdg",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_TIME_TRAVEL-empty",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0005",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..IpViPaClanljJkaX.ZZByPfZo4lrmo2McLWBvSjHdCq7z4hbLUkyHrBI-C1_U-X4PFWT0q39Qy9rfDwTKSmezK2VvInCC589eBXa83eKOzBQycxHan6PKir5JhXh1KV5aN1XE8dyi1E2yH1g15cc1b6l8VsGglip9RMJxV1DUKWVn6428hzh5wWh1BckTOKC682NOKyEuewgfk8_XzuLVXqHi6OXvPBZ_v4uh_e3qEmEDL_T4grRzHhXer7RzRQUd-BkSCE0cdCiN.1QqqGPwaQ-_Xjc4s6Nxn5A",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_TIME_TRAVEL-title",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0006",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..PTCTjg9vqFGsWVfl.dBRxgYfZeeKIugD3XlG7wCGTwxxiQAlP9hxhiL8EVcgKSiRy7h0huHZk4hp_Rjr0t2-CWUOhkUMnbVZJVOvrErmZ5-lPnR65OdXIfrHcTx-WNvN0-2h7x6VGzPU-1HiPHMsgYA_6D80ONF0dgHfHB68Rs3pj_QqGNQh9K5pnp-Xp1DGxk_8xjjUBuWZcB4VeTfmUzYTqRu2VtUks7e9L9IRBGK-rjuFpdgdeWnfs_k9d5RPci90dT2HKr86XZkbAkZly0d0Ezwq73zj1bi0.KF_Ln6YGY9DL3Uj6WQjo-Q",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_TIME_TRAVEL-v2-empty",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0007",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..4B7m-yV6HSoL_o7B.JGOS2uMjlZ49ZjpMe9-SgU_KB8f5npZ84yVrWVMTiBeVnN5eI_JQi0Eywx4pY_8k2RA2auKjzozauaUshAXV_aq2HSD1d5J-u4_aohs6KXIVzYWD73H_R_-rK5pkpDtnqAqxUtYxhvBmmVFs5sevmwzncK6YxwsFv2bcjD_O1jQNQ-K7H_Yu5mEx_f38M8IfOMdFgL4XgUPvxv8RwKdlC65I6q3y9oAFekZZCM1XGIH1KRnpqLu7mhEgqC99c_o1rbkKi42j_Q.Qgr-GZymed10kitd1fWRnA",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v3-EXPERIENCE_GIFT_TIME_TRAVEL-empty",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0008",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..CkUm9MgjbCvtQTuq.ydnxD4dvIwADn--lzCCcrfBylU7lr1WOtXOJja_-YiOIwm2CaA5WVy0E1tcn3exDsJI6YB6RLhQaWETYulOGBQSyTWnr8VCxCZD6nACIW44mHdoP_FdE7CfAszdtdZwmEXFtUCPoXASvc7JAzt9udrzMvA8XR5H4bij-79xwsXc2SxrvbdozKk0VOs6hUV5egi_BZ6GsU3RNANQZs6STs1yI6XvssqP7In0RLSgbN8jqXmGdlq6jVHtgptkgagpx7SMoktQHXbFVyYN0MGPlBKxIXFxgfeme2ZYdGg.HJPN5uUHHjFYurLUnIQ_cA",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v3-EXPERIENCE_GIFT_TIME_TRAVEL-title",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0009",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..wQNe2X_xGa2RCmiF.BawyvRJ51Z6gvKGVrZF_IX3QXe4b4o7dGsSlazg0bG5D0ZGGKowquOyGGovHjhuKbyU351qh6YpK0S8lU_yo7aWXo5lCOVtqdvTztpCP2LXBRyr9UrbEEU6STqcEHrmEUDE-L7esukhpL00pSL_h2wGUHON3M63HZNI-bJcHEaQIl4jATtk8W3wFb7jyjGQ-bv85151CTzO-TDb_ymRJEdvY3ipeiuO9XjDCOYGzY_PdfDAQMwE3wxbJ-99SpcOYLhMEzQRquP5xI1-YnX7O6uguk-_IQmGnDAqo-b6bRdpf18y0FEvsFDx7w_9b.QQgn3p8lWbemoRJiCZmj2w",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-empty",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500001",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..V1EUSYunIwGmcEYf.BVi84PN2BaVfBfBEA03SV9Sv0WsfVfRl-9Pi28xiFEHpyxKCsC6JkpUFlc5g7mJpxdqBvttVeXvnF5_KifKZwyTmHzda-it_7UfeRUXfh6WeL-go6FpZ4NvMWLVRjOL8q6lgCtU6Ch2aHlBuofUEycEABrey1adEOXwDEG5DD1v3AOcRg1PVXZYbtgDQ7rtmPm_0yVLbvHhUnL5Kk6pWbKtTWUpbFtRTc0p2k-lHjCQfDv5veURTsWDdIiJ9-qw7EL7_C2DyBD1c.jVuLuPFmKmyBQfcIJWTStQ",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-title",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500002",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..Lek3XACR9_9U4m5O.zNg7WiQTGxSpOAseumBpt1LQz66EDdjGTLqlxg1ag2qXq8gOPaI_Ur2gxe6TxmD8jXV3TT5cy64Nm-R282jihLhOuK_nzTK9SPyWNgbNKBMneRqcqPWTSK851qS0hkpQ2xAQLiJmlDN-stKVGzCcKc3ITX-Uf6jGEOGB0rzyPjUURGt5_yXt8iKxlxVUt-5PfGYA1t7_NGqctQ5i240KD27z4X6LFSd7IGrzbxjgxxrdYe18ZUncsyrS0wjp088dcsAn0kiJGPJB9t2kq4Qlr-AW8AXKfsUC56Q.7Z5ls6thPEiRZWuTVmn2mg",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-v2-empty",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500003",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..yz_9nTKxuA57Weyo.Vcb1JoVeGuzQcwfJ9t5F-Nhl-nUWCPs-bnK_oDksx8KlgpDnNlg0gf29h1v18pDMp7tHib7me-w3UTWYiydWBr4wiUYQg6yotIimAd1ju1tHRbz_9zZT_a281Be3JVlfSNpPzT_22BvUluvAcOMGPMOkD7v5OAH7WEzsKbkcIo67z9bxGjs8_eqGaiK-E3aAnnLMRQnAqcFK0qjHtiUqXrjb4AZxk-2VQV_PlV3lHg-F4cSvxUK9FXs4ttmZeU0S8VoaEOmlDzS5BPfKzRdlpqHUYQ.Xtq59k_0-_VayDAF37MGVA",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-v2-title",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500004",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..VzxEm-F4fScWIX6G.bye5PPt35dFSE_MAURmwsS3s1wa3Xiub8RUIZckkoztR2W9kgXvGAb3AtozieAMkL6sVd9GwDQboGblLWOg-Oa2wYHsilNZ2TeV5MWZl2UqnGJTI_Xv_dFTFkZ6Vpc0k525rWZonukQRF1ShA71DuWHL8HE2bdaKpd_sB-wBw2tTnuhm8iOpfrVijb7rtf6PrIJi1wzkzA4OMwbd3kQiZ_9osEla-Q-DEjmvA4iLRHsKM7Tmz3IGTvfIbaZkp8EoWp2vZR9-zp7bdtUfjZQpQBUsGEqKhXEKgKYiUVTB8QgHbNNv.kn0U-JcktEIkPBS0081cEA",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "v3-COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-empty",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500005",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..-siezHi5GCyaBvO2.NEC2tK5l_L9ab7jz3QPGWZTlKA6oyJjUAJJ5_cbjfA3juFo_RBV425sezEaclCg-pmy4SHA8rgU4-gS97rIy9aiFjIv4i9KubW8aJ_yg9w2xqqwLLF7Hk9o-43hsrWWO8u5irmJ_8nlo0SBZ-Sjv8T2ZfyYdONL6Vtyjakpbuy8SD4hWX0CkeeovZwYXOHWINmrlIK_6G1-mjxo0NzOB9-4Vu9K5hDm8z92WgtZPZFkwZm-XuITSEPOttDJsggV7TMRUtPb1V1eT2AxG6-ingC7T6Js9IsBs5yvjNWmqabovpYcn2U0WEw.WhRpcEWrUkriONMT3VfpYw",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "v3-COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-title",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500006",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..V7luN2s7b_yfyGMe.sniwFdXRwK_jqFtM4ziA387OEyRje3pb0jFepZ88k3aK6U1mY_N2fcGeI9aFEfVVdQKhX_dF5GH87FketgJoX4c7I4HC5pvUQ7Raeyq6XwXnk6FF1Pux47obis7m6dIGE__M8ewCNtWXWgWJAxuH4y0KoFSOc0sWetgRAfeZcCHgF3QYbA-LLxe2RBbKmxIdJH6vcDcm7bjzJRLoOI2Av0H6HdN13vpZEw6SqSyzGgAhbDFYeFfQD7uRdk8ljChfCwskKlEMrrAhH4-OOeZC40pL74JSeHCtKNT4Yj6-wMfDI34cxuAG-tqJcg3U6qSy9reKZp6w2A8r.DCWxiCG8Kf_1hFBw2dCDAg",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-empty",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500007",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..1D9ntecn8ULO_OFd.XpIiHOV7N8FXdqNQJ2B4E9BAn3kcv3pyOvdvvpML3zRB1Ts1Fm_fuf0cLrOBf-WSteARKz_k_7tquCxvk8L9A1wxhCM6u6SnWdEGpG0cqw7BSNOFRvz4agGTzCJ9FCp3MP2pz82epx5eePJ64DVfdIpfIUAGnL0o1OcMrS1W97KjAuFAitxM-jlRBqW__qb0tfQIUZTfrZnLZbIC7iytn2UV68hFtRocSOJ8SKahvzw_z9_BCGCGTGUonN15beu3ACPAEflG.G5Wwbd0jhvqV1KKCXnrvyQ",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-title",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500008",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..e1v8ntmsXJEYh6Jl.xjoa8nNvzIFqXWeIDuYUsWy7x4yhunScEbTJfI8AzG5AH48P_6TxvHJCaVJQhEB9bGZBP__a2xXUg_xTp5HfGsReCu7JVdGQG3ay0aPBoTxk86GloT31yBx6W1f9_D66AlfloOnnCQaavHUAQhwGN8242-Zn79mHHjCVLU-M3eV5zZ6xvCysakY4Q_EnnUUxcQOGCXXaZ0rEZC0ZYA0pFNSAHiwz6pub63IOQgFl3eLfMYYjGBI2K0GMUB0yb3k8vFE7wCaM7hINwjTvuUgwWCWukVmPuoU.HP-DxC7oDPuAHrVsGmB5dw",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-v2-empty",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500009",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..5OCDp-Sj7jdsN7uQ.4Rlsk1MLofdM_FSSG-lUGH9q_Wd10LvnfvmO65DJluH5wlrMujVza09ymplDse2eESMGYkLdtGpCiwXe-oApYZ6UaT25d4f0YNQITa1x_24uQmCwyuBf-oN5ORYkt3x9XINg3H8qZWThpD6NkqusArdFEiDx9AhonBnpurnxKx_dER5xJlLsvZ8jgjJpnoIAE9BVNrqC-xJ7HJq8g0VTxSnNq7OCxarPUfcjjJBN73yqLPFVW89D_KAfL5PK4annEdeI_9PT8P5ZMf--N1hqlw.dIGQvKr7HlOpPvIj-bbjow",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-v2-title",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500010",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..dkOdNEXs9eCehBxY.CiV47cWJ96pnD7vKyU4NqiO5lEbVfA65htbGrMUlhWSbt6USVWOyIPW_CiNHRA4hmXFZwDs9aJjPhLB76sasMBQKEV8M6j3uVVi-Yas3HjS_ycYWKZSzSatyz1DVLVlZ03WaorvHgGhGctDRaZRPUsIZyJJIe20fpYTdYv6lC_utsBtQaX4GPmGn08yFAU4YW8Va3wgvZqjvrX5AYGk3PeCdbtnflCT79NwfI10aFn6LWXm7iBq5BPqgEen6z6OyhGIRt2D0o7GkfJUZ_H5iuEXMfT9NxhL64gqGk5bECHAx.GnvSA0J34RP-TgCT-61v_w",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "v3-COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-empty",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500011",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..k1RKDQ_Zkd59tcdK.EMMfEd_C_2EiMjfuTwXJVIakthAPz0c_2I8xg4gBqkG32eIMCYRq9Vb8jW8HDorieFEK3ONrUWEVDvxwLG6HKT0WpU013-8FDnXroxG_-0QlcatCUkzfrkdWLz5iMgT3ehhqQ1LoZ2BUrXlP3c2J_CeB2gQIDi-K-SCZO1t7s8vfnJ7i4rXSSU03n7TgeEUy78l1eJtH022M4bsUl05EJB-4J--ovC9rQk0lLk8Kvc6sg1NmxGi-hFJIG1idUwXrcLJDUydsmavQcKOUoiFT-dFqiSL69rXx2vzUkyxfQkoNjeLuxA.SVKfW4wPeP4ymhTj8BgWDQ",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "v3-COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-title",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500012",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..1uZEBPA5BArwyiQe.VuqNpbgzlHvgg1XG5NmMnYiqLOnXXW4oUvSkzRJJD8TS-aiSDxndwX-H7ArUVDtiK-X5TaJbRTqGoxE587l-q3RUaNDqA14ECk_RQPLjB_tVQqQrTjZJ3jdMamN5UttAtGm24TCFXN7XW2cfntYCDI28LJr2W-ckPO0Vic17Q-eIPnXSdBgafnzSPKguV5TWRQxCzmbJ3gDoiy84_trEeKRgmX-QmSQN4_cKaBbXogNRLIkssab4OGeL6N1YDJlJgdiRd8Ggsti8CwkdFCpEOKFpjdEisTrrlzSRmdoFQcJ5QzRErKoU5-F65JxBLKY-pFR5Kk4R.5Nb00ABLqao4LYnMZnE2_Q",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
     }
   ]
 }

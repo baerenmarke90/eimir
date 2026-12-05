@@ -3,7 +3,6 @@ import { expect, type Page, test } from '@playwright/test';
 import calendarCopy from '../../src/i18n/locales/calendarPlan';
 import experienceCopy from '../../src/i18n/locales/coupleExperiences';
 import de from '../../src/i18n/locales/de';
-import gameCopy from '../../src/i18n/locales/games';
 import mapCopy from '../../src/i18n/locales/memoryMap';
 import taskCopy from '../../src/i18n/locales/taskBoundary';
 import AxeBuilder from '../support/axe';
@@ -18,6 +17,13 @@ import {
   signIn,
   TINY_PNG,
 } from '../support/storyTimelineFixture';
+
+/** The accessible name of a place with its number of moments. */
+function placeLabel(name: string, count: number) {
+  const template =
+    count === 1 ? mapCopy.locationCount_one : mapCopy.locationCount_other;
+  return template.replace('{{name}}', name).replace('{{count}}', String(count));
+}
 
 function proSettingsRow(page: Page) {
   return page.locator('.settings-category-link[href="/more/pro"]');
@@ -135,6 +141,7 @@ for (const [width, theme] of [
         json: {
           items: [
             {
+              momentId: 'mem-canal',
               memoryId: 'mem-canal',
               previewAttachmentId: 'att-canal-1',
               previewIsSensitive: false,
@@ -147,6 +154,7 @@ for (const [width, theme] of [
               longitude: 7.16,
             },
             {
+              momentId: 'mem-walk',
               memoryId: 'mem-walk',
               title: 'One more walk together',
               happenedOn: '2026-06-12',
@@ -202,7 +210,7 @@ for (const [width, theme] of [
     }
     const place = page
       .getByRole('list', { name: mapCopy.places })
-      .getByRole('button', { name: 'Lake · 2 Erinnerungen' });
+      .getByRole('button', { name: placeLabel('Lake', 2) });
     await expect(place).toBeVisible();
     await expect(page.locator('.memory-map-marker')).toHaveCount(1);
     await expect(page.locator('.memory-map-marker-photo img')).toBeVisible();
@@ -353,6 +361,7 @@ test('failed map tiles keep memories usable at 320px with large text', async ({
       json: {
         items: [
           {
+            momentId: 'mem-canal',
             memoryId: 'mem-canal',
             title: 'A long afternoon together by the canal after our walk',
             happenedOn: '2026-10-30',
@@ -487,9 +496,7 @@ test('six Pro games retain their existing independent home', async ({
   );
   await signIn(page);
   await page.goto('/games');
-  await expect(page.locator('.games-entry-status')).toHaveText(
-    Array(6).fill(gameCopy.status.playNow),
-  );
+  await expect(page.locator('.games-entry .wir-game-art')).toHaveCount(6);
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, info, 'games-390-light.png', {
     fullPage: true,
@@ -531,6 +538,7 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
         version: number;
         tags: string[];
         attachments: never[];
+        experienceAnswers: unknown[];
         capabilities: {
           canEdit: boolean;
           canDelete: boolean;
@@ -617,6 +625,19 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
                   version: 1,
                   tags: [],
                   attachments: [],
+                  experienceAnswers: [
+                    {
+                      id: `experience-${snapshot.experienceKind.toLowerCase()}`,
+                      body: snapshot.body,
+                      author: {
+                        id: actor,
+                        displayName: asPartner ? 'Alex' : 'Lea Sommer',
+                      },
+                      version: 1,
+                      attachments: [],
+                      capabilities: { canEdit: true, canDelete: true },
+                    },
+                  ],
                   capabilities: {
                     canEdit: true,
                     canDelete: true,
@@ -786,11 +807,24 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
         const base =
           kind === 'happiness' ? '/story/happiness' : '/story/time-travel';
         await page.goto('/story', { waitUntil: 'domcontentloaded' });
-        await page
-          .getByRole('link', {
-            name: new RegExp(experienceCopy.entries[kind].title),
-          })
-          .click();
+        // The entry names today's prompt once its reads arrive after the paint.
+        const entry = page.locator(
+          `.couple-experience-links a[href="${base}"]`,
+        );
+        await expect(entry).toContainText(experienceCopy.entries[kind].title);
+        await entry.scrollIntoViewIfNeeded();
+        await page.clock.runFor(2500);
+        const id = Object.keys(experienceCopy.questions[kind])[0];
+        const question =
+          experienceCopy.questions[kind][
+            id as keyof (typeof experienceCopy.questions)[typeof kind]
+          ];
+        const invitation =
+          (experienceCopy.personal[kind] as Record<string, string>)[
+            id
+          ]?.replace('{{name}}', 'Alex') ?? question;
+        await expect(entry).toContainText(invitation);
+        await entry.click();
         await expect(page).toHaveURL(new RegExp(base + '$'));
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({
@@ -800,6 +834,20 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
         await page.addStyleTag({
           content: `html { font-size: ${width === 320 ? '200%' : '100%'}; }`,
         });
+        // The route URL changes before the lazy page and its questions render.
+        await expect(page.locator('.couple-experience-page')).toBeVisible();
+        const prompt = page.locator('.experience-prompt');
+        await expect(prompt).toHaveText(invitation);
+        // One prompt at a time: the others follow, then the first returns.
+        const other = page.getByRole('button', {
+          name: experienceCopy.other,
+          exact: true,
+        });
+        for (const last of [false, false, true]) {
+          await other.click();
+          if (last) await expect(prompt).toHaveText(invitation);
+          else await expect(prompt).not.toHaveText(invitation);
+        }
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -808,7 +856,7 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
         await captureScreenshot(
           page,
           info,
-          `${kind}-questions-${width}-${theme}.png`,
+          `${kind}-card-${width}-${theme}.png`,
           { fullPage: true },
         );
         expect(
@@ -818,40 +866,33 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
               .analyze()
           ).violations,
         ).toEqual([]);
-        const question = Object.values(experienceCopy.questions[kind])[0];
-        await expect(
-          page.locator('.couple-experience-questions a'),
-        ).toHaveCount(3);
-        await page.getByRole('link', { name: question, exact: true }).click();
-        await expect(page).toHaveURL(new RegExp(base + '/new\\?question='));
-        await expect(page.locator('.experience-selected-question')).toHaveText(
-          question,
-        );
-        await expect(page.locator('[data-focused-task="true"]')).toBeVisible();
+        await page
+          .getByRole('button', { name: experienceCopy.tell, exact: true })
+          .click();
+        const field = page.getByRole('textbox', { name: experienceCopy.words });
+        await expect(field).toBeFocused();
+        await expect(page).toHaveURL(new RegExp(base + '$'));
         const words =
           kind === 'happiness'
             ? 'Your laughter at breakfast made my day brighter.'
             : 'Do you remember laughing together in the rain by the lake?';
-        await page
-          .getByRole('textbox', { name: experienceCopy.write[kind] })
-          .fill(words);
+        await field.fill(words);
         if (kind === 'happiness' && width === 360) {
           await expect(
             page.getByText(de.memory.diary.draft.saved, { exact: true }),
           ).toBeVisible();
+          // Another prompt is open: the draft leads back to the one it belongs to.
           page.once('dialog', (dialog) => dialog.accept());
-          await page.goto(`${base}/new?prompt=second`, {
-            waitUntil: 'domcontentloaded',
-          });
+          await page.goto(base, { waitUntil: 'domcontentloaded' });
+          await other.click();
+          await page
+            .getByRole('button', { name: experienceCopy.tell, exact: true })
+            .click();
           await page
             .getByRole('button', { name: de.memory.diary.resume, exact: true })
             .click();
-          await expect(
-            page.getByRole('textbox', { name: experienceCopy.write[kind] }),
-          ).toHaveValue(words);
-          await expect(
-            page.locator('.experience-selected-question'),
-          ).toHaveText(question);
+          await expect(field).toHaveValue(words);
+          await expect(prompt).toHaveText(invitation);
         }
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({
@@ -873,7 +914,7 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
           { fullPage: true },
         );
         const composerAxe = await new AxeBuilder({ page })
-          .include('.memory-task-page')
+          .include('.couple-experience-page')
           .analyze();
         expect(composerAxe.violations).toEqual([]);
         await page
@@ -885,8 +926,10 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
           await page
             .getByRole('button', { name: taskCopy.verify, exact: true })
             .click();
-        await expect(page).toHaveURL(/\/story\/memories\/experience-/);
-        await expect(page.getByText(words, { exact: true })).toBeVisible();
+        // The card shows what was shared, in place.
+        const shared = page.locator('.experience-card-shared');
+        await expect(shared.getByText(words, { exact: true })).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(base + '$'));
         expect(notes[0].title).toBe(question);
         expect(notes[0].experienceQuestionId).toBe(
           Object.keys(experienceCopy.questions[kind])[0],
@@ -898,27 +941,18 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
               (kind === 'happiness' ? 'HAPPINESS' : 'TIME_TRAVEL'),
           ),
         ).toHaveLength(1);
-        if (kind === 'happiness' && width === 360)
-          await page.goto(base, { waitUntil: 'domcontentloaded' });
-        else await page.goBack();
-        await expect(page).toHaveURL(new RegExp(base + '$'));
         await expect(
-          page
-            .locator('.couple-experience-history-entry')
-            .filter({ hasText: words }),
+          page.getByRole('button', {
+            name: experienceCopy.shareMore,
+            exact: true,
+          }),
         ).toBeVisible();
-        await expect(
-          page
-            .locator('.couple-experience-history-entry')
-            .locator('.couple-experience-entry-question'),
-        ).toHaveText(question);
-        // The author's own answered question no longer invites a new entry.
-        await expect(
-          page.locator('.couple-experience-questions a').first(),
-        ).toHaveAttribute(
-          'href',
-          new RegExp(`/story/memories/${notes[0].id}$`),
-        );
+        // It opens as the ordinary Moment it is, and Back returns to the page.
+        await shared.getByRole('link').click();
+        await expect(page).toHaveURL(/\/story\/memories\/experience-/);
+        await page.goBack();
+        await expect(page).toHaveURL(new RegExp(base + '$'));
+        await expect(shared.getByText(words, { exact: true })).toBeVisible();
         await signIn(partnerPage);
         await partnerPage.goto('/today', { waitUntil: 'domcontentloaded' });
         const reveal = partnerPage.locator('.shared-experience-reveal');
@@ -990,19 +1024,19 @@ for (const kind of ['happiness', 'timeTravel'] as const) {
         await expect(
           partnerPage.locator('.shared-experience-reveal'),
         ).toHaveCount(0);
-        // The partner sees the answered question first and replies in its thread.
+        // The partner sees the words at once and joins the same thread.
         await partnerPage.goto(base, { waitUntil: 'domcontentloaded' });
-        const focus = partnerPage.locator('.experience-question-focus');
-        await expect(focus).toContainText(question);
         await expect(
-          focus.getByRole('link', { name: experienceCopy.addOwnAnswer }),
-        ).toHaveAttribute(
-          'href',
-          `${base}/new?replyTo=${encodeURIComponent(notes[0].id)}`,
-        );
+          partnerPage
+            .locator('.experience-card-shared')
+            .getByText(words, { exact: true }),
+        ).toBeVisible();
         await expect(
-          partnerPage.locator('.couple-experience-questions li a'),
-        ).toHaveCount(2);
+          partnerPage.getByRole('button', {
+            name: experienceCopy.addOwnAnswer,
+            exact: true,
+          }),
+        ).toBeVisible();
         expect(
           await partnerPage.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -1100,6 +1134,7 @@ for (const [width, colorScheme] of [
         json: {
           items: [
             {
+              momentId: 'mem-canal',
               memoryId: 'mem-canal',
               title: 'At the lake',
               happenedOn: '2026-10-30',
@@ -1109,6 +1144,7 @@ for (const [width, colorScheme] of [
               longitude: 7.16,
             },
             {
+              momentId: 'mem-zoo',
               memoryId: 'mem-zoo',
               title: 'At the zoo',
               happenedOn: '2026-10-29',
@@ -1185,6 +1221,7 @@ test('fullscreen map uses the whole landscape phone and puts memories beside the
       json: {
         items: [
           {
+            momentId: 'mem-canal',
             memoryId: 'mem-canal',
             title: 'Afternoon by the canal',
             happenedOn: '2026-10-30',
@@ -1203,7 +1240,7 @@ test('fullscreen map uses the whole landscape phone and puts memories beside the
   await expect(page.locator('#momente-panel-map')).toBeVisible();
   await expect.poll(() => tiles.reads()).toBeGreaterThan(0);
   await expect(
-    page.getByRole('button', { name: de.story.addMoment }),
+    page.getByRole('link', { name: de.story.addMoment }),
   ).toHaveCount(0);
   const expand = page.getByRole('button', {
     name: mapCopy.fullscreen,
@@ -1257,6 +1294,7 @@ test('map tools step aside while the map is panned and touch screens drop the zo
       json: {
         items: [
           {
+            momentId: 'mem-canal',
             memoryId: 'mem-canal',
             title: 'Afternoon by the canal',
             happenedOn: '2026-10-30',

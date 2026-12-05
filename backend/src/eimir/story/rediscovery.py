@@ -35,6 +35,7 @@ from eimir.authorization import AuthorizationContext, PrivacyClass, readable
 from eimir.chapters.models import Chapter
 from eimir.heart_moments import media as heart_media
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
@@ -144,6 +145,11 @@ def rediscovery_context(
     then falls back to date-derived wording only.
     """
     kind = RediscoveryKind(kind)
+    if kind is RediscoveryKind.MEMORY and item_id in concealment.hidden_memory_ids(
+        session, authorization
+    ):
+        # An open game hides this Moment (#2483); its context would describe it.
+        return None
     model, place_relation, place_fk, chapter_relation, chapter_fk = _MODELS[kind]
     source: Memory | HeartMoment | Milestone | None = session.execute(
         readable(model, authorization).where(model.id == item_id)
@@ -159,8 +165,8 @@ def rediscovery_context(
             .order_by(place_relation.created_at, Place.id)
         ).scalars()
     )
-    if isinstance(source, Memory) and source.payload.place_order:
-        order = source.payload.place_order
+    order = getattr(source.payload, "place_order", [])
+    if order:
         places.sort(key=lambda place: order.index(place.id) if place.id in order else len(order))
     chapter = session.execute(
         readable(Chapter, authorization)
@@ -182,7 +188,8 @@ def rediscovery_context(
         gallery = heart_media.galleries(session, [source]).get(source.id, [])
         moment_day = source.happened_on
     else:
-        gallery = []
+        gallery = binding.attachments_of_milestones(session, [source.id])[source.id]
+        tag = source.payload.tags[0] if source.payload.tags else None
         excerpt, truncated = first_words(source.payload.body)
         moment_day = source.happened_on
 

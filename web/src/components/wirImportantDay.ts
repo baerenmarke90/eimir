@@ -2,12 +2,14 @@
  * The important-day Moment on Wir (#2072; Motion Contract 4.7, approved by
  * the Product Owner on 2026-11-20).
  *
- * On the couple's anniversary, either partner's birthday or a shared
- * important date, the Wir stage plays one short Moment after its opening:
+ * On the couple's anniversary, a round day together (#2370), either
+ * partner's birthday or a shared important date, the Wir stage plays one
+ * short Moment after its opening:
  * the heart fills, about six small hearts rise and fade (about 1.5 s), one
  * haptic tick accompanies the first beat, and the middle line cross-fades to
  * the occasion copy. On a birthday that person's ring takes a warm accent, a
- * soft opacity-only halo and a cake mark.
+ * soft opacity-only halo and a cake mark. On the anniversary and on a round
+ * day the days-together count in that copy rolls into place (`RollingCount`).
  *
  * - Only occasions visible to the viewer qualify (`collectSpaceOccasions`):
  *   private dates, dates linked to a related person and discreet or
@@ -16,6 +18,7 @@
  *   and an opaque hash of the occasion key; nothing is sent or shared.
  * - The static state (filled heart, copy, accent) stays for the rest of the
  *   day; a return, refetch, remount or resume never replays it.
+ * - Leaving Wir while it plays ends it at once, in the static state.
  * - With reduced motion the final state shows at once, with no rising hearts
  *   and no haptic (the Moment primitive does not play).
  * - There is no "Gratulieren" action (Product Owner, 2026-11-20).
@@ -27,7 +30,11 @@ import { animateFlight, flightEnded, openFlightLayer } from '../motion/flight';
 import { type MomentTicket, startMoment } from '../motion/moment';
 import { stageFinished } from '../motion/stage';
 import { durationMs, easing } from '../motion/tokens';
-import { observeVisibility } from '../motion/visibility';
+import {
+  observeViewSettled,
+  observeVisibility,
+  viewSettled,
+} from '../motion/visibility';
 import { holdRingBreath, WIR_STAGE } from './wirStageMotion';
 
 export const IMPORTANT_DAY_MOMENT = 'wir.important-day';
@@ -44,6 +51,11 @@ export interface WirOccasion {
   secondary: string;
   /** Whose ring gets the birthday accent. */
   birthday: 'own' | 'partner' | null;
+  /**
+   * The days-together count that rolls into place during the Moment (#2370):
+   * which line shows it and the number as formatted inside that line.
+   */
+  count: { line: 'primary' | 'secondary'; formatted: string } | null;
 }
 
 export type ImportantDayPhase = 'none' | 'before' | 'playing' | 'final';
@@ -108,7 +120,7 @@ export function importantDayDuration(): number {
 function riseHearts(stage: Element): void {
   const heart = stage.querySelector('.wir-bridge-line svg');
   if (!heart) return;
-  const flight = openFlightLayer();
+  const flight = openFlightLayer(stage);
   if (!flight) return;
   const box = heart.getBoundingClientRect();
   const x = box.left + box.width / 2;
@@ -183,14 +195,16 @@ export function useImportantDayMoment(
     let cancelled = false;
     let triggered = false;
     let stopWatching: (() => void) | null = null;
+    let stopLeaving: (() => void) | null = null;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const show = (next: ImportantDayPhase) => {
       if (!cancelled) setState({ playKey, phase: next });
     };
     const play = () => {
       const stage = stageRef.current;
-      if (!stage || cancelled || triggered) return;
+      if (!stage || cancelled || triggered || !viewSettled(stage)) return;
       triggered = true;
+      stopWatching?.();
       shownThisSession.add(playKey);
       rememberPlayed(playKey);
       const granted = startMoment(IMPORTANT_DAY_MOMENT, playKey, {
@@ -203,32 +217,45 @@ export function useImportantDayMoment(
         return;
       }
       ticket.current = granted;
+      const finish = () => {
+        stopLeaving?.();
+        for (const timer of timers) clearTimeout(timer);
+        granted.end();
+        ticket.current = null;
+        show('final');
+      };
+      // Wir is left: the flight layer takes the hearts with it.
+      stopLeaving = observeViewSettled(stage, finish);
       timers.push(
         setTimeout(() => {
           holdRingBreath(stage);
           show('playing');
           riseHearts(stage);
-          timers.push(
-            setTimeout(() => {
-              granted.end();
-              ticket.current = null;
-              show('final');
-            }, granted.duration),
-          );
+          timers.push(setTimeout(finish, granted.duration));
         }, granted.delay),
       );
     };
     void stageFinished(WIR_STAGE).then(() => {
       const stage = stageRef.current;
       if (cancelled || !stage) return;
-      stopWatching = observeVisibility(stage, (visibility) => {
-        if (visibility.visible) play();
+      let visible = false;
+      const stopVisibility = observeVisibility(stage, (visibility) => {
+        visible = visibility.visible;
+        if (visible) play();
       });
+      const stopSettled = observeViewSettled(stage, (settled) => {
+        if (settled && visible) play();
+      });
+      stopWatching = () => {
+        stopVisibility();
+        stopSettled();
+      };
       if (triggered) stopWatching();
     });
     return () => {
       cancelled = true;
       stopWatching?.();
+      stopLeaving?.();
       for (const timer of timers) clearTimeout(timer);
       ticket.current?.end();
       ticket.current = null;

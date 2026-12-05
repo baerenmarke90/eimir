@@ -7,9 +7,12 @@
 Name | Type
 ------------ | -------------
 `address` | string
+`city` | string
 `latitude` | number
 `longitude` | number
 `name` | string
+`postalCode` | string
+`street` | string
 
 ## Example
 
@@ -19,9 +22,12 @@ import type { PlaceLookupCandidate } from ''
 // TODO: Update the object below with actual values
 const example = {
   "address": null,
+  "city": null,
   "latitude": null,
   "longitude": null,
   "name": null,
+  "postalCode": null,
+  "street": null,
 } satisfies PlaceLookupCandidate
 
 console.log(example)

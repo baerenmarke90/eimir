@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -130,4 +130,15 @@ it('preserves the selected Story tab focus when keyboard navigation carries a re
     screen.getByRole('tab', { name: mapCopy.entry }),
   );
   expect(focus).not.toHaveBeenCalled();
+});
+
+it('leaves the focus with a field the new page claimed for this entry', () => {
+  setup();
+  const field = document.createElement('input');
+  field.dataset.routeEntryFocus = '';
+  document.body.append(field);
+  field.focus();
+  fireEvent.click(screen.getByRole('button', { name: 'Open reader' }));
+  expect(document.activeElement).toBe(field);
+  field.remove();
 });

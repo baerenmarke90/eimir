@@ -44,9 +44,15 @@
   .product-topbar .shared-context,
   .product-topbar .theme-control label,
   .product-topbar .theme-control-icon {
+    /* The complete .sr-only box: without zero padding and border the hidden
+       privacy pill kept its padded width and, placed at the bar's end, ran
+       past a 320px zoomed shell. */
     position: absolute;
     width: 1px;
     height: 1px;
+    margin: -1px;
+    border: 0;
+    padding: 0;
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
@@ -228,22 +234,9 @@
     text-align: center;
   }
 
-  .profile-identity-visibility-badge {
-    align-self: center;
-  }
-
   .profile-name-input-group {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .relationship-preview-items {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .profile-relationship-compact {
-    max-width: 100%;
-    min-width: 0;
   }
 
   .preference-modal-submit-row {

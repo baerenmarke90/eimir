@@ -1,0 +1,59 @@
+/* The diary's month titles open the month picker; chapter ends get one line. */
+
+/* The month title opens the sheet; it keeps the heading's own look. */
+.story-month-jump {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The heading's padding belongs to the target: at least 44 px tall. */
+.story-month-jump::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((var(--touch-target-web) - 100%) / -2))
+    calc(var(--space-4) * -1);
+}
+
+.story-month-jump .eimir-icon {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  rotate: 90deg;
+}
+
+.story-month-jump:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: var(--space-2);
+  border-radius: var(--radius-small);
+}
+
+/* Where a chapter ends: one quiet line after the month's entries. */
+.diary-chapter-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  font: var(--font-supporting-copy);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.diary-chapter-end::before {
+  content: "";
+  flex: none;
+  inline-size: var(--space-6);
+  block-size: 2px;
+  background: var(--story-tape-both, var(--color-shared-accent));
+}

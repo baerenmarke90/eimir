@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
 import { personRoleResolver } from './personColours';
-import {
-  knownPersonName,
-  listPeople,
-  summarizeSharedList,
-} from './sharedListSummary';
+import { knownPersonName, summarizeSharedList } from './sharedListSummary';
 
 const AT = new Date('2026-11-14T10:00:00Z');
 const anna = { id: 'anna', displayName: 'Anna' };
@@ -95,64 +91,5 @@ describe('knownPersonName', () => {
   it('is empty when the list has not seen the person yet', () => {
     expect(knownPersonName(list, 'carla')).toBe('');
     expect(knownPersonName(list, undefined)).toBe('');
-  });
-});
-
-describe('listPeople (#1808)', () => {
-  const list = { creator: anna };
-
-  it('knows the creator before anyone has touched the list', () => {
-    expect(listPeople(list, [], roleOf)).toEqual([
-      { personId: 'anna', displayName: 'Anna', role: 'own' },
-    ]);
-  });
-
-  it('adds the partner as soon as they added or completed an entry, you first', () => {
-    const people = listPeople(
-      list,
-      [item('milk', { createdBy: 'ben', creator: ben }), done('bread', ben)],
-      roleOf,
-    );
-    expect(people.map((person) => [person.displayName, person.role])).toEqual([
-      ['Anna', 'own'],
-      ['Ben', 'partner'],
-    ]);
-  });
-
-  it('lists each person once, however many entries they touched', () => {
-    const people = listPeople(
-      list,
-      [
-        done('a', anna),
-        done('b', anna),
-        item('c', { createdBy: 'ben', creator: ben }),
-        done('d', ben),
-      ],
-      roleOf,
-    );
-    expect(people).toHaveLength(2);
-  });
-
-  it('gives the viewer their own role and everybody else the partner role', () => {
-    const asSeenByBen = listPeople(list, [done('x', ben)], roleOf);
-    const asSeenByAnna = listPeople(list, [done('x', ben)], roleOf);
-    expect(asSeenByBen).toEqual(asSeenByAnna);
-    expect(asSeenByBen.find((person) => person.personId === 'ben')?.role).toBe(
-      'partner',
-    );
-  });
-
-  it('skips a person without a readable name instead of showing an empty disc', () => {
-    const people = listPeople(
-      list,
-      [
-        item('ghost', {
-          createdBy: 'gone',
-          creator: { id: 'gone', displayName: '  ' },
-        }),
-      ],
-      roleOf,
-    );
-    expect(people.map((person) => person.personId)).toEqual(['anna']);
   });
 });

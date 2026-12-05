@@ -23,9 +23,9 @@ import {
 } from '../client/useEditorHistoryEntry';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import taskBoundary from '../i18n/locales/taskBoundary';
-import taskSheets from '../i18n/locales/taskSheets';
 import { DraftExitPrompt } from './DraftExitPrompt';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
+import germanUi from '../i18n/locales/de';
 
 function DestinationDraftTask({
   onDefaultExit,
@@ -159,6 +159,19 @@ function GuardedNestedSheets({
       </ShortTaskSheet>
     </>
   );
+}
+
+type NodeFs = { readFileSync(path: URL, encoding: 'utf8'): string };
+type NodeProcess = { getBuiltinModule(name: 'fs'): NodeFs };
+
+function readComponentStylesheet(name: string): string {
+  const processRef = (
+    globalThis as typeof globalThis & { process?: NodeProcess }
+  ).process;
+  if (!processRef) throw new Error('Node process API is unavailable.');
+  return processRef
+    .getBuiltinModule('fs')
+    .readFileSync(new URL(name, import.meta.url), 'utf8');
 }
 
 function fireReactAnimationEnd(element: Element): void {
@@ -514,7 +527,9 @@ describe('ShortTaskSheet history ownership', () => {
     trigger.focus();
     fireEvent.click(trigger);
     expect(document.body.style.overflow).toBe('hidden');
-    fireEvent.click(screen.getByRole('button', { name: taskSheets.close }));
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.close }),
+    );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(document.body.style.overflow).toBe('auto');
@@ -625,8 +640,10 @@ describe('ShortTaskSheet history ownership', () => {
     render(<Task onExit={vi.fn()} onDiscard={vi.fn()} />);
     fireEvent.click(screen.getByText('Task choices'));
 
-    const closeButton = screen.getByRole('button', { name: taskSheets.close });
-    expect(closeButton.getAttribute('title')).toBe(taskSheets.close);
+    const closeButton = screen.getByRole('button', {
+      name: germanUi.common.close,
+    });
+    expect(closeButton.getAttribute('title')).toBe(germanUi.common.close);
     expect(closeButton.classList.contains('short-task-sheet-drag-zone')).toBe(
       true,
     );
@@ -697,8 +714,10 @@ describe('ShortTaskSheet history ownership', () => {
       </ShortTaskSheet>,
     );
 
-    const closeButton = screen.getByRole('button', { name: taskSheets.close });
-    expect(closeButton.getAttribute('title')).toBe(taskSheets.close);
+    const closeButton = screen.getByRole('button', {
+      name: germanUi.common.close,
+    });
+    expect(closeButton.getAttribute('title')).toBe(germanUi.common.close);
     expect(closeButton.querySelector('svg')).toBeNull();
     expect(
       closeButton.querySelector('.short-task-sheet-drag-handle'),
@@ -721,7 +740,9 @@ describe('ShortTaskSheet history ownership', () => {
     fireEvent.click(trigger);
 
     const dialog = screen.getByRole('dialog') as HTMLDialogElement;
-    fireEvent.click(screen.getByRole('button', { name: taskSheets.close }));
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.close }),
+    );
 
     await waitFor(() =>
       expect(dialog.getAttribute('data-presence')).toBe('exiting'),
@@ -924,6 +945,71 @@ describe('ShortTaskSheet history ownership', () => {
     await waitFor(() =>
       expect(dialog.getAttribute('data-presence')).toBe('exiting'),
     );
+  });
+
+  it('marks a drag dismissal so its exit keeps the release speed, and a Close does not', async () => {
+    mockMatchMedia(false);
+    let time = 0;
+    const step = 20;
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(
+      () => (time += step),
+    );
+    render(<Task onExit={vi.fn()} onDiscard={vi.fn()} />);
+    fireEvent.click(screen.getByText('Task choices'));
+    const dialog = screen.getByRole('dialog') as HTMLDialogElement;
+    const surface = screen.getByTestId('sheet-surface');
+    Object.defineProperty(dialog, 'animate', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({
+        cancel: vi.fn(),
+        finished: new Promise(() => {}),
+      }),
+    });
+
+    // Fast: 60px in 40ms passes the fling velocity, so the sheet closes.
+    fireEvent.pointerDown(surface, {
+      pointerId: 41,
+      button: 0,
+      isPrimary: true,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(surface, { pointerId: 41, clientY: 160 });
+    fireEvent.pointerUp(surface, { pointerId: 41, clientY: 160 });
+    await waitFor(() =>
+      expect(dialog.getAttribute('data-presence')).toBe('exiting'),
+    );
+    expect(dialog.getAttribute('data-exit-kind')).toBe('drag');
+    expect(
+      dialog.style.getPropertyValue('--short-task-sheet-exit-duration'),
+    ).toMatch(/^\d+ms$/);
+    fireReactAnimationEnd(dialog);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // A Close has no release velocity and keeps the ease-in exit.
+    fireEvent.click(screen.getByText('Task choices'));
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.close }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').getAttribute('data-presence')).toBe(
+        'exiting',
+      ),
+    );
+    expect(screen.getByRole('dialog').hasAttribute('data-exit-kind')).toBe(
+      false,
+    );
+
+    const css = readComponentStylesheet('ShortTaskSheet.css');
+    const dragExit = css.match(
+      /\.short-task-sheet\[open\]\[data-presence="exiting"\]\[data-exit-kind="drag"\]\s*\{([^}]*)\}/,
+    );
+    expect(dragExit?.[1]).toContain(
+      'animation-timing-function: var(--easing-playback)',
+    );
+    const baseExit = css.match(
+      /\.short-task-sheet\[open\]\[data-presence="exiting"\]\s*\{([^}]*)\}/,
+    );
+    expect(baseExit?.[1]).toContain('var(--easing-exit)');
   });
 
   it('lets direct manipulation start on plain sheet content, not only the handle', async () => {
@@ -1269,7 +1355,9 @@ describe('ShortTaskSheet history ownership', () => {
       </ShortTaskSheet>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: taskSheets.close }));
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.close }),
+    );
     expect(onDiscardRequested).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeDefined();
@@ -1286,7 +1374,9 @@ describe('ShortTaskSheet history ownership', () => {
       </ShortTaskSheet>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: taskSheets.close }));
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.close }),
+    );
     expect(onCloseBlocked).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeDefined();

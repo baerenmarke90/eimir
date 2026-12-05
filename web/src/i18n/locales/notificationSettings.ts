@@ -1,53 +1,45 @@
 const notificationSettings = {
-  title: 'Welche Nachrichten du bekommst',
+  title: 'Wobei wir dir Bescheid sagen',
   sharedActivityDescription:
-    'Kommentare, Fotoreaktionen, gemeinsame Notizen, neue und fällige Erinnerungen.',
+    'Kommentare, Fotoreaktionen, Notizen und Erinnerungen',
   closenessDescription:
-    'Gedanken aneinander, Küsse, Check-ins, geschickte Listen und Samen aus eurem Garten.',
-  individual: 'Einzeln anpassen',
-  pendingLegend:
-    'Gestrichelt: gewählt, wirkt aber erst, sobald der Kanal eingerichtet ist.',
+    'Gedanken, Küsse, Nachfragen, Momente, Listen und Garten',
+  individual: 'Einzeln',
   dates: 'Wichtige Tage',
-  mixed:
-    'Unterschiedlich eingestellt. Unter „Einzeln anpassen“ siehst du die Auswahl.',
+  mixed: 'Unterschiedlich eingestellt',
   groupSaving: 'Auswahl wird gespeichert …',
   groupSaved: 'Auswahl gespeichert.',
   groupFailed:
     'Nicht alles wurde gespeichert. Bestätigte Änderungen bleiben erhalten. Prüfe die Auswahl und versuche es erneut.',
-  sharedActivity: 'Gemeinsame Aktivität',
+  sharedActivity: 'Gemeinsames',
   closeness: 'Nähe',
   recaps: 'Rückblicke',
-  recapsDescription:
-    'Wenn euer Monats- oder Jahresrückblick fertig ist oder Zuwachs bekommt.',
+  recapsDescription: 'Wenn ein Rückblick fertig ist oder wächst',
   recapReady: 'Fertige Rückblicke',
-  comment: 'Kommentare',
+  comment: 'Kommentare, Reaktionen und Notizen',
   commentDescription: 'Neue Kommentare werden im Posteingang gesammelt.',
   commentPushDescription:
     'Push für neue Kommentare, Fotoreaktionen und gemeinsame Notizen deines Partners. Ruhezeiten gelten für beide.',
+  commentPushDescriptionNamed:
+    'Push für neue Kommentare, Fotoreaktionen und gemeinsame Notizen von {{partner}}. Ruhezeiten gelten für beide.',
   commentEmailDescription: 'Höchstens eine neutrale E-Mail pro Stunde.',
   reminder: 'Fällige Erinnerungen',
   reminderCreated: 'Neue Erinnerungen',
   experience: 'Geteilte Momente',
   collectionSent: 'Geschickte Listen',
-  gardenSeed: 'Samen aus eurem Garten',
+  gardenSeed: 'Euer Garten',
   thinking: 'Ich denke an dich',
   kiss: 'Ein Kuss',
-  checkIn: 'Check-in',
-  inApp: 'In-App',
+  checkIn: 'Wie geht’s dir?',
+  inApp: 'In der App',
   push: 'Push',
   email: 'E-Mail',
-  destination: 'E-Mails gehen an {{email}}.',
+  destination: 'an {{email}}',
   noAddress: 'Für E-Mails brauchst du eine bestätigte primäre Account-Adresse.',
   changeAddress: 'Account-E-Mail verwalten',
   transportUnavailable:
     'E-Mail-Versand ist auf dieser Installation nicht verfügbar.',
-  endpointMissing: 'Auf diesem Gerät ist noch kein Push-Empfang eingerichtet.',
   pushUnavailable: 'Push ist derzeit nicht verfügbar.',
-  deviceToggle: 'Push auf diesem Gerät',
-  deviceHintOff:
-    'Gewählte Push-Kanäle starten, sobald du Push eingerichtet hast.',
-  browserToggle: 'Push in diesem Browser',
-  browserOn: 'Push ist in diesem Browser aktiv.',
   browserPermissionDenied:
     'Erlaube Benachrichtigungen für eimir. in den Einstellungen dieses Browsers.',
   browserOtherAccount:
@@ -59,6 +51,8 @@ const notificationSettings = {
   onboardingTitle: 'Benachrichtigungen aktivieren?',
   onboardingIntro:
     'Erfahre, wenn dein Partner etwas mit dir teilt oder eine Erinnerung fällig ist. Kleine Impulse erinnern euch gelegentlich an eure gemeinsame Zeit. Du kannst sie jederzeit einzeln ausschalten.',
+  onboardingIntroNamed:
+    'Erfahre, wenn {{partner}} etwas mit dir teilt oder eine Erinnerung fällig ist. Kleine Impulse erinnern euch gelegentlich an eure gemeinsame Zeit. Du kannst sie jederzeit einzeln ausschalten.',
   onboardingPromptsFailed:
     'Push ist eingerichtet. Kleine Impulse konnten noch nicht aktiviert werden. Versuche es erneut oder ändere die Auswahl später in den Einstellungen.',
   onboardingActivate: 'Aktivieren',
@@ -99,13 +93,11 @@ const notificationSettings = {
   unavailable: 'Dieser Kanal ist derzeit nicht verfügbar.',
   loading: 'Deine Benachrichtigungen werden geladen …',
   empty: 'Für dich sind noch keine Ereignisse verfügbar.',
-  saving: '{{event}}: {{channel}} wird gespeichert …',
-  saved: '{{event}}: {{channel}} wurde gespeichert.',
-  failed:
-    'Änderung nicht gespeichert. Deine bisherige Auswahl bleibt erhalten.',
   quietHoursTitle: 'Ruhezeiten',
   quietHoursIntro:
     'Push- und E-Mail-Nachrichten für Partnergesten warten bis danach. Deine In-App-Auswahl bleibt unverändert; fällige Erinnerungen folgen ihrer gewählten Uhrzeit.',
+  quietHoursIntroNamed:
+    'Push- und E-Mail-Nachrichten zu Gesten von {{partner}} warten bis danach. Deine In-App-Auswahl bleibt unverändert; fällige Erinnerungen folgen ihrer gewählten Uhrzeit.',
   quietHoursTimezone: 'Die Zeiten richten sich automatisch nach deinem Gerät.',
   quietHoursEnable: 'Ruhezeit aktivieren',
   quietHoursStart: 'Von',
@@ -119,8 +111,25 @@ const notificationSettings = {
   quietHoursOff: 'Ruhezeit ist aus.',
   quietHoursFailed:
     'Ruhezeit nicht gespeichert. Deine Eingabe bleibt erhalten; versuche es erneut.',
-  on: 'An',
   off: 'Aus',
+  when: 'Wann',
+  birthdayOf: 'Geburtstag von {{name}}',
+  pushNotSetUp: 'Push noch nicht eingerichtet',
+  pushNotPossible: 'Push gerade nicht möglich',
+  emailNotPossible: 'E-Mail gerade nicht möglich',
+  startsWhenSetUp: 'Startet, sobald Push eingerichtet ist',
+  pushOn: 'Push ist auf diesem Gerät an',
+  pushOnBrowser: 'Push ist in diesem Browser an',
+  pushOff: 'Push ist auf diesem Gerät aus',
+  pushOffBrowser: 'Push ist in diesem Browser aus',
+  pushOffHint: 'Dann siehst du Neues erst, wenn du eimir. öffnest.',
+  pushNotHere: 'Push kommt hier gerade nicht an',
+  pushNotInBrowser: 'Dieser Browser kann kein Push empfangen.',
+  pushTurnOn: 'Einschalten',
+  pushTurnOff: 'Ausschalten',
+  pushCheck: 'Erneut prüfen',
+  pushPickService: 'Push-Dienst auswählen',
+  pushContents: 'Was Push zeigt',
 } as const;
 
 export default notificationSettings;

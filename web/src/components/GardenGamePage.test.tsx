@@ -13,13 +13,8 @@ import type { GardenView } from '../api/generated/models/GardenView';
 import { gardenFlight } from '../client/garden';
 import { LIVE_GAME_REFRESH_MS } from '../client/liveGameSync';
 import games from '../i18n/locales/games';
+import { invalidateMotionTokens } from '../motion/tokens';
 import { GardenGamePage, type GardenServices } from './GardenGamePage';
-
-vi.mock('../client/gardenPresentation', async (original) => ({
-  ...(await original<typeof import('../client/gardenPresentation')>()),
-  // jsdom cannot rasterize SVG; the still itself is covered in the browser.
-  gardenSceneImage: vi.fn().mockResolvedValue(new Blob(['png'])),
-}));
 
 const ME = 'me';
 const PARTNER = 'partner';
@@ -133,6 +128,13 @@ function reducedMotion(matches: boolean) {
 }
 
 beforeEach(() => {
+  // jsdom has no modal dialogs; the header menu opens one.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
   // Reduced motion: state changes apply at once, without the flight delay.
   vi.stubGlobal(
     'matchMedia',
@@ -340,6 +342,60 @@ describe('GardenGamePage', () => {
     expect(screen.getByText(copy.footnote)).toBeTruthy();
   });
 
+  it('explains itself only while the garden is young', async () => {
+    const garden = (count: number) =>
+      services(
+        view({
+          plants: Array.from({ length: count }, (_, index) =>
+            plant(`p${index}`, index, 1),
+          ),
+        }),
+      );
+    const { unmount } = renderPage(garden(4));
+    expect(await screen.findByText(copy.footnote)).toBeTruthy();
+    unmount();
+    renderPage(garden(5));
+    await waitFor(() =>
+      expect(document.querySelector('.garden-status-line')).toBeTruthy(),
+    );
+    expect(screen.queryByText(copy.footnote)).toBeNull();
+    expect(document.querySelector('.garden-footnote')).toBeNull();
+  });
+
+  it('keeps sound and full screen in the header menu, not on the scene', async () => {
+    renderPage(services(view()));
+    const frame = await screen.findByTestId('garden-frame');
+    expect(frame.querySelectorAll('button[aria-pressed]').length).toBe(0);
+    expect(
+      screen.getByRole('heading', { level: 1, name: copy.title }),
+    ).toBeTruthy();
+    const menu = screen.getByRole('button', { name: copy.menu });
+    expect(menu.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(menu);
+    const sound = await screen.findByRole('button', {
+      name: new RegExp(copy.story.feedback.sound),
+    });
+    expect(sound.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(sound);
+    await waitFor(() =>
+      expect(sound.getAttribute('aria-pressed')).toBe('true'),
+    );
+    expect(
+      screen.getByRole('button', { name: new RegExp(copy.fullscreen.open) }),
+    ).toBeTruthy();
+  });
+
+  it('paints the evening instead of a bright day in the dark theme', async () => {
+    document.documentElement.dataset.theme = 'dark';
+    try {
+      renderPage(services(view()));
+      const frame = await screen.findByTestId('garden-frame');
+      expect(['evening', 'night']).toContain(frame.dataset.daytime);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  });
+
   it('tints the season and lights the lantern of who was here today', async () => {
     const api = services(
       view({
@@ -423,6 +479,14 @@ describe('GardenGamePage', () => {
   });
 
   it('lets everything bloom on the reunion day and keeps it as a Moment', async () => {
+    // jsdom has no canvas: the still of the garden is drawn on a stub.
+    const paint = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
+      type: string,
+    ) => (type === '2d' ? paint : null)) as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(
+      (done: BlobCallback) => done(new Blob(['png'], { type: 'image/png' })),
+    );
     const saveMoment = vi.fn().mockResolvedValue({ memoryId: 'memory-1' });
     const api = {
       ...services(
@@ -503,10 +567,25 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
     return calls;
   }
 
+  /** The flight's roles; the test environment loads no stylesheet. */
+  const FLIGHT_ROLES = {
+    '--duration-garden-flight': '1400ms',
+    '--easing-travel': 'cubic-bezier(0.45, 0, 0.55, 1)',
+  };
+
+  function flightRoles() {
+    for (const [name, value] of Object.entries(FLIGHT_ROLES))
+      document.documentElement.style.setProperty(name, value);
+    invalidateMotionTokens();
+  }
+
   afterEach(() => {
     vi.restoreAllMocks();
     delete (HTMLElement.prototype as { scrollIntoView?: unknown })
       .scrollIntoView;
+    for (const name of Object.keys(FLIGHT_ROLES))
+      document.documentElement.style.removeProperty(name);
+    invalidateMotionTokens();
   });
 
   async function chooseAndSend() {
@@ -518,13 +597,15 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
 
   it('brings the band into view first, then flies, then keeps focus on the card', async () => {
     reducedMotion(false);
+    flightRoles();
     const calls = layout();
     const order: string[] = [];
     renderPage(services(view()));
     const messenger = await screen.findByTestId('garden-messenger');
     const watcher = new MutationObserver(() => {
       if (
-        messenger.getAttribute('opacity') === '1' &&
+        // The messenger takes off along the band (cozy rework: data-flying).
+        messenger.getAttribute('data-flying') === 'toPartner' &&
         !order.includes('flight')
       )
         order.push('flight');
@@ -561,6 +642,7 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
 
   it('does not scroll when the band is already in view', async () => {
     reducedMotion(false);
+    flightRoles();
     const calls = layout();
     // Already scrolled to the top: the band is on screen.
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(
@@ -589,9 +671,10 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
       ]),
     );
     expect(document.activeElement).toBe(waiting);
-    expect(screen.getByTestId('garden-messenger').getAttribute('opacity')).toBe(
-      '0',
-    );
+    // Nothing flew: the messenger rests on the band (cozy rework).
+    expect(
+      screen.getByTestId('garden-messenger').getAttribute('data-flying'),
+    ).toBeFalsy();
   });
 
   it('leaves the page where it is with reduced motion when the status is in view', async () => {

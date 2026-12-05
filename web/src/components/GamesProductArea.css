@@ -3,43 +3,66 @@
   margin-inline: auto;
 }
 
-.games-heading {
-  margin-bottom: var(--space-6);
-}
-
 .games-shelf {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-3);
 }
 
 .games-entry {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
-  min-height: 7rem;
-  border: var(--border-surface-width) solid var(--color-border-subtle);
   border-radius: var(--radius-card);
-  padding: var(--space-5);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-soft);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  color: inherit;
 }
 
-.games-entry:nth-child(even) {
-  margin-left: clamp(0rem, 3vw, var(--space-5));
+.games-entry:first-child {
+  padding-block: var(--space-6);
+  background: linear-gradient(
+    135deg,
+    var(--color-shared-surface),
+    var(--color-brand-surface)
+  );
 }
 
-.games-entry-index {
+.games-entry-art {
+  --games-art-size: 3.5rem;
+
   display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--games-art-size);
+  height: var(--games-art-size);
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-  font-weight: 700;
+  background: var(--color-person-blue-surface);
+}
+
+.games-entry:first-child .games-entry-art {
+  --games-art-size: 4rem;
+}
+
+.games-entry-art[data-tone="warm"] {
+  background: var(--color-person-rose-surface);
+}
+
+.games-entry-art[data-tone="shared"] {
+  background: linear-gradient(
+    160deg,
+    var(--color-person-rose-surface),
+    var(--color-person-blue-surface)
+  );
+}
+
+.games-entry-art[data-tone="garden"] {
+  background: linear-gradient(
+    160deg,
+    var(--wir-game-tint-garden),
+    var(--wir-game-tint-garden-end)
+  );
 }
 
 .games-entry-copy {
@@ -60,6 +83,12 @@
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: clamp(1.15rem, 3vw, 1.45rem);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.games-entry:first-child h2 {
+  font-size: 1.75rem;
 }
 
 .games-entry-copy > p:last-child {
@@ -68,43 +97,38 @@
   line-height: 1.45;
 }
 
-.games-entry-status {
-  display: inline-flex;
-  width: fit-content;
-  min-height: 1.75rem;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 0 var(--space-3);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 750;
-  line-height: 1;
-  white-space: nowrap;
+.games-entry[data-waiting] .games-entry-copy > p:last-child {
+  color: var(--color-brand-text);
+  font-weight: 700;
 }
 
 .games-entry-link {
   text-decoration: none;
-}
-
-.games-entry-button {
-  width: 100%;
-  appearance: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* Shelf cards keep their hit area fixed at rounded edges and after reflow. */
-.games-entry-button:hover:not(:disabled),
-.games-entry-button:active:not(:disabled) {
-  transform: none;
+  transition: background var(--duration-feedback) var(--easing-standard);
 }
 
 .games-entry-link:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
+}
+
+/* Measured in text size, so large text stacks the picture above the words. */
+@container (max-width: 18rem) {
+  .games-entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.games-alone {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-bottom: var(--space-5);
+}
+
+.games-alone p {
+  margin: 0;
+  color: var(--color-text-secondary);
 }
 
 .who-of-us-game,
@@ -113,8 +137,8 @@
   gap: var(--space-5);
 }
 
-.who-of-us-heading {
-  margin-bottom: var(--space-2);
+.who-of-us-game {
+  --page-stack-gap: var(--space-5);
 }
 
 .who-of-us-game > .back-link {
@@ -162,6 +186,9 @@
   font-size: clamp(1.5rem, 7vw, 2.35rem);
   line-height: 1.12;
   text-wrap: balance;
+  /* The themed pool has longer questions; break long words at syllables
+     instead of mid-letter at large text sizes. */
+  hyphens: auto;
 }
 
 .who-of-us-question > p:last-of-type,
@@ -306,9 +333,10 @@
 
 /*
  * Decorative connector between the two perspectives: a converging dot for
- * agreement, a calm dividing line for difference. Transform-only motion
- * avoids opacity compositing around text-bearing outcome content (#790/#791)
- * and keeps the same contrast-safe house rule throughout this file.
+ * agreement, a calm dividing line for difference. Its own style is the final
+ * state. Opacity animates only this decorative pseudo-element, never the
+ * text-bearing outcome content (#790/#791); the thin line is never scaled
+ * (Motion Contract M7).
  */
 .who-of-us-reveal-answers::before {
   content: "";
@@ -319,9 +347,9 @@
   height: 0.6rem;
   border-radius: 50%;
   background: var(--who-of-us-outcome-accent, var(--color-text-secondary));
-  transform: translate(-50%, -50%) scale(0);
+  transform: translate(-50%, -50%);
   animation: eimir-motion-who-of-us-connector-same var(--duration-context)
-    var(--easing-enter) forwards;
+    var(--easing-enter) backwards;
 }
 
 .who-of-us-reveal[data-outcome="different"] .who-of-us-reveal-answers::before {
@@ -422,36 +450,12 @@
 }
 
 @media (max-width: 599px) {
-  .games-entry {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-3);
-    padding: var(--space-4);
-  }
-
-  .games-entry:nth-child(even) {
-    margin-left: 0;
-  }
-
-  .games-entry-status {
-    grid-column: 2;
-    justify-self: start;
-  }
-
   .who-of-us-card {
     padding: var(--space-5);
   }
 }
 
 @media (max-width: 360px) {
-  .games-entry {
-    grid-template-columns: 1fr;
-  }
-
-  .games-entry-index,
-  .games-entry-status {
-    grid-column: 1;
-  }
-
   .who-of-us-choice-grid,
   .who-of-us-reveal-answers {
     grid-template-columns: 1fr;
@@ -480,12 +484,6 @@
 
   .who-of-us-reveal-answers::before {
     animation: none;
-    transform: translate(-50%, -50%) scale(1);
-  }
-
-  .who-of-us-reveal[data-outcome="different"]
-    .who-of-us-reveal-answers::before {
-    transform: translate(-50%, -50%) scaleY(1);
   }
 
   .who-of-us-reveal-person {
@@ -494,39 +492,6 @@
   }
 }
 
-.games-entry {
-  border: 0;
-  box-shadow: none;
-  background: var(--color-surface);
-}
-.games-entry:nth-child(even) {
-  margin-left: 0;
-}
-.games-entry:first-child {
-  min-height: 11rem;
-  background: linear-gradient(
-    135deg,
-    var(--color-shared-surface),
-    var(--color-brand-surface)
-  );
-  padding-block: var(--space-6);
-}
-.games-entry:first-child .games-entry-index {
-  width: 4rem;
-  height: 4rem;
-  background: var(--color-surface-raised);
-  color: var(--color-brand-text);
-}
-.games-entry:first-child h2 {
-  font-size: 1.75rem;
-}
-.games-entry-index {
-  color: var(--color-brand-text);
-  background: var(--color-shared-surface);
-}
-.games-entry-link {
-  transition: background var(--duration-feedback) var(--easing-standard);
-}
 .local-couple-session {
   min-height: 20rem;
   align-content: start;

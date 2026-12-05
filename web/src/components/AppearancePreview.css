@@ -1,0 +1,90 @@
+/* A small piece of the app in the appearance settings (`AppearancePreview`). */
+.appearance-preview {
+  position: relative;
+  display: grid;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+.appearance-preview-wir {
+  grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
+}
+.appearance-preview-wir > .wir-design-preview {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--space-3);
+  gap: var(--space-2);
+  background: var(--color-background);
+}
+.appearance-preview-people {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: 1;
+  display: flex;
+}
+.appearance-preview-people i {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--person-own-accent);
+}
+.appearance-preview-people i + i {
+  margin-inline-start: calc(var(--space-1) * -1);
+  background: var(--person-partner-accent);
+}
+.appearance-preview-reel {
+  display: block;
+  min-block-size: 0;
+  overflow: hidden;
+}
+.appearance-preview-reel .wir-reel-style-art {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.appearance-preview-reel .wir-reel-style-art-ground {
+  fill: var(--color-background);
+}
+.appearance-preview-memories > svg {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.appearance-list-art {
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--space-3);
+  background: var(--color-background);
+}
+.appearance-list-art > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-raised);
+}
+.appearance-list-art i {
+  inline-size: var(--space-5);
+  block-size: var(--space-4);
+  border-radius: var(--radius-small);
+  background: var(--color-brand-surface);
+}
+.appearance-list-art b {
+  flex: 1;
+  block-size: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+.appearance-preview-unknown {
+  background: var(--color-surface-subtle);
+}

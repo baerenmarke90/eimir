@@ -34,6 +34,20 @@ import {
     StoryItemToJSON,
     StoryItemToJSONTyped,
 } from './StoryItem';
+import type { StoryMonthIndex } from './StoryMonthIndex';
+import {
+    StoryMonthIndexFromJSON,
+    StoryMonthIndexFromJSONTyped,
+    StoryMonthIndexToJSON,
+    StoryMonthIndexToJSONTyped,
+} from './StoryMonthIndex';
+import type { StoryYearPhoto } from './StoryYearPhoto';
+import {
+    StoryYearPhotoFromJSON,
+    StoryYearPhotoFromJSONTyped,
+    StoryYearPhotoToJSON,
+    StoryYearPhotoToJSONTyped,
+} from './StoryYearPhoto';
 
 /**
  * 
@@ -66,6 +80,12 @@ export interface StoryPage {
      */
     hasMore: boolean;
     /**
+     * How many Moments an open "Was war zuerst?" game keeps out of the Timeline until it is revealed (#2483). Only the number; the Moments themselves are left out of every Memory surface. 0 without an open game.
+     * @type {number}
+     * @memberof StoryPage
+     */
+    hiddenDuringGame?: number;
+    /**
      * 
      * @type {Array<StoryItem>}
      * @memberof StoryPage
@@ -73,10 +93,22 @@ export interface StoryPage {
     items: Array<StoryItem>;
     /**
      * 
+     * @type {StoryMonthIndex}
+     * @memberof StoryPage
+     */
+    monthIndex?: StoryMonthIndex | null;
+    /**
+     * 
      * @type {string}
      * @memberof StoryPage
      */
     nextCursor: string | null;
+    /**
+     * 
+     * @type {Array<StoryYearPhoto>}
+     * @memberof StoryPage
+     */
+    yearPhotos?: Array<StoryYearPhoto>;
 }
 
 /**
@@ -103,8 +135,11 @@ export function StoryPageFromJSONTyped(json: any, ignoreDiscriminator: boolean):
         'chapterMarkers': json['chapterMarkers'] == null ? undefined : ((json['chapterMarkers'] as Array<any>).map(ChapterTimelineMarkerFromJSON)),
         'chapterPeriods': json['chapterPeriods'] == null ? undefined : ((json['chapterPeriods'] as Array<any>).map(ChapterPeriodSummaryFromJSON)),
         'hasMore': json['hasMore'],
+        'hiddenDuringGame': json['hiddenDuringGame'] == null ? undefined : json['hiddenDuringGame'],
         'items': ((json['items'] as Array<any>).map(StoryItemFromJSON)),
+        'monthIndex': json['monthIndex'] === undefined ? undefined : json['monthIndex'] === null ? null : StoryMonthIndexFromJSON(json['monthIndex']),
         'nextCursor': json['nextCursor'],
+        'yearPhotos': json['yearPhotos'] == null ? undefined : ((json['yearPhotos'] as Array<any>).map(StoryYearPhotoFromJSON)),
     };
 }
 
@@ -123,8 +158,11 @@ export function StoryPageToJSONTyped(value?: StoryPage | null, ignoreDiscriminat
         'chapterMarkers': value['chapterMarkers'] == null ? undefined : ((value['chapterMarkers'] as Array<any>).map(ChapterTimelineMarkerToJSON)),
         'chapterPeriods': value['chapterPeriods'] == null ? undefined : ((value['chapterPeriods'] as Array<any>).map(ChapterPeriodSummaryToJSON)),
         'hasMore': value['hasMore'],
+        'hiddenDuringGame': value['hiddenDuringGame'],
         'items': ((value['items'] as Array<any>).map(StoryItemToJSON)),
+        'monthIndex': StoryMonthIndexToJSON(value['monthIndex']),
         'nextCursor': value['nextCursor'],
+        'yearPhotos': value['yearPhotos'] == null ? undefined : ((value['yearPhotos'] as Array<any>).map(StoryYearPhotoToJSON)),
     };
 }
 

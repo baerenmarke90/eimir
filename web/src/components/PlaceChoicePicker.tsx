@@ -5,12 +5,19 @@ import type { PlacesApi } from '../api/generated/apis/PlacesApi';
 import type { PlaceDetail } from '../api/generated/models/PlaceDetail';
 import { assertOnlineWrite } from '../client/connectivity';
 import {
+  EMPTY_PLACE_ADDRESS,
+  type PlaceAddress,
+  placeAddressFields,
+  placeAddressOf,
+} from '../client/placeAddress';
+import {
   clientProblemKind,
   normalizeClientError,
 } from '../client/problemDetails';
 import { captureQueryIdentity } from '../client/queryIdentity';
 import { useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
+import { PlaceAddressFields } from './PlaceAddressFields';
 import { PlaceMapPicker, type PlaceMapSelection } from './PlaceMapPicker';
 import { ProblemState } from './ProblemState';
 import { ShortTaskSheet } from './ShortTaskSheet';
@@ -44,7 +51,8 @@ export function PlaceChoicePicker({
   const id = useId();
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newAddress, setNewAddress] = useState('');
+  const [newAddress, setNewAddress] =
+    useState<PlaceAddress>(EMPTY_PLACE_ADDRESS);
   const [search, setSearch] = useState('');
   const [mapSelection, setMapSelection] = useState<PlaceMapSelection>();
   const [pending, setPending] = useState(false);
@@ -89,7 +97,7 @@ export function PlaceChoicePicker({
     place?: PlaceDetail,
     selection?: {
       name: string;
-      address?: string | null;
+      address: PlaceAddress;
       latitude?: number | null;
       longitude?: number | null;
     },
@@ -121,7 +129,7 @@ export function PlaceChoicePicker({
           spaceId,
           placeCreate: {
             name: selection.name,
-            address: selection.address ?? undefined,
+            ...placeAddressFields(selection.address),
             latitude: selection.latitude ?? undefined,
             longitude: selection.longitude ?? undefined,
           },
@@ -164,7 +172,7 @@ export function PlaceChoicePicker({
           disabled={offline || pending || Boolean(created)}
           onClick={() => {
             setNewName(search.trim());
-            setNewAddress('');
+            setNewAddress(EMPTY_PLACE_ADDRESS);
             setMapSelection(undefined);
             setCreating(true);
           }}
@@ -196,13 +204,11 @@ export function PlaceChoicePicker({
           disabled={pending}
           onChange={(event) => setNewName(event.target.value)}
         />
-        <label htmlFor={`${id}-address`}>{t('m5s3.place.address')}</label>
-        <input
+        <PlaceAddressFields
           id={`${id}-address`}
           value={newAddress}
-          maxLength={1000}
           disabled={pending}
-          onChange={(event) => setNewAddress(event.target.value)}
+          onChange={setNewAddress}
         />
         <PlaceMapPicker
           api={api}
@@ -212,7 +218,8 @@ export function PlaceChoicePicker({
           onSelect={(selection) => {
             setMapSelection(selection);
             if (!newName.trim()) setNewName(selection.name);
-            if (!newAddress.trim()) setNewAddress(selection.address ?? '');
+            if (!Object.values(newAddress).some((part) => part.trim()))
+              setNewAddress(placeAddressOf(selection));
           }}
         />
         {error ? <ProblemState error={error} /> : null}
@@ -227,13 +234,13 @@ export function PlaceChoicePicker({
           onClick={() =>
             void connect(created ?? undefined, {
               name: newName.trim(),
-              address: newAddress.trim() || undefined,
+              address: newAddress,
               latitude: mapSelection?.latitude,
               longitude: mapSelection?.longitude,
             })
           }
         >
-          {t(pending ? 'm5s3.common.saving' : 'photoPlaces.saveSharedPlace')}
+          {t(pending ? 'common.saving' : 'photoPlaces.saveSharedPlace')}
         </button>
         <button
           type="button"
@@ -262,7 +269,10 @@ export function PlaceChoicePicker({
             return;
           }
           setMapSelection(selection);
-          void connect(undefined, selection);
+          void connect(undefined, {
+            ...selection,
+            address: placeAddressOf(selection),
+          });
         }}
       />
       {created ? (

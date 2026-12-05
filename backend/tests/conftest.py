@@ -137,15 +137,11 @@ def _restore_pillow_pixel_limit() -> Iterator[None]:
 def pytest_ignore_collect(collection_path, config):  # type: ignore[no-untyped-def]
     """Core-only configuration: do not even import the Pro feature test modules."""
     from tests.support.plugins import (
-        PRO_DISTRIBUTION_TEST_MODULES,
         PRO_TEST_MODULES,
         plugins_loaded,
-        pro_distribution_installed,
     )
 
     relative = collection_path.as_posix().rsplit("/tests/", 1)[-1]
-    if relative in PRO_DISTRIBUTION_TEST_MODULES and not pro_distribution_installed():
-        return True
     if plugins_loaded():
         return None
     return True if relative in PRO_TEST_MODULES else None
@@ -227,11 +223,19 @@ def engine() -> Iterator[Engine]:
     db_engine = create_engine(INTEGRATION_DATABASE_URL, future=True)
     Base.metadata.create_all(db_engine)
     # A plugin chain table does not live in the shared Core database: Core
-    # migrations that downgrade past its parent table (support_reports) could not
-    # drop that parent otherwise. The plugin's own tests create it per module.
-    for chain_table in CHAIN_PLUGIN_TABLES:
-        if chain_table in Base.metadata.tables:
-            Base.metadata.tables[chain_table].drop(db_engine, checkfirst=True)
+    # migrations that downgrade past its parent tables (support_reports, accounts,
+    # spaces, entitlement_grants) could not drop them otherwise. The plugin's own
+    # tests create it per module.
+    # ``drop_all`` orders them, so a chain table goes before the one it references.
+    Base.metadata.drop_all(
+        db_engine,
+        tables=[
+            Base.metadata.tables[name]
+            for name in CHAIN_PLUGIN_TABLES
+            if name in Base.metadata.tables
+        ],
+        checkfirst=True,
+    )
     # Without ``eimir-pro`` the Pro tables have no models here. They come from the
     # Core migration chain, and the Core manifest executor works on them.
     plugin_tables_from_migrations = not pro_distribution_installed()
@@ -284,11 +288,11 @@ def client(session: Session):  # type: ignore[no-untyped-def]
     from fastapi.testclient import TestClient
 
     from eimir.db.session import get_session
-    from eimir.main import create_app
+    from tests.support.app import leased_app
 
-    app = create_app()
-    app.dependency_overrides[get_session] = lambda: session
-    return TestClient(app, raise_server_exceptions=False)
+    with leased_app() as app:
+        app.dependency_overrides[get_session] = lambda: session
+        yield TestClient(app, raise_server_exceptions=False)
 
 
 def _clear_database(engine: Engine) -> None:
@@ -313,14 +317,17 @@ def production_client(engine: Engine, monkeypatch):  # type: ignore[no-untyped-d
     from fastapi.testclient import TestClient
 
     from eimir.db import session as db_session
-    from eimir.main import create_app
+    from tests.support.app import leased_app
 
     maker = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
     monkeypatch.setattr(db_session, "get_sessionmaker", lambda: maker)
 
     _clear_database(engine)
     try:
-        with TestClient(create_app(), raise_server_exceptions=False) as test_client:
+        with (
+            leased_app() as app,
+            TestClient(app, raise_server_exceptions=False) as test_client,
+        ):
             yield test_client, maker
     finally:
         _clear_database(engine)

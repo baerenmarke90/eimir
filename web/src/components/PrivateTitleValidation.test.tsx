@@ -8,7 +8,9 @@ import type { PrivateAreaApi } from '../api/generated/apis/PrivateAreaApi';
 import { GiftIdeaStatus } from '../api/generated/models/GiftIdeaStatus';
 import { privateAreaQueryKeys } from '../client/privateArea';
 import { ClientProblemError } from '../client/problemDetails';
+import de from '../i18n/locales/de';
 import privateArea from '../i18n/locales/privateArea';
+import sharedNotes from '../i18n/locales/sharedNotes';
 import { GiftIdeaCreatePage, GiftIdeaEditPage } from './GiftIdeasPage';
 import {
   PrivateCollectionCreatePage,
@@ -16,6 +18,7 @@ import {
 } from './PrivateCollectionsPage';
 import { PrivateNoteCreatePage, PrivateNoteEditPage } from './PrivateNotesPage';
 
+const common = de.common;
 const ACCOUNT_ID = 'account-1';
 const SPACE_ID = 'space-1';
 const RESOURCE_ID = 'resource-1';
@@ -126,7 +129,7 @@ function assertWhitespaceError(
 }
 
 describe('private create title validation', () => {
-  it('keeps and corrects a whitespace-only private note title', async () => {
+  it('asks a private note for a title or some text, then saves', async () => {
     const create = vi.fn().mockResolvedValue({ ...note, title: 'Valid note' });
     renderCreate(
       <PrivateNoteCreatePage
@@ -135,9 +138,21 @@ describe('private create title validation', () => {
         spaceId={SPACE_ID}
       />,
     );
-    const input = assertWhitespaceError('private-note-title', create);
+    const input = document.getElementById(
+      'private-note-title',
+    ) as HTMLInputElement;
+    const save = screen.getByRole('button', { name: common.save });
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+    expect(create).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      sharedNotes.sharedNotes.edit.needsContent,
+    );
+
     fireEvent.change(input, { target: { value: '  Valid note  ' } });
-    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(save.getAttribute('aria-disabled')).toBe('false');
     fireEvent.submit(input.closest('form') as HTMLFormElement);
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith({
@@ -147,6 +162,35 @@ describe('private create title validation', () => {
           body: '',
           pinned: false,
         },
+      }),
+    );
+  });
+
+  it('pins a new private note with the chip below the card', async () => {
+    const create = vi.fn().mockResolvedValue({ ...note, pinned: true });
+    renderCreate(
+      <PrivateNoteCreatePage
+        api={{ createPrivateNote: create } as unknown as PrivateAreaApi}
+        accountId={ACCOUNT_ID}
+        spaceId={SPACE_ID}
+      />,
+    );
+    const pin = screen.getByRole('button', {
+      name: privateArea.notes.pinnedLabel,
+    });
+    expect(pin.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(pin);
+    expect(pin.getAttribute('aria-pressed')).toBe('true');
+    expect(pin.textContent).toBe(privateArea.notes.pinnedOn);
+    const input = document.getElementById(
+      'private-note-title',
+    ) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Ring size' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        spaceId: SPACE_ID,
+        privateNoteCreate: { title: 'Ring size', body: '', pinned: true },
       }),
     );
   });
@@ -190,12 +234,6 @@ describe('private create title validation', () => {
   });
 
   it.each([
-    [
-      'note',
-      'private-note-title',
-      'createPrivateNote',
-      'PRIVATE_NOTE_TITLE_REQUIRED',
-    ],
     ['gift', 'gift-title', 'createGiftIdea', 'GIFT_IDEA_TITLE_REQUIRED'],
     [
       'collection',
@@ -264,22 +302,6 @@ type EditFixture = {
 
 const editFixtures: EditFixture[] = [
   {
-    name: 'private note',
-    path: `/notes/${RESOURCE_ID}/edit`,
-    route: '/notes/:noteId/edit',
-    inputId: 'private-note-title',
-    queryKey: privateAreaQueryKeys.note(ACCOUNT_ID, SPACE_ID, RESOURCE_ID),
-    detail: note,
-    apiMethod: 'updatePrivateNote',
-    element: (api) => (
-      <PrivateNoteEditPage
-        api={api}
-        accountId={ACCOUNT_ID}
-        spaceId={SPACE_ID}
-      />
-    ),
-  },
-  {
     name: 'gift idea',
     path: `/gifts/${RESOURCE_ID}/edit`,
     route: '/gifts/:giftIdeaId/edit',
@@ -312,6 +334,51 @@ const editFixtures: EditFixture[] = [
     ),
   },
 ];
+
+describe('private note edit', () => {
+  it('may leave the title empty while the note keeps its text', async () => {
+    const client = queryClient();
+    client.setQueryData(
+      privateAreaQueryKeys.note(ACCOUNT_ID, SPACE_ID, RESOURCE_ID),
+      note,
+    );
+    const update = vi
+      .fn()
+      .mockResolvedValue({ ...note, title: '', version: 2 });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/notes/${RESOURCE_ID}/edit`]}>
+          <Routes>
+            <Route
+              path="/notes/:noteId/edit"
+              element={
+                <PrivateNoteEditPage
+                  api={
+                    { updatePrivateNote: update } as unknown as PrivateAreaApi
+                  }
+                  accountId={ACCOUNT_ID}
+                  spaceId={SPACE_ID}
+                />
+              }
+            />
+            <Route path="*" element={null} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const input = document.getElementById(
+      'private-note-title',
+    ) as HTMLInputElement;
+    expect(input.value).toBe(note.title);
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[0].privateNoteUpdate).toEqual({
+      title: '',
+      pinned: false,
+    });
+  });
+});
 
 describe('private edit title validation', () => {
   it.each(editFixtures)(

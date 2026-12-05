@@ -8,6 +8,7 @@ Name | Type
 ------------ | -------------
 `clues` | Array&lt;string&gt;
 `giverId` | string
+`guess` | string
 `guesserId` | string
 `phase` | [WishDetectivePhase](WishDetectivePhase.md)
 `round` | number
@@ -23,6 +24,7 @@ import type { WishDetectiveCurrentRound } from ''
 const example = {
   "clues": null,
   "giverId": null,
+  "guess": null,
   "guesserId": null,
   "phase": null,
   "round": null,

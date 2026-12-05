@@ -5,7 +5,7 @@ import recaps from '../i18n/locales/recaps';
 import { engagementTargetPath, notificationPath } from './m4Product';
 import { getNotificationItemTitle } from './notificationTitle';
 import { recapNoticePeriod } from './recaps';
-import { recapDetailPath, STORY_RECAPS_ROUTE } from './routes';
+import { recapDetailPath, STORY_YEARS_ROUTE } from './routes';
 
 const t = ((key: string, values?: Record<string, string>) => {
   const [, name] = key.split('recaps.notice.');
@@ -75,7 +75,7 @@ describe('recap notices (#1744)', () => {
       recapDetailPath('edition'),
     );
     expect(notificationPath(notice('RECAP_READY', null))).toBe(
-      STORY_RECAPS_ROUTE,
+      STORY_YEARS_ROUTE,
     );
   });
 });

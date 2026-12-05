@@ -6,6 +6,7 @@ import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { CAPABILITIES } from '../support/storyTimelineFixture';
 
@@ -166,6 +167,7 @@ async function installMocks(
       version: 0,
     },
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
     // Already on Wir, so the one-time Wir offer (wir-garden.spec.ts) stays away.
     [`${SPACE_PATH}/dashboard/preferences`]: {
       items: [{ moduleKey: 'shared_garden', visible: true }],
@@ -177,6 +179,7 @@ async function installMocks(
     },
   };
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     if (await fulfillDefaultAppIcon(route)) return;
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -304,8 +307,8 @@ for (const scenario of [
     const tripPlant = page.getByRole('button', {
       name: fill(story.memoryLabel, { title: trip.title, date: tripDate }),
     });
-    await tripPlant.focus();
-    await page.keyboard.press('Enter');
+    // Focus and Enter in one step: the painted world may re-lay its layer.
+    await tripPlant.press('Enter');
     const card = page.getByTestId('garden-memory-card');
     await expect(card.getByRole('heading', { name: trip.title })).toBeVisible();
     await expect(card.getByText(tripDate)).toBeVisible();
@@ -322,7 +325,7 @@ for (const scenario of [
 
     // A visitor leaves a find after a tap; it glints once and is announced.
     const visitor = page
-      .locator('[data-testid^="garden-animal-"][role="button"]')
+      .locator('button[data-testid^="garden-animal-"]')
       .first();
     await expect(visitor).toBeAttached({ timeout: 6000 });
     await visitor.focus();
@@ -378,12 +381,21 @@ for (const scenario of [
     await play.click();
     const dialog = page.getByRole('dialog', { name: story.playback.title });
     await expect(dialog).toBeVisible();
+    // Every stage shows the painted garden: a landscape box, not a 0px strip.
+    const stages = dialog.locator('.garden-playback-stage');
+    await expect(stages).toHaveCount(scenario.reduce ? 2 : 1);
+    for (const box of await stages.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().toJSON()),
+    )) {
+      expect(box.width).toBeGreaterThan(100);
+      expect(box.height).toBeGreaterThan(box.width / 2);
+    }
     if (scenario.reduce) {
       // Reduced motion: the start and today next to each other, nothing plays.
       await expect(dialog.getByTestId('garden-playback-pair')).toBeVisible();
       await expect(dialog.locator('figure')).toHaveCount(2);
       await expect(
-        dialog.getByRole('button', { name: story.playback.close }),
+        dialog.getByRole('button', { name: de.common.close }),
       ).toBeFocused();
       await expect(dialog.getByTestId('garden-playback-toggle')).toHaveCount(0);
     } else {
@@ -392,7 +404,7 @@ for (const scenario of [
       await expect(toggle).toHaveText(story.playback.pause);
       await page.waitForTimeout(4000);
       await toggle.click();
-      await expect(toggle).toHaveText(story.playback.resume);
+      await expect(toggle).toHaveText(de.common.continue);
       const paused = await dialog
         .getByTestId('garden-playback-caption')
         .textContent();
@@ -421,7 +433,7 @@ for (const scenario of [
       await expect(dialog.getByTestId('garden-playback-caption')).toContainText(
         story.playback.today,
       );
-      await dialog.getByRole('button', { name: story.playback.close }).click();
+      await dialog.getByRole('button', { name: de.common.close }).click();
     }
     await expect(dialog).toHaveCount(0);
     await expect(play).toBeFocused();

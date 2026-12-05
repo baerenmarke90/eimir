@@ -43,6 +43,16 @@ function ActiveSurfaceQuery({
   return null;
 }
 
+/** A read that is current for good, like the session's Space entitlement. */
+function SessionRead({ load }: { load: () => Promise<unknown> }) {
+  useQuery({
+    queryKey: ['space-entitlement', 'account', 'space'],
+    queryFn: load,
+    staleTime: Infinity,
+  });
+  return null;
+}
+
 function TestProvider({
   client,
   children,
@@ -170,6 +180,35 @@ describe('AppSurfacePullToRefresh', () => {
 
     await waitFor(() => expect(activeLoad).toHaveBeenCalledTimes(2));
     expect(inactiveLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves reads that are current for good to their own renewal contract (#2548 P2)', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+    });
+    const surfaceLoad = vi.fn().mockResolvedValue('surface');
+    const sessionLoad = vi.fn().mockResolvedValue({ capabilities: [] });
+
+    render(
+      <TestProvider client={client}>
+        <AppSurfacePullToRefresh pathname="/today" />
+        <ActiveSurfaceQuery spaceId="space-a" load={surfaceLoad} />
+        <SessionRead load={sessionLoad} />
+        <SessionRead load={sessionLoad} />
+      </TestProvider>,
+    );
+    await waitFor(() => expect(surfaceLoad).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sessionLoad).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      dispatchTouch('touchstart', 100);
+      dispatchTouch('touchmove', 190);
+      dispatchTouch('touchend');
+    });
+
+    await waitFor(() => expect(surfaceLoad).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(sessionLoad).toHaveBeenCalledTimes(1);
   });
 
   it.each(['/search', '/more/settings', '/games/our-moments'])(

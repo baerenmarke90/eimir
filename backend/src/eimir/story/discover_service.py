@@ -31,7 +31,7 @@ from eimir.core import clock
 from eimir.core.ids import parse_id
 from eimir.db.locks import lock_subject
 from eimir.heart_moments.models import HeartMoment
-from eimir.memories import experiences
+from eimir.memories import concealment, experiences
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.relationship.models import Membership, MembershipStatus
@@ -946,6 +946,14 @@ def read_discover(
     # Preserve the authorized daily lead and existing order. Newly added rows
     # occupy the next slots; a full or previously empty snapshot cannot hide them.
     combined = curated[:1] + additions + curated[1:]
+    # Moments an open game hides leave Discover until it is revealed (#2483);
+    # the stored daily selection keeps them and shows them again afterwards.
+    hidden = concealment.hidden_memory_ids(session, context)
+    combined = concealment.without_hidden(
+        combined,
+        hidden,
+        key=lambda row: row.id if row.kind is StoryKind.MEMORY else None,
+    )
     return DiscoverReadResult(selection_date=selection_date, rows=combined[:TARGET_ITEM_COUNT])
 
 

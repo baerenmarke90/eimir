@@ -60,6 +60,12 @@ def test_write_dtos_only_expose_approved_fields() -> None:
         "tags",
         "location",
         "placeId",
+        "placeIds",
+        "locations",
+        "title",
+        "happenedUntil",
+        "personIds",
+        "newPeople",
     }
     assert set(create["required"]) == {"text", "emotion", "visibility", "happenedOn"}
     assert create["additionalProperties"] is False
@@ -77,6 +83,14 @@ def test_write_dtos_only_expose_approved_fields() -> None:
         "audioSpeakerName",
         "tags",
         "location",
+        "locations",
+        "title",
+        "happenedUntil",
+        "placeIds",
+        "expectedPlaceIds",
+        "personIds",
+        "newPeople",
+        "expectedPersonIds",
     }
     assert update["additionalProperties"] is False
 

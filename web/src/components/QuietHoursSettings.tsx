@@ -1,26 +1,63 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type RefObject, useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import type { QuietHoursUpdate } from '../api/generated/models/QuietHoursUpdate';
 import type { QuietHoursView } from '../api/generated/models/QuietHoursView';
 import { normalizeClientError } from '../client/problemDetails';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { PreferenceSwitch } from './PreferenceSwitch';
+import { SharedContentSheet } from './SharedContentSheet';
 import { useDocumentLeaveGuard } from '../client/useDocumentLeaveGuard';
 
 const DEFAULT_START = '22:00';
 const DEFAULT_END = '07:00';
 
-export function QuietHoursSettings({
-  quietHours,
-  notificationsApi,
-  onUpdated,
-}: {
+interface QuietHoursProps {
   quietHours: QuietHoursView;
   notificationsApi: NotificationsApi;
   onUpdated: (value: QuietHoursView) => void;
+}
+
+/** The window as a task of its own; an unsaved draft is never dropped silently. */
+export function QuietHoursSheet({
+  open,
+  onClose,
+  restoreFocusRef,
+  ...settings
+}: QuietHoursProps & {
+  open: boolean;
+  onClose: () => void;
+  restoreFocusRef: RefObject<HTMLElement | null>;
 }) {
   const { t } = useTranslation();
+  const [draft, setDraft] = useState({ dirty: false, pending: false });
+  return (
+    <SharedContentSheet
+      open={open}
+      title={t('notificationSettings.quietHoursTitle')}
+      isDirty={open && draft.dirty}
+      isPending={open && draft.pending}
+      restoreFocusRef={restoreFocusRef}
+      onClose={onClose}
+    >
+      {() =>
+        open ? <QuietHoursSettings {...settings} onDraft={setDraft} /> : null
+      }
+    </SharedContentSheet>
+  );
+}
+
+function QuietHoursSettings({
+  quietHours,
+  notificationsApi,
+  onUpdated,
+  onDraft,
+}: QuietHoursProps & {
+  onDraft: (draft: { dirty: boolean; pending: boolean }) => void;
+}) {
+  const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const [enabled, setEnabled] = useState(quietHours.enabled);
   const [start, setStart] = useState(
     quietHours.start?.slice(0, 5) ?? DEFAULT_START,
@@ -58,6 +95,12 @@ export function QuietHoursSettings({
     },
   });
 
+  const { isPending } = mutation;
+  useEffect(() => {
+    onDraft({ dirty: isDirty, pending: isPending });
+    return () => onDraft({ dirty: false, pending: false });
+  }, [onDraft, isDirty, isPending]);
+
   function edit(update: () => void) {
     update();
     setSaved(false);
@@ -77,15 +120,12 @@ export function QuietHoursSettings({
   return (
     <form
       className="quiet-hours-settings"
-      aria-labelledby="quiet-hours-title"
+      aria-label={t('notificationSettings.quietHoursTitle')}
       onSubmit={save}
       noValidate
     >
       <div className="quiet-hours-intro">
-        <h3 id="quiet-hours-title">
-          {t('notificationSettings.quietHoursTitle')}
-        </h3>
-        <p>{t('notificationSettings.quietHoursIntro')}</p>
+        <p>{partnerText('notificationSettings.quietHoursIntro')}</p>
         <p className="form-hint">
           {t('notificationSettings.quietHoursTimezone', {
             timeZone: quietHours.timeZone,

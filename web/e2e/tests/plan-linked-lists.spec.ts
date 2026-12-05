@@ -1,13 +1,12 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
-import experiences from '../../src/i18n/locales/experiences';
 import copy from '../../src/i18n/locales/m5s3';
 import memoryCopy from '../../src/i18n/locales/memoryProduct';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import storyCopy from '../../src/i18n/locales/storyProducts';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import fixtures from '../fixtures/locales/de';
+import AxeBuilder from '../support/axe';
 import { editViaMenu, itemMenuTrigger } from '../support/itemMenu';
 import { closeHeartAudience, showHeartAudience } from '../support/memoryDiary';
 import { fulfillDefaultProductContext } from '../support/productContext';
@@ -396,6 +395,10 @@ async function fixture(
       return route.fulfill({
         json: { items: [], hasMore: false, nextCursor: null },
       });
+    if (path === `${base}/moments/milestones/milestone-new/places`)
+      return route.fulfill({
+        json: { items: [], hasMore: false, nextCursor: null },
+      });
     if (path === `${base}/milestones` && method === 'POST') {
       const saved = {
         ...sourceBase,
@@ -430,19 +433,17 @@ async function fixture(
     await expect(completion).toHaveCount(0);
     await expect(
       page.getByRole('button', {
-        name: copy.planStory.memoryAction,
+        name: copy.planStory.momentAction,
         exact: true,
       }),
     ).toBeVisible();
   } else {
-    for (const action of [
-      copy.planStory.memoryAction,
-      copy.planStory.heartMomentAction,
-      copy.planStory.milestoneAction,
-    ])
-      await expect(
-        page.getByRole('button', { name: action, exact: true }),
-      ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', {
+        name: copy.planStory.momentAction,
+        exact: true,
+      }),
+    ).toHaveCount(0);
   }
   return {
     unexpected,
@@ -456,6 +457,24 @@ async function fixture(
   };
 }
 
+/**
+ * Heart Moments and Milestones link wishes and plans like a memory (#2471):
+ * their reading and editing pages share its planning headings.
+ */
+const storyLinksHeading = new RegExp(
+  `^(${memoryCopy.planning.heading}|${memoryCopy.planning.detailHeading})$`,
+);
+
+/** A completed Plan offers one moment action; a feeling makes it a Heart Moment. */
+async function captureAsFeeling(page: Page) {
+  await page
+    .getByRole('button', { name: copy.planStory.momentAction, exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: storyCopy.heartEmotion.LOVED, exact: true })
+    .click();
+}
+
 function listTool(page: Page) {
   return page
     .locator('.composer-tool-row')
@@ -464,15 +483,15 @@ function listTool(page: Page) {
 
 async function closePlanEditor(page: Page) {
   const close = page.locator('.composer-header .task-back-control');
-  await expect(close).toHaveAccessibleName(taskBoundary.close);
+  await expect(close).toHaveAccessibleName(de.common.close);
   await close.click();
 }
 
 async function closeHeartEditor(page: Page) {
   const back = page.locator('.composer-header .task-back-control');
-  await expect(back).toHaveAccessibleName(taskBoundary.back);
-  await expect(back).toHaveAttribute('href', /\/heart-moments\/[^/]+$/);
+  await expect(back).toHaveAccessibleName(de.common.close);
   await back.click();
+  await expect(page).toHaveURL(/\/heart-moments\/[^/]+$/);
 }
 
 function linkedList(page: Page, title: string) {
@@ -609,7 +628,7 @@ for (const view of [
       }),
     ).toBeVisible();
     await listSheet
-      .getByRole('button', { name: experiences.finish, exact: true })
+      .getByRole('button', { name: de.common.done, exact: true })
       .click();
     await expect(listSheet).toHaveCount(0);
     await expect(
@@ -693,9 +712,7 @@ test('completed-list scope survives detail return and reopened items leave that 
       name: copy.collection.markDone.replace('{{title}}', 'Picknickdecke'),
     }),
   ).toBeVisible();
-  await page
-    .getByRole('button', { name: taskBoundary.back, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await expect(page).toHaveURL(/\/more\/collections\?scope=COMPLETED$/);
   await expect(
     page.getByRole('button', {
@@ -718,7 +735,7 @@ test('Memory continuation saves the canonical source Place and returns to the co
 }, testInfo) => {
   const state = await fixture(page, false, true);
   await page
-    .getByRole('button', { name: copy.planStory.memoryAction, exact: true })
+    .getByRole('button', { name: copy.planStory.momentAction, exact: true })
     .click();
   const selectedPlace = page.getByRole('button', {
     name: composer.editPlace.replace('{{name}}', state.place.name),
@@ -733,22 +750,22 @@ test('Memory continuation saves the canonical source Place and returns to the co
       .getByText(state.place.address, { exact: true }),
   ).toBeVisible();
   await places
-    .getByRole('button', { name: experiences.finish, exact: true })
+    .getByRole('button', { name: de.common.done, exact: true })
     .click();
   await expect(places).toHaveCount(0);
-  await expect(page.getByLabel(de.memory.bodyLabel)).toHaveValue(
+  await expect(page.getByLabel(momentEditor.bodyLabel)).toHaveValue(
     state.plan.description,
   );
   await page
-    .getByLabel(de.memory.bodyLabel)
+    .getByLabel(momentEditor.bodyLabel)
     .fill(fixtures.planLinkedLists.savedMemoryBody);
-  await expect(page.getByLabel(de.memory.bodyLabel)).toHaveValue(
+  await expect(page.getByLabel(momentEditor.bodyLabel)).toHaveValue(
     fixtures.planLinkedLists.savedMemoryBody,
   );
   await captureScreenshot(page, testInfo, 'memory-source-place.png', {
     fullPage: true,
   });
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/memories\/memory-new$/);
   expect(state.calls.memory?.placeIds).toEqual([placeId]);
   expect(state.calls.memory?.body).toBe(
@@ -757,9 +774,7 @@ test('Memory continuation saves the canonical source Place and returns to the co
   await expect(page.locator('.memory-detail-body')).toHaveText(
     fixtures.planLinkedLists.savedMemoryBody,
   );
-  await page
-    .getByRole('button', { name: taskBoundary.back, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/plan/plans/${planId}$`));
   await expect(
     page.getByRole('link', {
@@ -773,12 +788,7 @@ test('private HeartMoment continuation saves a protected location snapshot', asy
   page,
 }, testInfo) => {
   const state = await fixture(page, false, true);
-  await page
-    .getByRole('button', {
-      name: copy.planStory.heartMomentAction,
-      exact: true,
-    })
-    .click();
+  await captureAsFeeling(page);
   await expect(page.locator('.composer-place-context')).toBeVisible();
   await expect(page.locator('.composer-place-context')).toContainText(
     state.place.name,
@@ -794,25 +804,22 @@ test('private HeartMoment continuation saves a protected location snapshot', asy
   await captureScreenshot(page, testInfo, 'heart-source-place-private.png', {
     fullPage: true,
   });
-  await page
-    .getByRole('button', {
-      name: storyCopy.heartMomentProduct.save,
-      exact: true,
-    })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/heart-moments\/heart-new$/);
   expect(state.calls.heart?.visibility).toBe('PRIVATE');
   expect(state.calls.heart?.placeId).toBeUndefined();
-  expect(state.calls.heart?.location).toEqual({
-    name: state.place.name,
-    address: state.place.address,
-    latitude: state.place.latitude,
-    longitude: state.place.longitude,
-  });
+  expect(state.calls.heart?.placeIds).toBeUndefined();
+  // The moment editor sends the private place as a private location copy.
+  expect(state.calls.heart?.locations).toEqual([
+    {
+      name: state.place.name,
+      address: state.place.address,
+      latitude: state.place.latitude,
+      longitude: state.place.longitude,
+    },
+  ]);
   expect(state.calls.sourceLinks).not.toContain('heart-moments/heart-new');
-  await page
-    .getByRole('button', { name: taskBoundary.back, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/plan/plans/${planId}$`));
   expect(state.unexpected).toEqual([]);
 });
@@ -858,11 +865,11 @@ for (const view of [
         name:
           source.kind === 'MEMORY'
             ? memoryCopy.planning.detailHeading
-            : copy.planStory.plansHeading,
+            : storyLinksHeading,
       });
       if (source.kind === 'HEART_MOMENT') {
         await expect(reverse).toHaveCount(0);
-        await editViaMenu(page, storyCopy.heartMomentProduct.edit);
+        await editViaMenu(page, de.common.edit);
         await expect(reverse).toContainText(state.plan.title);
         await noOverflow(page);
         await captureScreenshot(
@@ -874,7 +881,7 @@ for (const view of [
         await closeHeartEditor(page);
         await expect(reverse).toHaveCount(0);
         await page
-          .getByRole('button', { name: taskBoundary.back, exact: true })
+          .getByRole('button', { name: de.common.back, exact: true })
           .click();
         await expect(page).toHaveURL(new RegExp(`/plan/plans/${planId}$`));
         await expect(context.getByRole('link')).toHaveCount(3);
@@ -885,7 +892,7 @@ for (const view of [
       ).toBeVisible();
       await expect(
         page.getByRole('button', {
-          name: copy.planStory.addPlan,
+          name: memoryCopy.planning.add,
           exact: true,
         }),
       ).toHaveCount(0);
@@ -913,25 +920,15 @@ test('shared HeartMoment capture retains its Plan in both directions', async ({
 }) => {
   const state = await fixture(page, false, true);
   state.calls.failSourceLinks = true;
+  await captureAsFeeling(page);
   await page
-    .getByRole('button', {
-      name: copy.planStory.heartMomentAction,
-      exact: true,
-    })
-    .click();
-  await page
-    .getByLabel(storyCopy.heartMomentProduct.textLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(fixtures.planLinkedLists.savedHeartText);
-  await page
-    .getByRole('button', {
-      name: storyCopy.heartMomentProduct.save,
-      exact: true,
-    })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/heart-moments\/heart-new$/);
   const handoff = page.locator('.story-planning-handoff');
   const reverse = page.getByRole('region', {
-    name: copy.planStory.plansHeading,
+    name: storyLinksHeading,
   });
   await expect(
     page.getByText(fixtures.planLinkedLists.savedHeartText, { exact: true }),
@@ -949,13 +946,11 @@ test('shared HeartMoment capture retains its Plan in both directions', async ({
     handoff.getByRole('button', { name: de.common.retry, exact: true }),
   ).toHaveCount(0);
   expect(state.calls.sourceLinks).toEqual(['heart-moments/heart-new']);
-  await editViaMenu(page, storyCopy.heartMomentProduct.edit);
+  await editViaMenu(page, de.common.edit);
   await expect(reverse).toContainText(state.plan.title);
   await closeHeartEditor(page);
   await expect(reverse).toHaveCount(0);
-  await page
-    .getByRole('button', { name: taskBoundary.back, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await expect(
     page
       .getByRole('region', { name: copy.planStory.linksHeading })
@@ -985,25 +980,13 @@ test('a confirmed source link refreshes the Plan after returning during the pend
       return route.fallback();
     },
   );
+  await captureAsFeeling(page);
   await page
-    .getByRole('button', {
-      name: copy.planStory.heartMomentAction,
-      exact: true,
-    })
-    .click();
-  await page
-    .getByLabel(storyCopy.heartMomentProduct.textLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(fixtures.planLinkedLists.savedHeartText);
-  await page
-    .getByRole('button', {
-      name: storyCopy.heartMomentProduct.save,
-      exact: true,
-    })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect.poll(() => admitted).toBe(true);
-  await page
-    .getByRole('button', { name: taskBoundary.back, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/plan/plans/${planId}$`));
   const related = page.getByRole('region', {
     name: copy.planStory.linksHeading,
@@ -1023,18 +1006,20 @@ test('Milestone capture retains its Plan and existing Milestones can unlink and 
   page,
 }) => {
   const state = await fixture(page, false, true);
+  // One moment action; the milestone is chosen in the moment editor.
   await page
-    .getByRole('button', { name: copy.planStory.milestoneAction, exact: true })
+    .getByRole('button', { name: copy.planStory.momentAction, exact: true })
     .click();
   await page
-    .getByLabel(storyCopy.milestoneProduct.titleLabel, { exact: true })
+    .getByRole('button', { name: momentEditor.milestone, exact: true })
+    .click();
+  await page
+    .getByLabel(de.memory.titleLabelOptional, { exact: true })
     .fill(fixtures.planLinkedLists.savedMilestoneTitle);
-  await page
-    .getByRole('button', { name: storyCopy.milestoneProduct.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/milestones\/milestone-new$/);
   const reverse = page.getByRole('region', {
-    name: copy.planStory.plansHeading,
+    name: storyLinksHeading,
   });
   await expect(
     reverse.getByRole('link', { name: new RegExp(state.plan.title) }),
@@ -1047,7 +1032,7 @@ test('Milestone capture retains its Plan and existing Milestones can unlink and 
       name: new RegExp(fixtures.planLinkedLists.savedMilestoneTitle),
     })
     .click();
-  await editViaMenu(page, storyCopy.milestoneProduct.edit);
+  await editViaMenu(page, de.common.edit);
   await page
     .getByRole('button', {
       name: memoryCopy.planning.remove.replace('{{title}}', state.plan.title),
@@ -1055,17 +1040,17 @@ test('Milestone capture retains its Plan and existing Milestones can unlink and 
     .click();
   await expect(
     page
-      .getByRole('region', { name: copy.planStory.plansHeading })
+      .getByRole('region', { name: storyLinksHeading })
       .getByText(state.plan.title, { exact: true }),
   ).toHaveCount(0);
   await page
     .getByRole('button', {
-      name: copy.planStory.addPlan,
+      name: memoryCopy.planning.add,
       exact: true,
     })
     .click();
   const picker = page.getByRole('dialog', {
-    name: copy.planStory.addPlan,
+    name: memoryCopy.planning.add,
   });
   await picker
     .getByRole('button', { name: new RegExp(state.plan.title) })
@@ -1115,7 +1100,7 @@ test('Plan field drafts survive guarded exit, bounded list choice and in-context
     .click();
   const picker = page.getByRole('dialog', { name: copy.collection.choose });
   await expect(
-    picker.getByLabel(copy.common.title, { exact: true }),
+    picker.getByLabel(de.common.title, { exact: true }),
   ).toBeVisible();
   await expect(discard).not.toBeVisible();
   await page.goBack();
@@ -1165,7 +1150,7 @@ test('Plan creation keeps its draft while creating a list and retries a partial 
     .getByRole('button', { name: copy.collection.createNew, exact: true })
     .click();
   await dialog
-    .getByLabel(copy.common.title, { exact: true })
+    .getByLabel(de.common.title, { exact: true })
     .fill(fixtures.planLinkedLists.newListTitle);
   await dialog
     .getByRole('button', { name: copy.collection.createNew, exact: true })
@@ -1187,9 +1172,7 @@ test('Plan creation keeps its draft while creating a list and retries a partial 
     fullPage: true,
   });
   state.calls.failLinks = true;
-  await page
-    .getByRole('button', { name: copy.common.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(
     page.getByText(copy.collection.planSavedLinkFailed),
   ).toBeVisible();

@@ -1,4 +1,9 @@
-import { paletteDeclarations, paletteRoles } from './identity-palette.mjs';
+import {
+  paletteDeclarations,
+  paletteRoles,
+  SEGMENT_ROLES,
+  segmentColours,
+} from './identity-palette.mjs';
 
 /**
  * App designs (#1907 C1): one file per design in design/designs/ selects a
@@ -15,6 +20,7 @@ const FIELDS = [
   'id',
   'tier',
   'layout',
+  'companions',
   'color',
   'shape',
   'type',
@@ -75,6 +81,12 @@ export function actionColours(palette, mode) {
   };
 }
 
+function isColourRole(role) {
+  return (
+    role in paletteRoles || role in FINE_ROLES || SEGMENT_ROLES.includes(role)
+  );
+}
+
 export class AppDesignError extends Error {}
 
 function fail(id, message) {
@@ -131,7 +143,7 @@ function palettes(id, color, identity) {
     const overrides = SCHEMES.filter((scheme) => scheme in color);
     for (const scheme of overrides)
       for (const [role, value] of Object.entries(color[scheme])) {
-        if (!(role in paletteRoles) && !(role in FINE_ROLES))
+        if (!isColourRole(role))
           fail(id, `color.${scheme}.${role} is not a colour role.`);
         if (!HEX.test(value))
           fail(id, `color.${scheme}.${role} must be a #RRGGBB colour.`);
@@ -151,7 +163,7 @@ function palettes(id, color, identity) {
     for (const role of Object.keys(paletteRoles))
       if (!(role in roles)) fail(id, `color.${scheme} is missing "${role}".`);
     for (const role of Object.keys(roles))
-      if (!(role in paletteRoles) && !(role in FINE_ROLES))
+      if (!isColourRole(role))
         fail(id, `color.${scheme}.${role} is not a colour role.`);
     for (const [role, value] of Object.entries(roles))
       if (!HEX.test(value))
@@ -180,6 +192,8 @@ const FINE_TEXT_PAIRS = [
   ['onDecorationMuted', 'decoration'],
   ['onHighlight', 'highlight'],
   ['onActionPrimary', 'actionPrimary'],
+  // The label of the selected view switcher segment on its capsule.
+  ['segmentSelectedText', 'segmentSelected'],
 ];
 const NON_TEXT_PAIRS = [
   ['focus', 'page'],
@@ -197,7 +211,14 @@ function checkContrast(
   { actionShape = true } = {},
 ) {
   const { fill, onFill } = actionColours(palette, scheme);
-  palette = { ...palette, actionPrimary: fill, onActionPrimary: onFill };
+  const segment = segmentColours(palette);
+  palette = {
+    ...palette,
+    actionPrimary: fill,
+    onActionPrimary: onFill,
+    segmentSelected: segment.fill,
+    segmentSelectedText: segment.text,
+  };
   const fine = FINE_TEXT_PAIRS.filter(
     ([foreground, background]) =>
       foreground in palette && background in palette,
@@ -234,6 +255,14 @@ export function validateDesign(design, tokens) {
     if (!(key in design)) fail(id, `missing field "${key}".`);
   oneOf(id, 'tier', design.tier, TIERS);
   oneOf(id, 'layout', design.layout, presets.layouts);
+  exactKeys(id, 'companions', design.companions, [
+    'diaryBackground',
+    'memoryWorld',
+    'wirReelStyle',
+  ]);
+  for (const [role, companion] of Object.entries(design.companions))
+    if (typeof companion !== 'string' || !/^[a-z_]+$/.test(companion))
+      fail(id, `companions.${role} must be a lowercase id.`);
   oneOf(id, 'shape', design.shape, [
     'standard',
     ...Object.keys(presets.shape).filter((key) => !key.startsWith('$')),
@@ -320,14 +349,24 @@ function motionDeclarations(design, tokens) {
   );
 }
 
-/** The 16-role declarations followed by the fine roles the palette sets. */
-function designPalette(palette, status, mode) {
+/**
+ * The 16-role declarations followed by the fine roles the palette sets.
+ * With `emphasis` the emphasised controls (checked list marks, composer save
+ * and selected tag chips) take the same action colour, so a chosen palette
+ * leaves no canonical blue behind.
+ */
+function designPalette(palette, status, mode, { emphasis = false } = {}) {
   const lines = paletteDeclarations(palette, status, mode);
   const { fill, onFill } = actionColours(palette, mode);
   lines.push(
     `--color-action-primary: ${fill};`,
     `--color-on-action-primary: ${onFill};`,
   );
+  if (emphasis)
+    lines.push(
+      `--color-action-emphasis: ${fill};`,
+      `--color-on-action-emphasis: ${onFill};`,
+    );
   for (const [role, aliases] of Object.entries(FINE_ROLES))
     if (role in palette)
       for (const alias of aliases) lines.push(`--${alias}: ${palette[role]};`);
@@ -437,8 +476,12 @@ export function buildAppDesigns(tokens, designs) {
         scoped(':root'),
         scoped(':root[data-theme="dark"]'),
         scoped(':root:not([data-theme])'),
-        designPalette(design.palette.light, status.light, 'light'),
-        designPalette(design.palette.dark, status.dark, 'dark'),
+        designPalette(design.palette.light, status.light, 'light', {
+          emphasis: true,
+        }),
+        designPalette(design.palette.dark, status.dark, 'dark', {
+          emphasis: true,
+        }),
       ),
     );
   }
@@ -466,16 +509,17 @@ export function buildAppDesigns(tokens, designs) {
   const entries = validated
     .map(
       (design) =>
-        `  ${design.id}: { tier: '${design.tier}', layout: '${design.layout}' },`,
+        `  ${design.id}: { tier: '${design.tier}', layout: '${design.layout}', companions: { diaryBackground: '${design.companions.diaryBackground}', memoryWorld: '${design.companions.memoryWorld}', wirReelStyle: '${design.companions.wirReelStyle}' } },`,
     )
     .join('\n');
   const registry = [
     '/* Generated from design/designs/*.json by scripts/generate-app-designs.mjs. Do not edit. */',
     `export type AppDesignLayout = ${presets.layouts.map((layout) => `'${layout}'`).join(' | ')};`,
     "export type AppDesignTier = 'free' | 'pro';",
+    `export interface DesignCompanions {\n${['diaryBackground', 'memoryWorld', 'wirReelStyle'].map((role) => `  readonly ${role}: ${[...new Set(validated.map((design) => `'${design.companions[role]}'`))].sort().join(' | ')};`).join('\n')}\n}`,
     `export const DEFAULT_APP_DESIGN = '${fallback.id}';`,
     `export const APP_PALETTE_IDS = [${paletteIds.join(', ')}] as const;`,
-    `export const APP_DESIGNS: Readonly<Record<string, { readonly tier: AppDesignTier; readonly layout: AppDesignLayout }>> = {\n${entries}\n};`,
+    `export const APP_DESIGNS: Readonly<Record<string, { readonly tier: AppDesignTier; readonly layout: AppDesignLayout; readonly companions: DesignCompanions }>> = {\n${entries}\n};`,
   ].join('\n\n');
   return { css: `${css.join('\n\n')}\n`, registry: `${registry}\n` };
 }

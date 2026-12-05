@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from eimir.plugins import loader
+from eimir.plugins.manifest import PLUGIN_TABLES
 
 requires_pro = pytest.mark.requires_pro
 """The test needs the Pro plugin loaded; skipped in the Core-only configuration."""
@@ -36,19 +37,6 @@ PRO_TEST_MODULES = frozenset(
 
 The Pro feature tests themselves live in ``backend/pro/pro_tests``.
 """
-
-PRO_DISTRIBUTION_TEST_MODULES = frozenset(
-    {
-        # Core lifecycle tests that create real Pro rows through the Pro models
-        # and then switch the plugin off themselves (``without_plugins``). They
-        # run wherever the Pro distribution is installed, the plugin-loaded
-        # configuration included.
-        "integration/test_core_only_lifecycle.py",
-        "integration/test_dormant_plugin_data.py",
-        "integration/test_plugin_lifecycle.py",
-    }
-)
-"""Core test modules that import Pro models; not collected without ``eimir-pro`` (#2182)."""
 
 CORE_ONLY_SKIP = "Core-only configuration: the Pro distribution (eimir-pro) is not installed."
 
@@ -87,11 +75,13 @@ def admin_plugin_object() -> Any:
     return import_module("eimir_admin.plugin").plugin
 
 
-CHAIN_PLUGIN_TABLES = frozenset({"support_report_tickets"})
+CHAIN_PLUGIN_TABLES = frozenset(row.table for row in PLUGIN_TABLES if row.chain)
 """Manifest tables created by a plugin's own migration chain, never by the Core chain.
 
-The Pro tables are part of the Core chain; the operator plugin's are not
-(Decision 0017, decision 6). The test database gets them from the models when
+The older Pro tables are part of the Core chain; the operator plugin's table and
+the Pro gift code tables (ServerAdmin part 5) are not (Decision 0017, decision
+6); the manifest marks them with ``chain``. The shared test database does not
+keep them; each plugin's own tests create them from the models per module when
 that distribution is installed.
 """
 
@@ -124,11 +114,16 @@ ADMIN_OPERATIONS = frozenset(
         ("GET", "/api/v1/server-admin/support-reports"),
         ("GET", "/api/v1/server-admin/support-reports/{reportId}"),
         ("PUT", "/api/v1/server-admin/support-reports/{reportId}/state"),
+        ("POST", "/api/v1/server-admin/support-reports/seen"),
         ("PUT", "/api/v1/server-admin/support-reports/{reportId}/archive"),
         ("DELETE", "/api/v1/server-admin/support-reports/{reportId}"),
         ("POST", "/api/v1/server-admin/support-reports/{reportId}/reply"),
         ("POST", "/api/v1/server-admin/support-reports/{reportId}/ticket"),
         ("DELETE", "/api/v1/server-admin/support-reports/{reportId}/ticket"),
+        ("GET", "/api/v1/server-admin/support-reports/templates"),
+        ("POST", "/api/v1/server-admin/support-reports/templates"),
+        ("PUT", "/api/v1/server-admin/support-reports/templates/{templateId}"),
+        ("DELETE", "/api/v1/server-admin/support-reports/templates/{templateId}"),
     }
 )
 """Operations of the operator plugin (``eimir-admin``) in the complete contract.

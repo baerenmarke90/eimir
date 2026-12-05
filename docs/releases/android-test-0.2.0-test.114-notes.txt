@@ -1,0 +1,10 @@
+eimir. Android 0.2.0-test.114
+
+- The recap films show every picture whole, move more and vary from film to film. Videos play in their own time, and the films you already have get all of this too.
+- The shared lists on Wir can be used right there: check entries with Undo, add new ones in one field and open the whole list from its card. Several lists form one row to swipe.
+- One of your devices now leads your location for your partner. A browser no longer overwrites the position of your phone and shows the distance as well; Location & distance names the leading device and lets you switch it.
+- Every page has the same calm distance between its heading and what follows.
+- Many settings say less and are easier to read. Back from Location & distance leads to where you came from, the moments of a chapter lie on your diary background, and the garden history starts with five entries.
+
+The product changes come from main at 64cb5876387baa7c59daf22596860a6565bbe297.
+Install over test.113 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 114.

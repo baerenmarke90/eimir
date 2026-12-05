@@ -1,5 +1,5 @@
-import { interleaveDiaryEntries } from './diaryEntries';
 import type { GetStoryTimelineRequest } from '../api/generated/apis/StoryApi';
+import type { StoryItem } from '../api/generated/models/StoryItem';
 import {
   StoryKind,
   type StoryKind as StoryKindValue,
@@ -8,8 +8,8 @@ import {
   StoryOrder,
   type StoryOrder as StoryOrderValue,
 } from '../api/generated/models/StoryOrder';
-import type { StoryItem } from '../api/generated/models/StoryItem';
 import type { StoryPage } from '../api/generated/models/StoryPage';
+import { interleaveDiaryEntries } from './diaryEntries';
 
 export interface StoryFilters {
   kind: StoryKindValue | null;
@@ -36,7 +36,13 @@ export function storyYearFilters(year: number | null): StoryFilters {
 export function storyYearsIndexRequest(
   spaceId: string,
 ): GetStoryTimelineRequest {
-  return { spaceId, order: StoryOrder.DESC, limit: 1, includeChapters: true };
+  return {
+    spaceId,
+    order: StoryOrder.DESC,
+    limit: 1,
+    includeChapters: true,
+    includeYearPhotos: true,
+  };
 }
 
 function isStoryKind(value: string | null): value is StoryKindValue {
@@ -92,6 +98,26 @@ export function storyRequest(
   };
 }
 
+/**
+ * The year page's read: the diary request for one year, whose first page
+ * also carries the year photos, so the year film never stands without one.
+ */
+export function storyYearPageRequest(
+  spaceId: string,
+  year: number,
+  cursor: string | null,
+): GetStoryTimelineRequest {
+  return {
+    ...storyRequest(spaceId, storyYearFilters(year), cursor),
+    includeYearPhotos: cursor === null ? true : undefined,
+  };
+}
+
+/** The year page's own cache entry; the diary's never carries year photos. */
+export function storyYearCacheResourceId(year: number): string {
+  return `years:${storyCacheResourceId(storyYearFilters(year))}`;
+}
+
 export function aggregateStoryPages(pages: StoryPage[]): StoryPage {
   const lastPage = pages.at(-1);
   const entries = [
@@ -125,6 +151,12 @@ export function aggregateStoryPages(pages: StoryPage[]): StoryPage {
     hasMore: lastPage?.hasMore ?? false,
     nextCursor: lastPage?.nextCursor ?? null,
     availableYears: pages[0]?.availableYears ?? [],
+    // Year photos arrive with the first page only.
+    yearPhotos: pages[0]?.yearPhotos ?? [],
+    // #2483: Moments an open game keeps out of the Timeline, counted once.
+    hiddenDuringGame: pages[0]?.hiddenDuringGame ?? 0,
+    // The whole-diary month index arrives with the first page only.
+    monthIndex: pages[0]?.monthIndex ?? null,
   };
 }
 

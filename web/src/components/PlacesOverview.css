@@ -1,0 +1,110 @@
+/* The Places overview: search, quiet city headings and compact rows (#2388). */
+.places-overview-search {
+  margin-block-end: var(--space-4);
+}
+.places-overview-results {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+.places-overview-results[data-updating] {
+  opacity: 0.6;
+}
+.places-overview-group {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.places-overview-group > h2 {
+  margin: 0;
+  font: var(--font-section-heading);
+  overflow-wrap: anywhere;
+}
+.places-overview-group > .content-overview-list {
+  gap: 0;
+}
+.places-overview-group .content-overview-row {
+  padding: var(--space-2) 0;
+}
+.places-overview-group .content-overview-copy h3 {
+  margin: 0;
+  font: var(--font-action-label);
+  overflow-wrap: anywhere;
+}
+.places-overview-group .content-overview-copy .places-overview-match {
+  color: var(--color-link-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .places-overview-results {
+    transition: opacity var(--duration-feedback) var(--easing-standard);
+  }
+}
+@media (min-width: 840px) {
+  .places-overview-group > .content-overview-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+}
+/* The floating add action takes no room in the Compact header, so the title row
+   is as wide as the page and its menu sits at the right edge. */
+.page-heading.places-overview-heading > div:first-child {
+  flex: 1 1 auto;
+}
+.page-heading.places-overview-heading .page-heading-action {
+  flex: 0 0 auto;
+  min-inline-size: 0;
+}
+.page-heading.places-overview-heading {
+  column-gap: 0;
+}
+.places-recent {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  /* The track reaches the screen edge and keeps room for the focus outline. */
+  padding: var(--space-1) var(--page-gutter);
+  margin-inline: calc(var(--page-gutter) * -1);
+  scroll-padding-inline: var(--page-gutter);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  list-style: none;
+}
+.places-recent > li {
+  flex: 0 0 min(38%, 9rem);
+  min-inline-size: 7rem;
+  scroll-snap-align: start;
+}
+.places-recent-item {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-large);
+}
+.places-recent-item:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.places-recent-item > .place-photo {
+  aspect-ratio: 1;
+  block-size: auto;
+  border-radius: var(--radius-large);
+  background: var(--color-shared-surface);
+  color: var(--color-shared);
+}
+.places-recent-item > strong {
+  font: var(--font-action-label);
+}
+.places-recent-item > strong,
+.places-recent-item > .planning-meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.places-recent-item > .planning-meta {
+  font: var(--font-supporting-copy);
+}

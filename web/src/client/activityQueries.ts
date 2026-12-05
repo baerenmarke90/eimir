@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ActivityApi } from '../api/generated/apis/ActivityApi';
 import type { ActivityItem } from '../api/generated/models/ActivityItem';
+import type { ActivityScope } from '../api/generated/models/ActivityScope';
 import { authorSummaryQueryKeys } from './authorSummaryConsumers';
 import { opaqueNextCursor } from './m4Product';
 import { clientProblemKind, normalizeClientError } from './problemDetails';
@@ -10,7 +11,7 @@ export function useActivityQuery(
   api: ActivityApi,
   spaceId: string,
   accountId?: string,
-  scope: 'shared' | 'own' = 'shared',
+  scope: ActivityScope = 'shared',
 ) {
   return useInfiniteQuery({
     queryKey: [...authorSummaryQueryKeys.activity(spaceId), accountId, scope],

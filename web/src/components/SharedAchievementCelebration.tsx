@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { type ReactNode, type Ref, useRef } from 'react';
 import { usePresentationPresence } from '../motion/presence';
 import './SharedAchievementCelebration.css';
 
@@ -24,15 +24,18 @@ export function SharedAchievementCelebration({
   visible?: boolean;
 }) {
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
-  const { present, presenceState, completeExit } =
-    usePresentationPresence(visible);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { present, presenceState, completeExit } = usePresentationPresence(
+    visible,
+    rootRef,
+  );
 
   if (!present) return null;
 
   return (
     <div
       className={`shared-achievement-confirmation${centered ? ' shared-achievement-confirmation-centered' : ''}`}
-      data-presence={presenceState}
+      ref={rootRef}
       role="status"
       aria-atomic="true"
       aria-hidden={presenceState === 'exiting' ? true : undefined}

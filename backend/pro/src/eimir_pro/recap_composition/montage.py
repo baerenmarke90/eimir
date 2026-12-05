@@ -224,6 +224,7 @@ def moments(
             result.append(
                 replace(
                     base,
+                    through_on=heart.happened_until,
                     words=len((heart.payload.text or "").split()),
                     photos=tuple(
                         _pictures(
@@ -250,9 +251,9 @@ def moments(
                     ),
                 )
             )
-        elif item.kind == RecapSourceKind.CHAPTER or (
-            item.kind == RecapSourceKind.MILESTONE and item.id in milestones
-        ):
+        elif item.kind == RecapSourceKind.MILESTONE and (milestone := milestones.get(item.id)):
+            result.append(replace(base, through_on=milestone.happened_until))
+        elif item.kind == RecapSourceKind.CHAPTER:
             result.append(base)
     return result
 
@@ -392,6 +393,7 @@ def _frozen_look(
             tone=result.tone,
             pictures=result.pictures,
             pace=film.pace_for(len(result.keys), yearly=isinstance(result, film.YearCut)),
+            yearly=isinstance(result, film.YearCut),
         )
     )
 

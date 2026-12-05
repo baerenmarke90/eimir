@@ -8,9 +8,15 @@ configuration and are omitted rather than faked when unset.
 
 Design decisions that are deliberate:
 
-* **No remote images and no tracking.** The wordmark is text. A remote logo would
-  tell a third party when the mail was opened and is blocked by default in most
-  clients anyway.
+* **No remote images and no tracking.** The logo travels inside the message as
+  an inline ``multipart/related`` part and the HTML references it with ``cid:``
+  (#1225 app tile, rendered by
+  ``docs/design/eimir/1225-identity-system/build-assets.py``). A remote logo
+  would tell a third party when the mail was opened and is blocked by default in
+  most clients. The wordmark next to it stays text, so a client that blocks
+  images still shows "eimir."; the image itself is decorative (empty alt).
+  It is a light tile with transparent rounded corners, so one image reads on
+  both palettes. PNG rather than SVG because Gmail and Outlook do not render SVG.
 * **The plain-text part is complete.** Text-only clients, accessibility digests
   and the development log read it; it is built from the same content as the HTML.
 * **Colours come from the design tokens** through :class:`MailPalette`. Mail
@@ -24,11 +30,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import cache
 from html import escape
+from importlib.resources import files
 
 from eimir.config import get_settings
 from eimir.i18n import supported_locale, text
-from eimir.mail.base import MailMessage
+from eimir.mail.base import InlineImage, MailMessage
 
 
 @dataclass(frozen=True)
@@ -71,6 +79,18 @@ DARK = MailPalette(
     link="#B7C8FF",
     brand_dot="#B7C8FF",
 )
+
+LOGO_CONTENT_ID = "logo@mail.eimir"
+"""Stable Content-ID of the inline logo; the HTML references ``cid:`` + this."""
+LOGO_SIZE = 40
+"""Display size in CSS pixels; the PNG has twice the pixels for 2x screens."""
+
+
+@cache
+def logo_image() -> InlineImage:
+    data = files(__package__).joinpath("assets", "logo.png").read_bytes()
+    return InlineImage(content_id=LOGO_CONTENT_ID, data=data, filename="eimir.png")
+
 
 _FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
 
@@ -127,7 +147,6 @@ def service_mail(
     locale: str,
     url: str | None = None,
     lifetime: timedelta | None = None,
-    service_key: str = "mail.service",
 ) -> MailMessage:
     """Build the localized HTML and plain-text message for one service mail.
 
@@ -148,11 +167,9 @@ def service_mail(
     validity = _validity(lifetime, language) if one_time and lifetime else None
     fallback = text("mail.fallback", language) if one_time else None
     security = text("mail.security", language) if one_time else None
-    service = text(service_key, language)
     tagline = text("mail.tagline", language)
     footer = _footer()
 
-    privacy_note = text("mail.privacy", language) if footer.privacy_url else ""
     contact = (
         text("mail.contact", language, email=footer.support_email) if footer.support_email else ""
     )
@@ -171,10 +188,9 @@ def service_mail(
         plain_lines += [validity, ""]
     if security:
         plain_lines += [security, ""]
-    plain_lines += ["--", reason, ignore, service]
-    if privacy_note:
-        plain_lines += ["", privacy_note]
-    plain_lines += [f"{label}: {address}" for label, address in links]
+    plain_lines += ["--", reason, ignore]
+    if links:
+        plain_lines += [""] + [f"{label}: {address}" for label, address in links]
     if provider:
         plain_lines += ["", provider]
     if contact:
@@ -193,13 +209,20 @@ def service_mail(
         validity=validity,
         fallback=fallback,
         security=security,
-        footer_paragraphs=[reason, ignore, service, privacy_note],
+        footer_paragraphs=[reason, ignore],
         links=links,
         provider=provider,
         contact=contact,
         support_email=footer.support_email,
     )
-    return MailMessage(to=to, subject=subject, body=body, html=html, language=language)
+    return MailMessage(
+        to=to,
+        subject=subject,
+        body=body,
+        html=html,
+        language=language,
+        inline_images=(logo_image(),),
+    )
 
 
 def _style_rules(palette: MailPalette) -> str:
@@ -313,8 +336,12 @@ a{{word-break:break-word;}}
 <tr><td align="center" class="wrap" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;">
 <tr><td style="padding:0 4px 18px;font-family:{_FONT};">
-<span class="t1" style="font-size:28px;font-weight:800;letter-spacing:-0.5px;color:{light.text_primary};">eimir<span class="dot" style="color:{light.brand_dot};">.</span></span><br>
+<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
+<td style="padding:0 12px 0 0;vertical-align:middle;"><img src="cid:{LOGO_CONTENT_ID}" width="{LOGO_SIZE}" height="{LOGO_SIZE}" alt="" style="display:block;width:{LOGO_SIZE}px;height:{LOGO_SIZE}px;border:0;outline:none;text-decoration:none;"></td>
+<td style="vertical-align:middle;font-family:{_FONT};">
+<span class="t1" style="font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-0.5px;color:{light.text_primary};">eimir<span class="dot" style="color:{light.brand_dot};">.</span></span><br>
 <span class="t2" style="font-size:13px;color:{light.text_secondary};">{e(tagline)}</span>
+</td></tr></table>
 </td></tr>
 <tr><td class="card pad" style="background:{light.card};border:1px solid {light.border};border-radius:24px;padding:36px 32px;font-family:{_FONT};">
 <h1 class="t1" style="margin:0 0 16px;font-size:26px;line-height:1.25;font-weight:800;color:{light.text_primary};">{e(heading)}</h1>

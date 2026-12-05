@@ -41,6 +41,11 @@
   font-size: 1.1rem;
 }
 
+.partner-nickname-summary p.is-empty {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
 .partner-nickname-form {
   display: grid;
   gap: var(--space-2);
@@ -170,49 +175,6 @@
   line-height: 1.55;
 }
 
-.profile-relationship-compact {
-  display: inline-flex;
-  width: fit-content;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: calc(-1 * var(--space-3));
-  margin-bottom: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 0.9rem;
-}
-
-.profile-relationship-compact .profile-couple-names {
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: 1.08rem;
-  font-weight: 700;
-}
-
-.profile-relationship-compact .profile-couple-separator {
-  color: var(--color-text-secondary);
-  opacity: 0.6;
-}
-
-.profile-relationship-compact .profile-relationship-start {
-  margin: 0;
-  padding: 0;
-  background: transparent;
-}
-
-.profile-relationship-compact .profile-relationship-label {
-  color: var(--color-text-secondary);
-  font-weight: 500;
-}
-
-.profile-relationship-compact .profile-relationship-value {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
 .profile-preferences-section {
   display: grid;
   gap: var(--space-8);
@@ -234,6 +196,29 @@
   font-size: clamp(1.3rem, 2.3vw, 1.65rem);
   font-weight: 700;
   letter-spacing: -0.01em;
+}
+
+.profile-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.profile-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding-block: var(--space-3);
+}
+
+.profile-facts dt {
+  color: var(--color-text-secondary);
+}
+
+.profile-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .profile-preferences-header {
@@ -295,9 +280,11 @@
     background var(--duration-feedback) var(--easing-standard);
 }
 
-.profile-preference-chip:hover {
-  border-color: var(--color-brand);
-  background: var(--color-surface-raised);
+@media (hover: hover) and (pointer: fine) {
+  .profile-preference-chip:hover {
+    border-color: var(--color-brand);
+    background: var(--color-surface-raised);
+  }
 }
 
 .profile-preference-chip:focus-visible {
@@ -440,9 +427,11 @@
   cursor: pointer;
 }
 
-.preference-modal-close-btn:hover {
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .preference-modal-close-btn:hover {
+    background: var(--color-surface-subtle);
+    color: var(--color-text);
+  }
 }
 
 .preference-modal-close-btn:focus-visible {
@@ -595,64 +584,6 @@
   stroke-linejoin: round;
 }
 
-/* Relationship Settings Preview & Feedback */
-.relationship-preview-card {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4) 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.relationship-preview-heading {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.relationship-preview-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: var(--space-3);
-}
-
-.relationship-preview-item {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.relationship-preview-label {
-  color: var(--color-text-secondary);
-  font-size: 0.85rem;
-  font-weight: 500;
-}
-
-.relationship-preview-value {
-  color: var(--color-text);
-  font-size: 1.05rem;
-  font-weight: 650;
-}
-
-.relationship-form-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.relationship-form-actions button {
-  min-height: 44px;
-}
-
-.relationship-saved-feedback {
-  color: var(--color-shared);
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-
 @media (max-width: 599px) {
   .profile-preferences-section .profile-section {
     padding-inline: 0;
@@ -686,8 +617,7 @@
   min-inline-size: 0;
 }
 .profile-partner-disclosure > summary,
-.settings-explanation > summary,
-.notification-event-details > summary {
+.settings-explanation > summary {
   min-height: var(--touch-target-web);
   padding-block: var(--space-3);
   font: var(--font-content-heading);

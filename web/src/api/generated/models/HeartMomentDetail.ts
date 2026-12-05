@@ -131,6 +131,12 @@ export interface HeartMomentDetail {
     happenedOn: Date;
     /**
      * 
+     * @type {Date}
+     * @memberof HeartMomentDetail
+     */
+    happenedUntil?: Date | null;
+    /**
+     * 
      * @type {string}
      * @memberof HeartMomentDetail
      */
@@ -141,6 +147,24 @@ export interface HeartMomentDetail {
      * @memberof HeartMomentDetail
      */
     location?: HeartMomentLocation | null;
+    /**
+     * 
+     * @type {Array<HeartMomentLocation>}
+     * @memberof HeartMomentDetail
+     */
+    locations?: Array<HeartMomentLocation>;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof HeartMomentDetail
+     */
+    personIds?: Array<string>;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof HeartMomentDetail
+     */
+    placeIds?: Array<string>;
     /**
      * 
      * @type {string}
@@ -165,6 +189,12 @@ export interface HeartMomentDetail {
      * @memberof HeartMomentDetail
      */
     text: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof HeartMomentDetail
+     */
+    title?: string;
     /**
      * 
      * @type {Date}
@@ -228,12 +258,17 @@ export function HeartMomentDetailFromJSONTyped(json: any, ignoreDiscriminator: b
         'createdAt': (new Date(json['createdAt'])),
         'emotion': HeartEmotionFromJSON(json['emotion']),
         'happenedOn': (new Date(json['happenedOn'])),
+        'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
         'id': json['id'],
         'location': json['location'] === undefined ? undefined : json['location'] === null ? null : HeartMomentLocationFromJSON(json['location']),
+        'locations': json['locations'] == null ? undefined : ((json['locations'] as Array<any>).map(HeartMomentLocationFromJSON)),
+        'personIds': json['personIds'] == null ? undefined : json['personIds'],
+        'placeIds': json['placeIds'] == null ? undefined : json['placeIds'],
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'spaceId': json['spaceId'],
         'tags': json['tags'],
         'text': json['text'],
+        'title': json['title'] == null ? undefined : json['title'],
         'updatedAt': (new Date(json['updatedAt'])),
         'version': json['version'],
         'visibility': ContentVisibilityFromJSON(json['visibility']),
@@ -261,12 +296,17 @@ export function HeartMomentDetailToJSONTyped(value?: HeartMomentDetail | null, i
         'createdAt': value['createdAt'].toISOString(),
         'emotion': HeartEmotionToJSON(value['emotion']),
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
+        'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
         'id': value['id'],
         'location': HeartMomentLocationToJSON(value['location']),
+        'locations': value['locations'] == null ? undefined : ((value['locations'] as Array<any>).map(HeartMomentLocationToJSON)),
+        'personIds': value['personIds'],
+        'placeIds': value['placeIds'],
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
         'spaceId': value['spaceId'],
         'tags': value['tags'],
         'text': value['text'],
+        'title': value['title'],
         'updatedAt': value['updatedAt'].toISOString(),
         'version': value['version'],
         'visibility': ContentVisibilityToJSON(value['visibility']),

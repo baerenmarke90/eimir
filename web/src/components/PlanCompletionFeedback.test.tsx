@@ -176,7 +176,7 @@ const completeButton = () =>
     ? within(screen.getByRole('dialog'))
     : screen
   ).getByRole('button', {
-    name: (name) => name === m5s3.plan.complete || name === m5s3.common.saving,
+    name: (name) => name === m5s3.plan.complete || name === de.common.saving,
   });
 const dateField = () => {
   if (!screen.queryByLabelText(m5s3.plan.experiencedOn))
@@ -220,7 +220,7 @@ it('claims the completion synchronously, names the day in one status and locks c
   expect(status.textContent).toBe(pendingCopy());
   expect(screen.getAllByRole('status')).toHaveLength(1);
   expect(completeButton().getAttribute('aria-disabled')).toBe('true');
-  expect(completeButton().textContent).toBe(m5s3.common.saving);
+  expect(completeButton().textContent).toBe(de.common.saving);
   expect((dateField() as HTMLInputElement).readOnly).toBe(true);
   expect((dateField() as HTMLInputElement).value).toBe(DAY);
   expect(await editIsDisabled()).toBe(true);
@@ -229,7 +229,7 @@ it('claims the completion synchronously, names the day in one status and locks c
   // Nothing is claimed before the server answers.
   expect(screen.queryByText(m5s3.plan.completedTitle)).toBeNull();
   expect(screen.queryByText(m5s3.plan.sharedAchievementTitle)).toBeNull();
-  expect(screen.queryByText(m5s3.planStory.memoryAction)).toBeNull();
+  expect(screen.queryByText(m5s3.planStory.momentAction)).toBeNull();
   expect(h.queryClient.getQueryData<PlanDetail>(h.key)?.status).toBe('PLANNED');
 });
 
@@ -245,7 +245,7 @@ it('confirms from the authoritative response, announces the achievement only whe
     }),
   ).toBeDefined();
   expect(
-    screen.getByRole('button', { name: m5s3.planStory.memoryAction }),
+    screen.getByRole('button', { name: m5s3.planStory.momentAction }),
   ).toBeDefined();
   expect(screen.queryByText(pendingCopy())).toBeNull();
   expect(h.queryClient.getQueryData<PlanDetail>(h.key)?.status).toBe(
@@ -312,12 +312,9 @@ it('recovers a conflict from a fresh read without replaying the stale version', 
   // Another member completed it: show the authoritative read result without a new capture handoff.
   expect(await screen.findByText(m5s3.plan.completedTitle)).toBeDefined();
   expect(screen.queryByText(m5s3.plan.sharedAchievementTitle)).toBeNull();
-  for (const action of [
-    m5s3.planStory.memoryAction,
-    m5s3.planStory.heartMomentAction,
-    m5s3.planStory.milestoneAction,
-  ])
-    expect(screen.queryByRole('button', { name: action })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: m5s3.planStory.momentAction }),
+  ).toBeNull();
   expect(screen.queryByText(pendingCopy())).toBeNull();
   expect(h.queryClient.getQueryData<PlanDetail>(h.key)).toMatchObject({
     status: 'COMPLETED',
@@ -405,7 +402,7 @@ it('admits one editor save and locks inputs and completion until it finishes', a
     (form.elements.namedItem('plannedDate') as HTMLInputElement).disabled,
   ).toBe(true);
   expect(
-    (screen.getByLabelText(m5s3.common.title) as HTMLInputElement).matches(
+    (screen.getByLabelText(de.common.title) as HTMLInputElement).matches(
       ':disabled',
     ),
   ).toBe(true);

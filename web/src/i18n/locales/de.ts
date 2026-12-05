@@ -1,5 +1,6 @@
 const de = {
   common: {
+    beta: 'Beta',
     cancel: 'Abbrechen',
     retry: 'Erneut versuchen',
     refresh: 'Aktualisieren',
@@ -7,29 +8,32 @@ const de = {
     backToStart: 'Zur Startseite',
     edit: 'Bearbeiten',
     saving: 'Wird gespeichert …',
+    save: 'Speichern',
+    delete: 'Löschen',
+    deleting: 'Wird gelöscht …',
+    close: 'Schließen',
+    back: 'Zurück',
+    done: 'Fertig',
+    open: 'Öffnen',
+    title: 'Titel',
+    continue: 'Weiter',
   },
   navigation: {
     skipToContent: 'Zum Inhalt springen',
     primary: 'Hauptnavigation',
     story: 'Momente',
-    newMemory: 'Neue Erinnerung',
   },
   more: {
-    yearsTitle: 'Jahre',
     destinations: {
       media: 'Medien',
       chapters: 'Kapitel',
-      years: 'Jahre',
-      recaps: 'Rückblicke',
       yearsAndRecaps: 'Jahre & Rückblicke',
-      lists: 'Listen',
     },
     subtitles: {
       private: 'Notizen, Geschenkideen und Listen · {{visibility}}',
       media: 'Alle Fotos und Videos',
       chapters: 'Reisen, Umzüge, große Abschnitte',
       yearsAndRecaps: 'Eure Monate und Jahre im Überblick',
-      lists: 'Packlisten, Einkauf, Checklisten',
       places: 'Eure Lieblingsorte',
       people: 'Familie, Freunde und ihre wichtigen Tage',
       games: 'Fragen und Spiele für euch zwei',
@@ -37,14 +41,7 @@ const de = {
     visibility: {
       onlyYou: 'Nur du siehst das',
     },
-    accountId: {
-      copy: 'Konto-ID kopieren',
-      copied: 'Konto-ID kopiert',
-      failed: 'Kopieren hat nicht geklappt. Deine Konto-ID:',
-    },
-    eyebrow: 'Mehr',
     title: 'Alles Weitere',
-    intro: 'Persönliches, gemeinsame Listen und Einstellungen.',
     groups: {
       personal: 'Für dich',
       shared: 'Euer Alltag',
@@ -53,37 +50,17 @@ const de = {
     },
     people: {
       title: 'Menschen',
-      description:
-        'Personen, die euch wichtig sind, mit Geburtstagen und Jahrestagen.',
     },
     places: {
       title: 'Orte',
-      description: 'Eure liebsten Orte, Cafés und Reiseziele auf einen Blick.',
     },
-    collections: {
-      title: 'Gemeinsame Listen',
-      description: 'Packlisten, Ideen und Sammlungen für euch beide.',
-    },
+    collections: {},
     private: {
       title: 'Nur für mich',
-      description: 'Notizen, Geschenkideen und Listen, die nur du siehst.',
     },
-    notifications: {
-      title: 'Benachrichtigungen',
-      description: 'Was es seit deinem letzten Besuch Neues für dich gibt.',
-    },
-    activity: {
-      description:
-        'Gemeinsame Änderungen und Aktionen in zeitlicher Reihenfolge.',
-    },
-    profile: {
-      title: 'Profil',
-      description: 'Dein Profilbild, Anzeigename und persönliche Vorlieben.',
-    },
-    settings: {
-      title: 'Einstellungen',
-      description: 'Darstellung, Verbindung, Privatsphäre und Speicher.',
-    },
+    notifications: {},
+    profile: {},
+    settings: {},
   },
   states: {
     loading: {
@@ -187,13 +164,6 @@ const de = {
     oidcFailedBody:
       'Bitte versuche es noch einmal oder wähle einen anderen Weg.',
     entryAria: 'Zugang zu eimir.',
-    invitationEyebrow: 'Einladung zu eimir.',
-    invitationTitle:
-      'Dein Partner hat einen gemeinsamen Ort für euch vorbereitet.',
-    invitationBody:
-      'Erstelle dein Profil, um gemeinsam Erinnerungen, Meilensteine und Wünsche für die Zukunft festzuhalten. Privat und nur für euch.',
-    invitationExistingAccountBody:
-      'Melde dich mit deinem bestehenden Konto an, um diese Einladung anzunehmen.',
     createAccount: 'Neues Konto erstellen',
     registrationCheckingTitle: 'Registrierung wird geprüft',
     registrationCheckingBody:
@@ -209,9 +179,6 @@ const de = {
       'Der Serverstatus konnte nicht geprüft werden. Deshalb wird keine neue Registrierung angeboten; die Anmeldung mit einem bestehenden Konto kann weiterhin versucht werden.',
     registrationUnavailable:
       'Ein neues Konto kann derzeit nicht erstellt werden. Bitte nutze ein bestehendes Konto oder versuche es später erneut.',
-    registerTitle: 'Dein Konto erstellen',
-    registerBody:
-      'Dein neues Konto wird direkt mit dem eingeladenen gemeinsamen Bereich verbunden.',
     displayName: 'Anzeigename',
     registerSubmit: 'Konto erstellen und beitreten',
     registerPending: 'Konto wird erstellt …',
@@ -296,63 +263,28 @@ const de = {
   story: {
     savedTitle: 'Erinnerung gespeichert.',
     savedBody: 'Sie ist jetzt Teil eurer gemeinsamen Geschichte.',
-    eyebrow: 'Momente & Erinnerungen',
-    title: 'Unsere Momente',
-    intro:
-      'Erinnerungen, Herzmomente und Meilensteine – euer ruhiges Zuhause für die Dinge, die bleiben.',
     timelineTitle: 'Momente',
-    timelineIntro: 'Eure gemeinsame Geschichte.',
-    addMemory: 'Erinnerung',
     addMoment: 'Moment hinzufügen',
-    timelineKicker: 'Tagebuch',
     timelineHeading: 'Gemeinsame Geschichte',
-    discoverKicker: 'Entdecken',
-    discoverInvitation: 'Ein neuer Blick auf eure Geschichte',
-    discoverDaily:
-      'Täglich neu zusammengestellt. Zum Erinnern, Lächeln und Weiterstöbern.',
-    discoverRenew: 'Neu entdecken',
-    discoverRenewing: 'Wir suchen …',
     discoverRenewed: 'Eure Auswahl ist neu zusammengestellt.',
-    discoverNewDay:
-      'Für heute wartet eine neue Auswahl. Mit „Neu entdecken“ könnt ihr sie ansehen.',
     discoverOffline:
       'Du bist gerade offline. Eure bisherige Auswahl bleibt hier; versuche es mit Verbindung erneut.',
     discoverRateLimit:
       'Ihr habt gerade schon viel entdeckt. Wartet kurz und versucht es dann noch einmal.',
     discoverRenewError:
       'Die neue Auswahl konnte nicht geladen werden. Eure bisherige Auswahl bleibt hier.',
-    discoverHeading: 'Wiederentdecken',
-    discoverSubhead: 'Kleine Momente, die für immer geblieben sind.',
     tabDiscover: 'Erinnerungen',
     tabTimeline: 'Tagebuch',
     viewToggleAria: 'Ansicht wählen',
-    browseTitle: 'Durchstöbern',
-    browseMilestones: 'Meilensteine',
-    browseChapters: 'Kapitel',
-    browseYears: 'Jahre',
-    streamAll: 'Alle in der Zeitleiste ansehen →',
     featuredHighlight: 'Besonderer Moment',
     featuredKicker: 'Wisst ihr noch?',
     onThisDay_one: 'Heute vor einem Jahr',
     onThisDay_other: 'Heute vor {{count}} Jahren',
-    retrospectiveSubhead: 'Ein Moment aus eurer gemeinsamen Geschichte.',
-    retrospectiveOpen: 'Erinnerung öffnen',
-    milestonesTitle: 'Meilensteine',
-    milestonesDesc: 'Große und kleine Stationen eurer gemeinsamen Geschichte.',
-    chaptersTitle: 'Kapitel',
-    chaptersDesc:
-      'Gemeinsame Erlebnisse und Reisen nach Lebensabschnitten bündeln.',
-    yearArchiveTitle: 'Unsere Jahre',
-    yearArchiveSubtitle: 'Eure gemeinsamen Momente, Jahr für Jahr.',
-    yearArchiveAll: 'Alle Jahre ansehen →',
     loadingAria: 'Momente werden geladen',
-    loadErrorTitle: 'Die Momente konnten nicht geladen werden.',
-    loadErrorFallback: 'Bitte versuche es erneut.',
     emptyTitle: 'Eure Geschichte beginnt hier',
     emptyBody: 'Haltet euren ersten gemeinsamen Moment fest.',
     emptyAction: 'Ersten Moment festhalten',
-    aria: 'Gemeinsame Story',
-    byAuthor: 'von {{author}}',
+    aria: 'Tagebuch',
     authorSelf: 'dir',
     kind: {
       memory: 'Erinnerung',
@@ -373,27 +305,30 @@ const de = {
     photos_other: '{{count}} Fotos',
   },
   storyYears: {
-    backToMoments: 'Zurück',
-    backToYears: '← Jahre & Rückblicke',
-    eyebrow: 'Jahresarchiv',
     title: 'Jahre & Rückblicke',
-    intro: 'Eure gemeinsame Geschichte, Jahr für Jahr.',
+    menu: 'Menü für Jahre und Rückblicke',
+    diary: 'Tagebuch',
     listAria: 'Gemeinsame Jahre',
-    recapsEntryTitle: 'Eure Rückblicke',
-    recapsEntryHint: 'Monate und Jahre, für euch zusammengestellt',
-    currentYearLabel: 'Unser Jahr bisher',
-    currentYearHint: 'Die Momente, die ihr dieses Jahr festgehalten habt.',
-    pastYearLabel: 'Unser Jahr {{year}}',
-    pastYearHint: 'Gemeinsame Momente aus diesem Jahr.',
-    openYear: 'Unser Jahr {{year}} öffnen',
-    detailTitle: 'Unser Jahr {{year}}',
-    currentYearIntro:
-      'Die Momente, die ihr {{year}} bisher miteinander festgehalten habt.',
-    pastYearIntro:
-      'Die gemeinsamen Momente, die ihr {{year}} festgehalten habt.',
-    emptyTitle: 'Noch keine gemeinsamen Jahre',
-    emptyBody:
-      'Sobald ihr gemeinsame Momente festhaltet, findet ihr sie hier nach Jahren wieder.',
+    film: 'Film',
+    growing: 'wächst noch mit',
+    preparing_one: 'Ein weiterer Film entsteht gerade.',
+    preparing_other: '{{count}} weitere Filme entstehen gerade.',
+    filmsUnavailable: 'Eure Filme sind gerade nicht erreichbar.',
+    pitchTitle: 'Euer Jahr als Film',
+    pitchBody:
+      'Eure schönsten Momente, jeden Monat und jedes Jahr. Fertig zum Anschauen.',
+    keptTitle: 'Neue Filme mit Pro',
+    keptBody: 'Was schon entstanden ist, bleibt euch.',
+    pitchAction: 'eimir. Pro ansehen',
+    openYear: 'Euer Jahr {{year}} öffnen',
+    openYearWithFilm: 'Euer Jahr {{year}} mit Film öffnen',
+    openMonthFilm: 'Film ansehen: {{month}}',
+    months: 'Eure Monate',
+    moments_one: '{{count}} Moment',
+    moments_other: '{{count}} Momente',
+    emptyTitle: 'Hier wachsen eure Jahre',
+    emptyBody: 'Mit eurem ersten gemeinsamen Moment beginnt das erste.',
+    emptyAction: 'Einen Moment festhalten',
     unavailableTitle: 'Dieses Jahr ist noch leer',
     unavailableBody:
       'Für {{year}} gibt es keine gemeinsamen Momente in eurer Jahreschronik.',
@@ -401,19 +336,13 @@ const de = {
     invalidBody: 'Diese Jahresansicht ist nicht verfügbar.',
     loadMore: 'Weitere Momente laden',
     loadingMore: 'Weitere Momente werden geladen …',
-    offline: 'Offline – zuletzt gespeicherte Jahreschronik',
+    offline: 'Ihr seid offline. Das ist der zuletzt gespeicherte Stand.',
   },
   memory: {
-    backToStory: 'Zurück',
-    eyebrow: 'Euer Tagebuch',
     heading: 'Neuer Tagebucheintrag',
-    intro: 'Ein Gedanke, ein Foto oder eure ganze Geschichte.',
     formAria: 'Erinnerung erstellen',
-    titleLabel: 'Titel',
     titleLabelOptional: 'Titel (optional)',
-    titlePlaceholder: 'Zum Beispiel: Unser Tag am See',
     bodyLabel: 'Euer Tag in Worten',
-    bodyPlaceholder: 'Was möchtest du von diesem Tag festhalten?',
     diary: {
       legacyMedia:
         'Ältere Fotos werden beim Fortsetzen nur in diesem geöffneten Entwurf behalten. Deine Worte, die Fotoreihenfolge und der Speicherstatus bleiben erhalten. Verfügbare Serverfotos können nach einem Neustart erneut geladen werden.',
@@ -423,7 +352,6 @@ const de = {
       photoRetry: 'Erneut laden',
       recoveryRequired:
         'Der Speicherstatus dieser Fotoauswahl konnte auf diesem Gerät nicht gesichert werden. Für diesen Speicherschritt wurde keine Anfrage gesendet. Deine Worte bleiben hier erhalten. Versuche es erneut oder entferne diese Fotos vor dem Speichern.',
-      optionalDetails: 'Stichworte',
       resumeTitle: 'Dein Entwurf wartet auf dich',
       resumeBody:
         'Auf diesem Gerät liegt ein noch nicht abgeschlossener Eintrag. Möchtest du ihn fortsetzen?',
@@ -449,8 +377,6 @@ const de = {
       },
     },
     tagsLabel: 'Was passt zu diesem Moment?',
-    tagsHelp:
-      'Optional · Wähle aus, was euch später an diesen Moment erinnert.',
     tagLabels: {
       out_together: 'Unterwegs zusammen',
       laughter: 'Lachen',
@@ -458,8 +384,6 @@ const de = {
       special_day: 'Besonderer Tag',
     },
     dateLabel: 'Datum',
-    dateHelp: 'Auch vergangene Tage sind möglich.',
-    dateChangeAction: 'Ändern',
     photoLabel: 'Fotos',
     photoSelected: 'Foto ausgewählt',
     photoPosition: 'Foto {{position}} von {{count}}',
@@ -471,11 +395,7 @@ const de = {
     photoFailures_one: 'Ein Foto braucht deine Hilfe.',
     photoFailures_other: '{{count}} Fotos brauchen deine Hilfe.',
     photoReviewFailure: 'Ansehen',
-    photoSelect: 'Fotos auswählen',
-    photoAddMore: 'Weitere Fotos auswählen',
-    photoFormats: 'JPG, PNG, WebP, HEIC oder HEIF',
     photoDraftsAria: 'Ausgewählte Fotos',
-    photoLocalPreview: 'Lokale Vorschau',
     photoPreviewAlt: 'Lokale Vorschau für {{name}}',
     photoUploading: 'Wird hochgeladen …',
     photoValidating: 'Wird geprüft …',
@@ -484,10 +404,6 @@ const de = {
     photoFailedNotSaved:
       'Dieses Foto wird nicht gespeichert, solange der Upload fehlgeschlagen ist.',
     photoRemove: 'Entfernen',
-    photoEarlier: 'Nach vorn',
-    photoLater: 'Nach hinten',
-    photoMoveEarlier: '{{name}} nach vorn verschieben',
-    photoMoveLater: '{{name}} nach hinten verschieben',
     photoMoved: '{{name}} an Position {{position}} von {{count}}.',
     photoPendingSave:
       'Warte, bis alle laufenden Foto-Uploads abgeschlossen sind.',
@@ -495,16 +411,6 @@ const de = {
       'Ein Foto wurde nicht hinzugefügt, weil das Limit pro Erinnerung erreicht ist.',
     photoLimitReached_other:
       '{{count}} Fotos wurden nicht hinzugefügt, weil das Limit pro Erinnerung erreicht ist.',
-    visibilityAria: 'Sichtbarkeit',
-    sharedTitle: 'Beim Speichern für euch beide sichtbar',
-    sharedBody:
-      'Diese Erinnerung ist für beide Personen in eurem gemeinsamen Space sichtbar.',
-    save: 'Eintrag speichern',
-    saving: 'Wird gespeichert …',
-    processing: 'Erinnerung wird gespeichert und die Story aktualisiert …',
-    saveErrorTitle: 'Die Erinnerung konnte nicht gespeichert werden.',
-    saveErrorFallback: 'Bitte prüfe deine Verbindung und versuche es erneut.',
-    imageRequired: 'Bitte wähle ein Bild aus.',
   },
   header: {
     sharedArea: 'Gemeinsamer Bereich',
@@ -514,7 +420,6 @@ const de = {
       'Beim Abmelden wird alles von diesem Handy gelöscht: Fotos, offline gespeicherte Inhalte und Entwürfe, die du noch nicht gespeichert hast. Laufende Uploads werden abgebrochen.',
     logoutDeviceKept:
       'In eimir. bleibt alles erhalten. Nach dem nächsten Anmelden lädt die App deine Fotos wieder.',
-    logoutDeviceCancel: 'Abbrechen',
   },
   media: {
     unavailable: 'Foto derzeit nicht verfügbar',
@@ -533,9 +438,6 @@ const de = {
       'Das Dateiformat passt nicht zum ausgewählten Foto. Exportiere es als JPG oder PNG und wähle es erneut aus.',
     imageNotSanitizable:
       'Dieses Foto konnte nicht sicher verarbeitet werden. Exportiere es als JPG oder PNG und wähle es erneut aus.',
-    processingTimeout:
-      'Medienverarbeitung hat das READY-Fenster nicht rechtzeitig erreicht.',
-    imageLoadFailed: 'Bild konnte nicht geladen werden',
     signInFailed: 'Anmeldung fehlgeschlagen.',
     imageOnly: 'S8 akzeptiert ausschließlich Bilder.',
     imageEmpty: 'Das ausgewählte Bild ist leer.',

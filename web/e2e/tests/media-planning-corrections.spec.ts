@@ -4,17 +4,20 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composerCopy from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import experiences from '../../src/i18n/locales/experiences';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import sources from '../../src/i18n/locales/photoSources';
 import storyProducts from '../../src/i18n/locales/storyProducts';
-import taskSheets from '../../src/i18n/locales/taskSheets';
 import fixtureCopy from '../fixtures/locales/de';
 import { expectLabeledComposerTool } from '../support/addAction';
 import { swipeCarousel } from '../support/mediaCarouselGesture';
 import { expectQuietComposerMedia } from '../support/mediaDraft';
-import { expectMediaIntakeAction } from '../support/mediaIntake';
+import {
+  addComposerMedia,
+  expectMediaIntakeAction,
+} from '../support/mediaIntake';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -353,9 +356,9 @@ test('Plans load on scroll and an Edit-only Wish link preserves the unsaved titl
     exact: true,
   });
   await expect(linkWish).toHaveCount(0);
-  await editViaMenu(page, m5s3.common.edit);
+  await editViaMenu(page, de.common.edit);
   await page
-    .getByRole('textbox', { name: m5s3.common.title, exact: true })
+    .getByRole('textbox', { name: de.common.title, exact: true })
     .fill(copy.edit);
   await linkWish.click();
   await page.getByRole('radio', { name: wishes[0].title, exact: true }).check();
@@ -368,7 +371,7 @@ test('Plans load on scroll and an Edit-only Wish link preserves the unsaved titl
   await page.getByRole('button', { name: m5s3.plan.confirmWishLink }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
-    page.getByRole('textbox', { name: m5s3.common.title, exact: true }),
+    page.getByRole('textbox', { name: de.common.title, exact: true }),
   ).toHaveValue(copy.edit);
   await page
     .getByRole('button', { name: m5s3.common.saveChanges, exact: true })
@@ -414,7 +417,7 @@ test('Memory linking stays behind Edit and dropped photos join the existing save
   await expect(
     page.getByRole('button', { name: memoryProduct.planning.add }),
   ).toHaveCount(0);
-  await editViaMenu(page, memoryProduct.edit);
+  await editViaMenu(page, de.common.edit);
   await expect(
     page.getByRole('button', { name: memoryProduct.planning.add }),
   ).toBeVisible();
@@ -435,7 +438,7 @@ test('Memory linking stays behind Edit and dropped photos join the existing save
     .dispatchEvent('drop', { dataTransfer: transfer });
   await expect.poll(() => state.mediaWrites).toBe(1);
   await expect(
-    page.getByRole('button', { name: memoryProduct.save, exact: true }),
+    page.getByRole('button', { name: de.common.save, exact: true }),
   ).toBeEnabled();
   await captureScreenshot(
     page,
@@ -443,9 +446,7 @@ test('Memory linking stays behind Edit and dropped photos join the existing save
     'memory-edit-drop-ready-390-light.png',
     { fullPage: true },
   );
-  await page
-    .getByRole('button', { name: memoryProduct.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   expect(state.bound).toHaveLength(1);
   await expect(
@@ -506,10 +507,10 @@ test.describe('free composer media preservation', () => {
       const { state } = await setup(page);
       await signIn(page);
       await page.goto('/story/memories/mem-canal/edit');
-      const prose = page.getByLabel(de.memory.bodyLabel);
+      const prose = page.getByLabel(momentEditor.bodyLabel, { exact: true });
       await expect(prose).toBeVisible();
       await prose.fill(copy.description);
-      await page.locator('#memory-edit-images').setInputFiles([
+      await addComposerMedia(page, [
         { name: 'first-photo.jpg', mimeType: 'image/jpeg', buffer: jpeg },
         { name: 'second-photo.jpg', mimeType: 'image/jpeg', buffer: jpeg },
       ]);
@@ -583,9 +584,7 @@ test.describe('free composer media preservation', () => {
           .replace('{{index}}', '1')
           .replace('{{count}}', '2'),
       );
-      await dialog
-        .getByRole('button', { name: storyProducts.gallery.close })
-        .click();
+      await dialog.getByRole('button', { name: de.common.close }).click();
       await expect(dialog).toHaveCount(0);
       // Latest PO correction removes composer arrangement/reset rows. The native
       // thumbnail selects the preview without changing cover identity or import order.
@@ -614,18 +613,20 @@ test.describe('free composer media preservation', () => {
           }),
         )
         .toBeLessThan(1);
-      const privacyCopy = await privacy.locator('span').evaluate((element) => {
-        const style = getComputedStyle(element);
-        return {
-          height: element.getBoundingClientRect().height,
-          lineHeight: parseFloat(style.lineHeight),
-        };
-      });
+      const privacyCopy = await privacy
+        .locator('.photo-draft-stage-sensitive-label')
+        .evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            height: element.getBoundingClientRect().height,
+            lineHeight: parseFloat(style.lineHeight),
+          };
+        });
       expect(privacyCopy.height).toBeLessThanOrEqual(
         privacyCopy.lineHeight + 1,
       );
       const axe = await new AxeBuilder({ page })
-        .include('.free-composer')
+        .include('.page-composer')
         .analyze();
       expect(axe.violations).toEqual([]);
       await captureScreenshot(
@@ -634,7 +635,7 @@ test.describe('free composer media preservation', () => {
         `shell-composer-media-${scenario.width}-${scenario.theme}.png`,
       );
       await page
-        .getByRole('button', { name: memoryProduct.save, exact: true })
+        .getByRole('button', { name: de.common.save, exact: true })
         .click();
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
       expect(state.bound).toEqual(
@@ -683,43 +684,28 @@ test.describe('integrated soft media choices', () => {
         `/plan/plans/${plans[0].id}`,
       ].entries()) {
         await page.goto(route);
-        if (index === 3) await editViaMenu(page, m5s3.common.edit);
+        if (index === 3) await editViaMenu(page, de.common.edit);
         if (scenario.large)
           await page.evaluate(() => {
             document.documentElement.style.fontSize = '200%';
           });
         const composer = page.locator('.page-composer');
         await expect(composer).toHaveCount(1);
-        const diary = index < 2;
-        // #1790 D1: the diary has one photo entry, the intake; it opens the
-        // shared source sheet because an external source is connected here.
-        const entry = diary
-          ? composer.locator('.composer-diary-intake .media-intake-device')
-          : composer
-              .locator('.composer-tool-row')
-              .getByRole('button', { name: composerCopy.photo, exact: true });
+        // The moment editor, new (index 0) or saved (index 1), and Plans use
+        // their Foto tool. Each opens the shared source sheet because an
+        // external source is connected.
+        const entry = composer
+          .locator('.composer-tool-row')
+          .getByRole('button', { name: composerCopy.photo, exact: true });
         const external = composer.getByRole('button', {
           name: sources.more,
           exact: true,
         });
-        if (diary) {
-          await expect(
-            composer
-              .locator('.composer-tool-row')
-              .getByRole('button', { name: composerCopy.photo, exact: true }),
-          ).toHaveCount(0);
-          await expectMediaIntakeAction(entry, 'foto');
-          await expect(entry).toHaveAttribute('aria-haspopup', 'dialog');
-        } else {
-          await expectLabeledComposerTool(entry, 'foto');
-        }
+        await expectLabeledComposerTool(entry, 'foto');
         await expect(composer.locator('.media-action-group')).toHaveCount(1);
         await expect(composer.locator('.media-action-group-label')).toHaveCount(
           0,
         );
-        await expect(
-          composer.getByText(de.memory.photoFormats, { exact: true }),
-        ).toHaveCount(0);
         await expect(composer.locator('.media-action-group')).toHaveCSS(
           'background-color',
           'rgba(0, 0, 0, 0)',
@@ -728,7 +714,7 @@ test.describe('integrated soft media choices', () => {
         for (const surface of [
           composer,
           composer.locator('.composer-writing-surface, .page-composer-writing'),
-          ...(diary ? [] : [entry]),
+          entry,
         ])
           await expect(surface).toHaveCSS('border-top-width', '0px');
         expect(
@@ -737,7 +723,7 @@ test.describe('integrated soft media choices', () => {
           ),
         ).toBe(true);
         const prose = composer.getByRole('textbox', {
-          name: de.memory.bodyLabel,
+          name: index === 0 ? momentEditor.bodyLabel : de.memory.bodyLabel,
           exact: true,
         });
         if (index === 0) {
@@ -804,7 +790,7 @@ test.describe('integrated soft media choices', () => {
           await page.emulateMedia({ forcedColors: 'none' });
         }
         await sheet
-          .getByRole('button', { name: taskSheets.close, exact: true })
+          .getByRole('button', { name: de.common.close, exact: true })
           .last()
           .click();
         await expect(sheet).toHaveCount(0);
@@ -816,11 +802,13 @@ test.describe('integrated soft media choices', () => {
           await prose.focus();
           await expect(prose).toHaveCSS('outline-style', 'solid');
           await expect(prose).toHaveCSS('outline-width', '2px');
-          await expect(entry).toHaveCSS('border-top-width', '1px');
+          // The moment editor's Foto tool is a composer tool like the
+          // Plan's: it stays a visible, labelled control in forced colors.
+          await expectLabeledComposerTool(entry, 'foto');
           await page.emulateMedia({ forcedColors: 'none' });
           await page.locator('.composer-header h1').click();
           expect(
-            (await new AxeBuilder({ page }).include('.free-composer').analyze())
+            (await new AxeBuilder({ page }).include('.page-composer').analyze())
               .violations,
           ).toEqual([]);
         }
@@ -969,10 +957,11 @@ for (const view of [
     });
     await signIn(page);
     await page.goto('/story/memories/new');
-    const intake = page.locator(
-      '.composer-diary-intake [aria-haspopup="dialog"]',
-    );
-    await intake.first().click();
+    // The moment editor's Foto tool opens the shared source sheet.
+    await page
+      .locator('.composer-tool-row')
+      .getByRole('button', { name: composerCopy.photo, exact: true })
+      .click();
     const sheet = page.getByRole('dialog', {
       name: sources.title,
       exact: true,
@@ -993,7 +982,7 @@ for (const view of [
     await expect(rows.nth(3)).toContainText(sources.itemUnsupported);
     // One calm retry covers only what failed; nothing is imported twice.
     const retry = sheet.getByRole('button', {
-      name: sources.retryImport,
+      name: de.common.retry,
       exact: true,
     });
     await expect(retry).toBeVisible();
@@ -1022,7 +1011,7 @@ for (const view of [
     );
     await sheet
       .locator('.photo-source-footer')
-      .getByRole('button', { name: taskSheets.close, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(sheet).toBeHidden();
     // Photo and both videos are in the unsaved draft, in the order Google returned them.

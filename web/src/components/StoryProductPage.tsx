@@ -4,9 +4,21 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Link,
+  type Location,
+  type NavigateFunction,
+  type SetURLSearchParams,
   useLocation,
   useNavigate,
   useSearchParams,
@@ -16,10 +28,7 @@ import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { RecapsApi } from '../api/generated/apis/RecapsApi';
 import { AttachmentReadRequestParentTypeEnum } from '../api/generated/models/AttachmentReadRequest';
 import type { AuthorSummary } from '../api/generated/models/AuthorSummary';
-import {
-  DiscoverSelectionFromJSON,
-  DiscoverSelectionToJSON,
-} from '../api/generated/models/DiscoverSelection';
+import { DiscoverSelectionToJSON } from '../api/generated/models/DiscoverSelection';
 import type { StoryItem } from '../api/generated/models/StoryItem';
 import {
   StoryKind,
@@ -33,13 +42,15 @@ import {
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { assertOnlineWrite } from '../client/connectivity';
 import { dashboardQueryKey } from '../client/dashboardQueries';
+import { useDiaryBackgroundId } from '../client/diaryBackgroundContext';
 import { storyEntryTone } from '../client/entryTone';
 import { useFirstContentSettle } from '../client/firstContentSettle';
 import { galleryCover } from '../client/galleryCover';
 import type { ObjectUrlSource } from '../client/objectUrlResource';
 import { usePartnerNickname } from '../client/partnerNickname';
-import { usePrimaryTabPeeked } from '../client/primaryTabPeek';
 import { photoShape } from '../client/photoShape';
+import { usePrimaryTabActive } from '../client/primaryTabActive';
+import { usePrimaryTabPeeked } from '../client/primaryTabPeek';
 import {
   type ClientProblemError,
   clientProblemKind,
@@ -50,7 +61,7 @@ import {
   type ProductReadResult,
   saveProductReadCacheEntry,
 } from '../client/productReadCache';
-import { useHideProFeatureMarks } from '../client/proPresentation';
+import { useSpaceProActive } from '../client/proPresentation';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
 import { newNoteOpen, useQuietHint } from '../client/quietHints';
 import type { ReferenceApis } from '../client/referenceFlow';
@@ -62,10 +73,14 @@ import {
   MEMORY_MAP_ROUTE,
   memoryDetailPath,
   milestoneDetailPath,
+  STORY_CHAPTERS_ROUTE,
   STORY_OURS_ROUTE,
   STORY_PHOTOS_ROUTE,
-  STORY_CHAPTERS_ROUTE,
 } from '../client/routes';
+import {
+  STORY_DISCOVER_STALE_TIME,
+  storyDiscoverQuery,
+} from '../client/storyDiscoverQuery';
 import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
 import {
   aggregateStoryPages,
@@ -79,19 +94,37 @@ import {
 import type { StoryStartupReads } from '../client/storyStartup';
 import { useOpenTaskLink, useTaskOrigin } from '../client/taskOrigin';
 import { useDiaryLayout } from '../client/useDiaryLayout';
-import { useTaskListReturn } from '../client/useTaskListReturn';
+import { useTaskListReturnAt } from '../client/useTaskListReturn';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { CoupleExperienceLinks } from './CoupleExperienceLinks';
 import { FirstStepAction } from './FirstStepAction';
+import { HiddenMomentsNote } from './MemoryGameConcealment';
 import { useKeepsakeSway } from './useKeepsakeSway';
 import './FirstContentSettle.css';
-import { DiaryChapterPeriods } from './DiaryChapterPeriods';
+import { useAppLayout } from '../client/wirDesign';
+import './DiaryMonths.css';
+
+// The month picker is loaded on its first use; it stays mounted afterwards so
+// its exit motion and jump hand-over can finish.
+// The memory worlds (#2283) stay out of the app's start bundle. The
+// background prefetch loads them after the first paint, so the first visit
+// to Momente renders a chosen world at once.
+const MemoryWorldView = deferredComponent(() =>
+  import('./memoryWorlds/MemoryWorldView').then(
+    (module) => module.MemoryWorldView,
+  ),
+);
+const DiaryMonthSheet = lazy(() =>
+  import('./DiaryMonthSheet').then((module) => ({
+    default: module.DiaryMonthSheetFromDiary,
+  })),
+);
+
 import { DiscoverStory } from './DiscoverStory';
+import { EimirIcon } from './EimirIcon';
 import { MemoryPreview } from './MemoryPreview';
 import { MomentCreateMenu } from './MomentCreateMenu';
-import { useAppLayout } from '../client/wirDesign';
 import { PageHeader } from './PageHeader';
-import { EimirIcon } from './EimirIcon';
 import { ProblemState } from './ProblemState';
 import { PullToRefreshIndicator } from './PullToRefreshIndicator';
 import { QuietHint } from './QuietHint';
@@ -112,12 +145,22 @@ import './StoryHandmade.css';
 import './StoryHandmadeChapters.css';
 import './StoryHandmadeDiscover.css';
 import './PlanningReference.css';
-import { groupDiaryEntries } from '../client/diaryEntries';
+import {
+  diaryRevealRevision,
+  groupDiaryEntries,
+  uniqueChapters,
+} from '../client/diaryEntries';
+import { prefersReducedMotion } from '../motion/reducedMotion';
+import { DiaryChapterEnds } from './DiaryChapterEnds';
 import { DiaryList } from './DiaryList';
 import './StoryTaskFilters.css';
 import './StoryYearsPage.css';
 import type { MemoryMapSession } from '../client/memoryMapSession';
+import { useMemoryWorldId } from '../client/memoryWorldContext';
 import { parseMapPlace } from '../client/photoPlaces';
+import { deferredComponent } from '../deferredModules';
+import { DiaryPage, DiarySeasonPage, shownDiaryBackground } from './DiaryPage';
+import { WorldEnter } from './memoryWorlds/WorldEnter';
 import {
   formatStoryDate,
   resolveStoryKindLabel,
@@ -147,20 +190,12 @@ function isStoryKind(value: string | null): value is StoryKindValue {
   );
 }
 
-export function StoryProductPage({
-  apis,
-  active = true,
-  accountId,
-  spaceId,
-  loadMemoryImage,
-  profilesApi,
-  dashboardApi,
-  recapsApi,
-  startupReads,
-  mapSession,
-}: {
+interface StoryProductPageProps {
   apis: ReferenceApis;
-  /** A kept or previewed panel retains its data while the active route owns input. */
+  /**
+   * A kept or previewed panel retains its data while the active route owns
+   * input. Defaults to the kept tab's own state (`usePrimaryTabActive`).
+   */
   active?: boolean;
   accountId: string;
   spaceId: string;
@@ -175,7 +210,70 @@ export function StoryProductPage({
   startupReads?: Extract<StoryStartupReads, { kind: 'diary' }>;
   /** The map's session memory: the Karte segment reopens its Place. */
   mapSession?: MemoryMapSession;
+}
+
+/**
+ * Reads the route for the page. React runs every component that reads the
+ * router's location again on each navigation in the app, also inside a kept
+ * tab whose own location did not change. Only this small component pays
+ * that; the page itself renders when what it is handed changes.
+ */
+export function StoryProductPage(props: StoryProductPageProps) {
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const origin = useTaskOrigin();
+  const openTaskLink = useOpenTaskLink();
+  return (
+    <StoryProductView
+      {...props}
+      location={location}
+      searchParams={searchParams}
+      setSearchParams={setSearchParams}
+      navigate={navigate}
+      origin={origin}
+      openTaskLink={openTaskLink}
+    />
+  );
+}
+
+const StoryProductView = memo(function StoryProductView({
+  apis,
+  active: activeOverride,
+  accountId,
+  spaceId,
+  loadMemoryImage,
+  profilesApi,
+  dashboardApi,
+  recapsApi,
+  startupReads,
+  mapSession,
+  location,
+  searchParams,
+  setSearchParams,
+  navigate,
+  origin,
+  openTaskLink: openDiscoverItem,
+}: StoryProductPageProps & {
+  location: Location;
+  searchParams: URLSearchParams;
+  setSearchParams: SetURLSearchParams;
+  navigate: NavigateFunction;
+  origin: ReturnType<typeof useTaskOrigin>;
+  /**
+   * Discover's featured highlight and tapestry links have no per-item
+   * loaded-range/scroll metadata to preserve (Discover is a single bounded
+   * fetch, not a paginated scope), but opening an item must still capture
+   * the exact tab+filter URL active at that moment. Without this, the
+   * TaskOrigin fallback for an uncaptured origin resets to bare `/story`
+   * on Back, which would silently discard a Timeline filter still parked
+   * in the URL while the user was merely looking at Discover.
+   */
+  openTaskLink: ReturnType<typeof useOpenTaskLink>;
 }) {
+  const { captureOrigin } = origin;
+  const tabActive = usePrimaryTabActive();
+  const active = activeOverride ?? tabActive;
   const rootIntro = useRootTabIntro<HTMLDivElement>('story');
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -196,27 +294,14 @@ export function StoryProductPage({
   }, [scope]);
   const { nicknameFor } = usePartnerNickname();
   const layout = useAppLayout();
-  const location = useLocation();
   const saved =
     active && Boolean((location.state as { saved?: boolean } | null)?.saved);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { captureOrigin } = useTaskOrigin();
-  /**
-   * Discover's featured highlight and tapestry links have no per-item
-   * loaded-range/scroll metadata to preserve (Discover is a single bounded
-   * fetch, not a paginated scope), but opening an item must still capture
-   * the exact tab+filter URL active at that moment. Without this, the
-   * TaskOrigin fallback for an uncaptured origin resets to bare `/story`
-   * on Back, which would silently discard a Timeline filter still parked
-   * in the URL while the user was merely looking at Discover.
-   */
-  const openDiscoverItem = useOpenTaskLink();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const filterSheetRef = useRef<ShortTaskSheetHandle>(null);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   // Chosen in Mehr > Einstellungen > Darstellung; read-only here.
   const [diaryLayout] = useDiaryLayout();
+  const chosenDiaryBackground = useDiaryBackgroundId();
   const [draftFilters, setDraftFilters] = useState<StoryFilters>(
     DEFAULT_STORY_FILTERS,
   );
@@ -238,7 +323,10 @@ export function StoryProductPage({
   // filters and mounted content for Back, even while a swipe previews Discover.
   // A parked panel nobody sees keeps showing its own view: it must not mount
   // Discover content (and read its recap) before it is revealed.
-  const peeked = usePrimaryTabPeeked(appRoutePath('story'));
+  const peeked = usePrimaryTabPeeked(
+    appRoutePath('story'),
+    !active && activeView !== 'discover',
+  );
   const displayedView = active || !peeked ? activeView : 'discover';
   // Discover does not inherit the retained Timeline scope.
   const effectiveFilters = filters;
@@ -310,22 +398,14 @@ export function StoryProductPage({
     retry: false,
   });
   const discoverQuery = useQuery({
-    queryKey: authorSummaryQueryKeys.discover(spaceId, accountId),
-    queryFn: async () => {
-      return loadProductWithReadCache({
-        accountId,
-        spaceId,
-        kind: 'story-discover',
-        resourceId: 'discover',
-        load: () =>
-          startupReads?.takeDiscover() ??
-          apis.story.getStoryDiscover({ spaceId }),
-        serialize: DiscoverSelectionToJSON,
-        deserialize: (payload) => DiscoverSelectionFromJSON(payload),
-      });
-    },
+    ...storyDiscoverQuery({
+      apis,
+      accountId,
+      spaceId,
+      take: startupReads?.takeDiscover,
+    }),
     enabled: needsRead,
-    staleTime: 30_000,
+    staleTime: STORY_DISCOVER_STALE_TIME,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     refetchInterval:
@@ -456,7 +536,7 @@ export function StoryProductPage({
   const timelineMonthsRef = useRef<HTMLDivElement>(null);
   const paginationSentinelRef = useRef<HTMLDivElement>(null);
   const loadedPageCount = storyQuery.data?.pages.length ?? 1;
-  const restoringTimeline = useTaskListReturn({
+  const restoringTimeline = useTaskListReturnAt(location, origin, {
     ready:
       active &&
       (activeView === 'timeline'
@@ -489,6 +569,7 @@ export function StoryProductPage({
   const discoverError =
     discoverQuery.error ?? (discoverDenied ? renewProblem : null);
   const featuredItem = discoverQuery.data?.value.lead ?? null;
+  const memoryWorld = useMemoryWorldId() ?? 'story';
   const leadContext = discoverQuery.data?.value.leadContext ?? null;
   const locale = resolvedLocale();
   // Only show the anniversary label when the selection matches the viewer day.
@@ -517,29 +598,49 @@ export function StoryProductPage({
   );
   const timelineEntryCount =
     timelineItems.length + timelineChapterMarkers.length;
+  // The whole-diary index knows every chapter end, also one whose page
+  // window has not loaded the chapter's period yet.
+  const timelineChapterPeriods = useMemo(
+    () =>
+      filters.kind
+        ? []
+        : uniqueChapters(
+            combinedStory?.chapterPeriods ?? [],
+            combinedStory?.monthIndex?.chapters ?? [],
+          ),
+    [combinedStory, filters.kind],
+  );
   const timelineMonthGroups = useMemo(
     () =>
       groupDiaryEntries(
         timelineItems,
         timelineChapterMarkers,
         locale,
-        filters.kind ? [] : (combinedStory?.chapterPeriods ?? []),
+        timelineChapterPeriods,
         filters.year,
       ),
     [
       timelineItems,
       timelineChapterMarkers,
       locale,
-      combinedStory?.chapterPeriods,
-      filters.kind,
+      timelineChapterPeriods,
       filters.year,
     ],
+  );
+  // Without entries there is nothing to lie on the page.
+  const diaryBackground = shownDiaryBackground(
+    timelineMonthGroups.length > 0 ? chosenDiaryBackground : null,
+    diaryLayout,
+  );
+  const timelineRevealRevision = useMemo(
+    () => diaryRevealRevision(timelineMonthGroups),
+    [timelineMonthGroups],
   );
   useTimelineReveal({
     rootRef: timelineMonthsRef,
     enabled: activeView === 'timeline' && timelineEntryCount > 0,
     scopeKey: `${spaceId}:${cacheResourceId}`,
-    revision: timelineEntryCount,
+    revision: timelineRevealRevision,
   });
 
   const nextStoryCursor = storyQuery.hasNextPage
@@ -575,6 +676,52 @@ export function StoryProductPage({
     scopeKey: `${spaceId}:${cacheResourceId}:${paginationGeneration}`,
     loadNextPage: loadNextStoryPage,
   });
+
+  // "Jump to month": the sheet names a month, the page scrolls there and
+  // loads further pages until that month's section exists.
+  const [monthSheetCurrent, setMonthSheetCurrent] = useState<string | null>(
+    null,
+  );
+  const [monthSheetLoaded, setMonthSheetLoaded] = useState(false);
+  const [pendingJump, setPendingJump] = useState<string | null>(null);
+  const monthTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const openMonthSheet = (trigger: HTMLButtonElement, month: string) => {
+    monthTriggerRef.current = trigger;
+    // The sticky title that was tapped belongs to the month being read.
+    setMonthSheetLoaded(true);
+    setMonthSheetCurrent(month);
+  };
+  const jumpFailed = storyQuery.isFetchNextPageError;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each loaded page renders new month sections to look for
+  useEffect(() => {
+    if (!pendingJump) return;
+    const section = timelineMonthsRef.current?.querySelector<HTMLElement>(
+      `[data-diary-month="${pendingJump}"]`,
+    );
+    if (section) {
+      section.scrollIntoView({
+        block: 'start',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+      section
+        .querySelector<HTMLButtonElement>('.story-month-jump')
+        ?.focus({ preventScroll: true });
+      setPendingJump(null);
+      return;
+    }
+    if (!storyQuery.hasNextPage || jumpFailed) {
+      setPendingJump(null);
+      return;
+    }
+    if (!storyQuery.isFetchingNextPage) void loadNextStoryPage();
+  }, [
+    pendingJump,
+    timelineMonthGroups,
+    storyQuery.hasNextPage,
+    storyQuery.isFetchingNextPage,
+    jumpFailed,
+    loadNextStoryPage,
+  ]);
 
   const curatedItems = useMemo(() => {
     if (!featuredItem) return discoverItems;
@@ -735,7 +882,7 @@ export function StoryProductPage({
     discoverQuery.data && !discoverDenied ? !discoverHasContent : undefined,
   );
   // "New in eimir." for a Pro feature is shown only where it is usable.
-  const proActive = useHideProFeatureMarks();
+  const proActive = useSpaceProActive();
   const newsHint = useQuietHint(accountId, spaceId, [
     {
       id: 'new:waymarks',
@@ -939,43 +1086,66 @@ export function StoryProductPage({
             aria-labelledby="momente-tab-discover"
             data-diary-layout={diaryLayout}
           >
-            {/* 2. Curated Fotostory (direction C): theme bubbles above one
-              story viewer, deliberately unlike the Tagebuch cards. The
+            {/* 2. The person's memory world (#2283): Story (curated
+              Fotostory, the default) or another world. The loading card
+              stays until the world is painted and cross-fades into it. The
               Expanded renew action replaces the touch-only pull gesture. */}
-            <div className="momente-discover-renew">
-              <button
-                type="button"
-                className="secondary"
-                disabled={renewing}
-                aria-busy={renewing}
-                onClick={() => void renewSelection()}
+            <Suspense
+              fallback={
+                <UiState kind="loading" title={t('story.loadingAria')} />
+              }
+            >
+              <WorldEnter
+                cover={
+                  <UiState kind="loading" title={t('story.loadingAria')} />
+                }
               >
-                {renewing
-                  ? t('story.discoverRenewing')
-                  : t('story.discoverRenew')}
-              </button>
-            </div>
-            <DiscoverStory
-              lead={storyLead}
-              items={curatedItems}
-              loadMemoryImage={loadMemoryImage}
-              onOpen={openDiscoverItem}
-              nicknameFor={nicknameFor}
-            />
-            {newsHint.activeId ? (
-              <QuietHint
-                tone="new"
-                onDismiss={newsHint.dismiss}
-                action={{
-                  to: STORY_OURS_ROUTE,
-                  label: t('quietHints.news.waymarksAction'),
-                }}
-              >
-                {t('quietHints.news.waymarks')}
-              </QuietHint>
-            ) : null}
+                {memoryWorld === 'story' ? (
+                  <DiscoverStory
+                    lead={storyLead}
+                    items={curatedItems}
+                    loadMemoryImage={loadMemoryImage}
+                    onOpen={openDiscoverItem}
+                    nicknameFor={nicknameFor}
+                  />
+                ) : (
+                  <MemoryWorldView
+                    world={memoryWorld}
+                    lead={featuredItem}
+                    leadHeadline={featuredHeadline}
+                    leadKicker={
+                      onThisDayKicker && leadContext
+                        ? t('story.onThisDay', { count: leadContext.yearsAgo })
+                        : t('story.featuredKicker')
+                    }
+                    items={curatedItems}
+                    moreItems={
+                      memoryWorld === 'cloud' ? timelineItems : undefined
+                    }
+                    loadMemoryImage={loadMemoryImage}
+                    onOpen={openDiscoverItem}
+                    nicknameFor={nicknameFor}
+                  />
+                )}
+                {newsHint.activeId ? (
+                  <QuietHint
+                    tone="new"
+                    onDismiss={newsHint.dismiss}
+                    action={{
+                      to: STORY_OURS_ROUTE,
+                      label: t('quietHints.news.waymarksAction'),
+                    }}
+                  >
+                    {t('quietHints.news.waymarks')}
+                  </QuietHint>
+                ) : null}
 
-            <CoupleExperienceLinks onOpen={openDiscoverItem} lead={recapLead} />
+                <CoupleExperienceLinks
+                  onOpen={openDiscoverItem}
+                  lead={recapLead}
+                />
+              </WorldEnter>
+            </Suspense>
             {renewed ? (
               <p className="sr-only" role="status">
                 {t('story.discoverRenewed')}
@@ -995,6 +1165,7 @@ export function StoryProductPage({
           </section>
         ) : null}
         {displayedView === 'discover' &&
+        !discoverQuery.isLoading &&
         !featuredItem &&
         discoverItems.length === 0 ? (
           <CoupleExperienceLinks onOpen={openDiscoverItem} lead={recapLead} />
@@ -1008,6 +1179,9 @@ export function StoryProductPage({
       >
         {activeView === 'timeline' && storyQuery.isLoading ? (
           <UiState kind="loading" title={t('story.loadingAria')} />
+        ) : null}
+        {activeView === 'timeline' ? (
+          <HiddenMomentsNote count={combinedStory?.hiddenDuringGame ?? 0} />
         ) : null}
         {activeView === 'timeline' && storyQuery.error ? (
           <ProblemState
@@ -1027,7 +1201,9 @@ export function StoryProductPage({
           aria-labelledby="momente-tab-timeline"
           className="momente-diary-section"
           data-diary-layout={diaryLayout}
+          data-diary-background={diaryBackground}
         >
+          <DiaryPage background={diaryBackground} />
           {timelineMonthGroups.length === 0 ? (
             <header className="momente-section-header">{filterTrigger}</header>
           ) : null}
@@ -1158,7 +1334,7 @@ export function StoryProductPage({
                   )
                 }
               >
-                {t('taskSheets.filterCancel')}
+                {t('common.cancel')}
               </button>
             </div>
           </ShortTaskSheet>
@@ -1250,22 +1426,39 @@ export function StoryProductPage({
                           <section
                             key={group.key}
                             className="story-year-month"
+                            data-diary-month={group.key}
                             aria-labelledby={`story-timeline-month-${group.key}`}
                           >
+                            {diaryBackground === 'seasons' ? (
+                              <DiarySeasonPage
+                                month={group.key}
+                                previousMonth={
+                                  timelineMonthGroups[groupIndex - 1]?.key
+                                }
+                              />
+                            ) : null}
                             <header
                               className="story-year-month-header story-timeline-progressive-reveal story-timeline-heading-reveal"
                               data-timeline-reveal-key={`month:${group.key}`}
                             >
                               <h2 id={`story-timeline-month-${group.key}`}>
-                                {group.label}
+                                <button
+                                  type="button"
+                                  className="story-month-jump"
+                                  aria-haspopup="dialog"
+                                  onClick={(event) =>
+                                    openMonthSheet(
+                                      event.currentTarget,
+                                      group.key,
+                                    )
+                                  }
+                                >
+                                  {group.label}
+                                  <EimirIcon name="chevron-right" />
+                                </button>
                               </h2>
                               {groupIndex === 0 ? filterTrigger : null}
                             </header>
-                            <DiaryChapterPeriods
-                              chapters={group.periods}
-                              month={group.key}
-                              loadedPageCount={loadedPageCount}
-                            />
                             <DiaryList
                               entries={group.entries}
                               onOpenChapter={(event, chapter, to) => {
@@ -1315,9 +1508,25 @@ export function StoryProductPage({
                                 void navigate(to, { state: { taskOriginKey } });
                               }}
                             />
+                            <DiaryChapterEnds chapters={group.endings} />
                           </section>
                         ))}
                       </div>
+                      {monthSheetLoaded ? (
+                        <Suspense fallback={null}>
+                          <DiaryMonthSheet
+                            open={monthSheetCurrent !== null}
+                            serverIndex={combinedStory?.monthIndex}
+                            groups={timelineMonthGroups}
+                            periods={timelineChapterPeriods}
+                            currentMonth={monthSheetCurrent}
+                            locale={locale}
+                            restoreFocusRef={monthTriggerRef}
+                            onClose={() => setMonthSheetCurrent(null)}
+                            onJump={setPendingJump}
+                          />
+                        </Suspense>
+                      ) : null}
 
                       {storyQuery.hasNextPage ? (
                         <>
@@ -1371,4 +1580,4 @@ export function StoryProductPage({
       </div>
     </div>
   );
-}
+});

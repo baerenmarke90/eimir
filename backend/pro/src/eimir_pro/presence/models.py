@@ -87,7 +87,17 @@ class PartnerLocationConsent(IdMixin, TimestampMixin, Base):
         server_default=SharingPrecision.APPROXIMATE.value,
     )
 
+    # The device session whose position counts; see ``presence.lead``.
+    lead_session_id: Mapped[UUID | None] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("device_sessions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # Set by migration 0197 only: no device is known yet, the first one may claim.
+    lead_open_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     __table_args__ = (
+        Index("ix_partner_location_consents_lead_session_id", "lead_session_id"),
         Index(
             "ix_partner_location_due",
             "next_review_at",

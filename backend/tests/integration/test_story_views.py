@@ -587,11 +587,14 @@ def test_account_foreign_key_cascade_removes_aggregate(
     session: Session,
     story_setup,
 ) -> None:  # type: ignore[no-untyped-def]
-    _record(session, story_setup)
+    aggregate = _record(session, story_setup)
+    # A member of a Space with shared history cannot be hard-deleted (#2363),
+    # so the aggregate moves to an Account that nothing else refers to.
+    viewer = make_account(session, "Unreferenced")
+    aggregate.viewer_account_id = viewer.id
+    session.flush()
 
-    session.execute(
-        delete(Account).where(Account.id == story_setup["viewer"].id)  # type: ignore[union-attr]
-    )
+    session.execute(delete(Account).where(Account.id == viewer.id))
     session.flush()
 
     assert _rows(session) == []

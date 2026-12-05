@@ -9,6 +9,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AccountApi } from '../api/generated/apis/AccountApi';
 import type { CapabilitiesView } from '../api/generated/models/CapabilitiesView';
 import { AccountDeletionRequestConfirmationEnum } from '../api/generated/models/AccountDeletionRequest';
+import { SharedContentChoice } from '../api/generated/models/SharedContentChoice';
+import { usePartnerText } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import {
   authenticateRecentOidc,
@@ -29,6 +31,26 @@ import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
 import './AccountSettingsPanel.css';
 
 type DeletionStep = 'consequences' | 'reauthenticate' | 'confirm' | null;
+
+/** Keeping comes first and is the default; each level deletes more. */
+const SHARED_CONTENT_CHOICES = [
+  {
+    value: SharedContentChoice.KEEP,
+    label: 'accountSettings.sharedContentKeep',
+    help: 'accountSettings.sharedContentKeepHelp',
+  },
+  {
+    value: SharedContentChoice.OWN,
+    label: 'accountSettings.sharedContentOwn',
+    help: 'accountSettings.sharedContentOwnHelp',
+  },
+  {
+    value: SharedContentChoice.ALL_CREATED,
+    label: 'accountSettings.sharedContentAll',
+    help: 'accountSettings.sharedContentAllHelp',
+  },
+] as const;
+
 type RecentAuthenticationMethod =
   | { kind: 'password'; password: string }
   | { kind: 'passkey' }
@@ -49,9 +71,13 @@ export function AccountSettingsPanel({
   onDeletionAccepted,
 }: AccountSettingsPanelProps) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<DeletionStep>(null);
   const [confirmation, setConfirmation] = useState('');
+  const [sharedContent, setSharedContent] = useState<SharedContentChoice>(
+    SharedContentChoice.KEEP,
+  );
   const [password, setPassword] = useState('');
   const [capabilities, setCapabilities] = useState<CapabilitiesView | null>(
     null,
@@ -76,6 +102,7 @@ export function AccountSettingsPanel({
         return await accountApi.deleteOwnAccountApiV1AccountDeletionPost({
           accountDeletionRequest: {
             confirmation: AccountDeletionRequestConfirmationEnum.DELETE_ACCOUNT,
+            sharedContent,
           },
         });
       } catch (error) {
@@ -171,6 +198,8 @@ export function AccountSettingsPanel({
   function closeDialog() {
     if (busy) return;
     setStep(null);
+    // A reopened dialog never starts with a destructive choice.
+    setSharedContent(SharedContentChoice.KEEP);
     setConfirmation('');
     resetRecentAuthentication();
     deletionMutation.reset();
@@ -286,6 +315,26 @@ export function AccountSettingsPanel({
                   <li>{t('accountSettings.consequenceShared')}</li>
                   <li>{t('accountSettings.consequenceIrreversible')}</li>
                 </ul>
+                <fieldset className="account-deletion-choices">
+                  <legend>{t('accountSettings.sharedContentLegend')}</legend>
+                  {SHARED_CONTENT_CHOICES.map((choice) => (
+                    <label key={choice.value} className="choice-row">
+                      <input
+                        type="radio"
+                        name="account-deletion-shared-content"
+                        value={choice.value}
+                        checked={sharedContent === choice.value}
+                        onChange={() => setSharedContent(choice.value)}
+                      />
+                      <span>
+                        {t(choice.label)}
+                        <span className="field-help">
+                          {partnerText(choice.help)}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
                 <div className="form-actions account-deletion-actions">
                   <button
                     ref={cancelButtonRef}
@@ -293,14 +342,14 @@ export function AccountSettingsPanel({
                     className="secondary"
                     onClick={closeDialog}
                   >
-                    {t('accountSettings.cancelAction')}
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="button"
                     className="account-delete-button"
                     onClick={beginRecentAuthentication}
                   >
-                    {t('accountSettings.continueAction')}
+                    {t('common.continue')}
                   </button>
                 </div>
               </>
@@ -417,7 +466,7 @@ export function AccountSettingsPanel({
                     }}
                     disabled={busy}
                   >
-                    {t('accountSettings.backAction')}
+                    {t('common.back')}
                   </button>
                   <button
                     type="button"
@@ -425,7 +474,7 @@ export function AccountSettingsPanel({
                     onClick={closeDialog}
                     disabled={busy}
                   >
-                    {t('accountSettings.cancelAction')}
+                    {t('common.cancel')}
                   </button>
                 </div>
               </div>
@@ -448,6 +497,16 @@ export function AccountSettingsPanel({
                   {t('accountSettings.confirmInstruction', {
                     phrase: confirmationPhrase,
                   })}
+                </p>
+                <p className="account-deletion-chosen">
+                  {t('accountSettings.sharedContentChosen')}{' '}
+                  <strong>
+                    {t(
+                      SHARED_CONTENT_CHOICES.find(
+                        (choice) => choice.value === sharedContent,
+                      )?.label ?? 'accountSettings.sharedContentKeep',
+                    )}
+                  </strong>
                 </p>
                 <p className="account-confirmation-phrase" aria-hidden="true">
                   <code>{confirmationPhrase}</code>
@@ -498,7 +557,7 @@ export function AccountSettingsPanel({
                     }}
                     disabled={deletionMutation.isPending}
                   >
-                    {t('accountSettings.backAction')}
+                    {t('common.back')}
                   </button>
                   <button
                     type="button"
@@ -506,7 +565,7 @@ export function AccountSettingsPanel({
                     onClick={closeDialog}
                     disabled={deletionMutation.isPending}
                   >
-                    {t('accountSettings.cancelAction')}
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="submit"

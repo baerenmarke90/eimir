@@ -51,7 +51,7 @@ describe('StoryList', () => {
       </StoryListProviders>,
     );
     expect(html).toContain('<ol');
-    expect(html).toContain('aria-label="Gemeinsame Story"');
+    expect(html).toContain('aria-label="Tagebuch"');
     expect(html).toContain('Erinnerung');
     expect(html).toContain('Am See');
     expect(html).toContain('<time');

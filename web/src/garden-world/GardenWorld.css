@@ -1,0 +1,137 @@
+/* The painted garden world (cozy rework). */
+.garden-game-page,
+.garden-world {
+  --garden-world-sky-top: #c9dcec;
+  --garden-world-sky-bottom: #f4ecdd;
+  --garden-world-lawn: #b7c98c;
+  --garden-world-select: #fffaf0;
+  --garden-world-ink: #4a3a2c;
+  --garden-world-tag-art: url("./art/ui/tag.webp");
+}
+
+:root[data-theme="dark"] .garden-game-page,
+:root[data-theme="dark"] .garden-world {
+  --garden-world-sky-top: #1f2747;
+  --garden-world-sky-bottom: #3a3a5e;
+  --garden-world-lawn: #4f6a4a;
+}
+
+.garden-world {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+  /*
+   * While the painted world loads (or without WebGL) only the calm sky shows;
+   * a drawn stand-in lawn read as a flat green blob before the painting came.
+   */
+  background: linear-gradient(
+    to bottom,
+    var(--garden-world-sky-top),
+    var(--garden-world-sky-bottom)
+  );
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.garden-world-canvas {
+  position: absolute;
+  opacity: 0;
+  transition: opacity var(--duration-transition) var(--easing-standard);
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+.garden-world-hits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.garden-world-hit {
+  position: absolute;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 40%;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: auto;
+  cursor: pointer;
+  transform: translate(0, 0);
+}
+
+.garden-world-hit:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.garden-world.is-preview .garden-world-hits {
+  display: none;
+}
+
+/* `liebe Worte` towed by the plane: a paper tag crossing the sky. */
+.garden-world-banner {
+  position: absolute;
+  inset-block-start: 20%;
+  inset-inline-start: 0;
+  z-index: 2;
+  pointer-events: none;
+  animation: eimir-motion-garden-tow var(--duration-connection-travel)
+    var(--easing-playback) both;
+}
+
+.garden-world-banner-tag,
+.garden-world-words,
+.garden-world-name {
+  display: inline-block;
+  padding: 0.35rem 0.9rem 0.35rem 1.3rem;
+  background: var(--garden-world-tag-art) center / 100% 100% no-repeat;
+  color: var(--garden-world-ink);
+  font-size: 0.9rem;
+  font-weight: 650;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
+}
+
+.garden-world-words {
+  position: absolute;
+  inset-block-start: 30%;
+  inset-inline-end: 8%;
+  margin: 0;
+  animation: eimir-motion-garden-unfold var(--duration-context)
+    var(--easing-settle) both;
+}
+
+.garden-world-name {
+  position: absolute;
+  translate: -50% -110%;
+  pointer-events: none;
+  animation: eimir-motion-garden-unfold var(--duration-context)
+    var(--easing-settle) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-world-banner,
+  .garden-world-words,
+  .garden-world-name {
+    animation: none;
+  }
+}
+
+/* The painting settles in over the sky once it is drawn. */
+.garden-world.is-live .garden-world-canvas {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-world-canvas {
+    transition: none;
+  }
+}

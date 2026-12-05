@@ -1,14 +1,15 @@
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
 import {
-  ACTIVITY_ROUTE,
   MORE_PROFILE_ROUTE,
   MORE_SETTINGS_ROUTE,
   SERVER_ADMIN_ROUTE,
 } from '../client/routes';
-import { useDismissiblePopover } from '../client/useDismissiblePopover';
 import { useCurrentProfileIdentity } from '../client/useCurrentProfileIdentity';
+import { useDismissiblePopover } from '../client/useDismissiblePopover';
 import { useTranslation } from '../i18n';
+import { usePresentationPresence } from '../motion/presence';
 import { DestinationIcon } from './DestinationIcon';
 import { PersonIdentity } from './PersonIdentity';
 
@@ -37,13 +38,21 @@ export function HeaderProfileMenu({
   const { t } = useTranslation();
   const { isOpen, close, toggle, triggerRef, panelRef } =
     useDismissiblePopover();
+  // Enter `surface` / Exit `surface-exit` (Motion Contract 4.1, 4.2): the
+  // menu state changes at once, the popover stays until its exit ends.
+  const popoverRef = useRef<HTMLElement>(null);
+  const { present, presenceState, completeExit } = usePresentationPresence(
+    isOpen,
+    popoverRef,
+  );
 
-  const { displayName, avatarUrl } = useCurrentProfileIdentity({
-    apiBaseUrl,
-    accessToken,
-    account,
-    spaceId,
-  });
+  const { displayName, displayAvatarUrl, avatarIsStandIn } =
+    useCurrentProfileIdentity({
+      apiBaseUrl,
+      accessToken,
+      account,
+      spaceId,
+    });
 
   return (
     <div
@@ -65,7 +74,8 @@ export function HeaderProfileMenu({
       >
         <PersonIdentity
           displayName={displayName}
-          imageUrl={avatarUrl}
+          imageUrl={displayAvatarUrl}
+          standIn={avatarIsStandIn}
           size="small"
           showName={false}
           imageAlt={t('profileIdentity.imageAlt', { name: displayName })}
@@ -73,9 +83,19 @@ export function HeaderProfileMenu({
         />
       </button>
       <nav
+        ref={popoverRef}
         className="header-profile-popover"
         aria-label={t('navigation.profileMenu')}
-        hidden={!isOpen}
+        hidden={!present}
+        inert={presenceState === 'exiting'}
+        onAnimationEnd={(event) => {
+          if (
+            event.target !== event.currentTarget ||
+            presenceState !== 'exiting'
+          )
+            return;
+          completeExit();
+        }}
       >
         <Link
           className="header-profile-menu-item"
@@ -96,16 +116,6 @@ export function HeaderProfileMenu({
             <DestinationIcon icon="settings" />
           </span>
           <span>{t('navigation.settings')}</span>
-        </Link>
-        <Link
-          className="header-profile-menu-item"
-          to={ACTIVITY_ROUTE}
-          onClick={() => close()}
-        >
-          <span className="shell-nav-icon" aria-hidden="true">
-            <DestinationIcon icon="activity" />
-          </span>
-          <span>{t('navigation.activity')}</span>
         </Link>
         {serverAdmin ? (
           <Link

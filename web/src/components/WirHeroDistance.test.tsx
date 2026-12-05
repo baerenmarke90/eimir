@@ -16,6 +16,10 @@ import {
   rememberDistanceSeen,
 } from '../client/wirDistanceSeen';
 import copy from '../i18n/locales/partnerLocation';
+import {
+  DEFAULT_ROLES,
+  setMotionRoles,
+} from '../motion/__fixtures__/fakeAnimation';
 import { resetAttentionForTests } from '../motion/attention';
 import { useWirDistanceRead } from './PartnerDistanceLine';
 import {
@@ -127,6 +131,29 @@ describe('the distance in the Verbunden hero', () => {
     expect(word()).toBeNull();
   });
 
+  it('fades the word out in place while its link still opens the map', () => {
+    const restore = setMotionRoles(DEFAULT_ROLES);
+    try {
+      read.mockReturnValue(stonesThrow);
+      render(hero());
+      fireEvent.click(
+        screen.getByRole('button', { name: copy.distanceStonesThrow }),
+        { detail: 1 },
+      );
+      act(() => vi.advanceTimersByTime(WIR_DISTANCE_WORD_MS));
+      const leaving = word();
+      expect(leaving?.getAttribute('href')).toBe('/today/where-we-are');
+      expect(leaving?.getAttribute('tabindex')).toBe('-1');
+      const slot = leaving?.closest('.wir-distance-word-slot');
+      expect(slot?.classList.contains('is-leaving')).toBe(true);
+      expect(slot?.getAttribute('aria-hidden')).toBe('true');
+      act(() => vi.advanceTimersByTime(180));
+      expect(word()).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
   it('keeps the word for keyboard use until focus leaves it', () => {
     read.mockReturnValue(stonesThrow);
     render(hero());
@@ -140,6 +167,33 @@ describe('the distance in the Verbunden hero', () => {
     fireEvent.blur(heart);
     act(() => vi.advanceTimersByTime(WIR_DISTANCE_WORD_MS));
     expect(word()).toBeNull();
+  });
+
+  it('plays the first view in the public Demo from the farthest step', () => {
+    window.sessionStorage.setItem('eimir-demo-mode', 'true');
+    try {
+      read.mockReturnValue(stonesThrow);
+      openingPhase = 'playing';
+      const { rerender } = render(hero());
+      // There is no earlier visit: the heart starts as a thin crescent.
+      expect(closeness()).toBe('0');
+      expect(word()).toBeNull();
+      openingPhase = 'ended';
+      rerender(hero());
+      expect(closeness()).toBe(String(2 / 6));
+      expect(word()?.textContent).toBe(copy.distanceStonesThrowShort);
+      expect(readDistanceSeen('account', 'space')?.stage).toBe(2);
+
+      // A second view on the same device shows the value quietly.
+      act(() => vi.advanceTimersByTime(WIR_DISTANCE_WORD_MS));
+      cleanup();
+      resetAttentionForTests();
+      render(hero());
+      expect(closeness()).toBe(String(2 / 6));
+      expect(word()).toBeNull();
+    } finally {
+      window.sessionStorage.removeItem('eimir-demo-mode');
+    }
   });
 
   it('shows a changed distance once when the app opens', () => {
@@ -251,6 +305,43 @@ describe('the heart and the light', () => {
     expect(container.querySelectorAll('path')).toHaveLength(2);
   });
 
+  it('cross-fades only between earlier and live of a value already shown', () => {
+    const heart = (closeness: number | null, earlier: boolean) => (
+      <WirBridgeHeart
+        occasion={false}
+        closeness={closeness}
+        earlier={earlier}
+      />
+    );
+    const { container, rerender } = render(heart(null, false));
+    const group = () => container.querySelector('.wir-bridge-heart');
+    // The first value is simply there (#2147): no fade on its arrival.
+    rerender(heart(0.5, true));
+    expect(group()?.classList.contains('is-earlier')).toBe(true);
+    expect(container.querySelector('.is-arriving')).toBeNull();
+    // Once shown, the step to live is a fade.
+    expect(group()?.classList.contains('is-steady')).toBe(true);
+    rerender(heart(0.5, false));
+    expect(group()?.classList.contains('is-steady')).toBe(true);
+    expect(group()?.classList.contains('is-earlier')).toBe(false);
+  });
+
+  it('fades the outline together with the filling, never the occasion', () => {
+    for (const earlier of [true, false]) {
+      const { container, unmount } = render(
+        <WirBridgeHeart occasion closeness={0.5} earlier={earlier} />,
+      );
+      const faded = container.querySelector('.is-earlier');
+      expect(Boolean(faded)).toBe(earlier);
+      if (faded) {
+        for (const part of ['moon', 'heart-own', 'heart-partner'])
+          expect(faded.querySelector(`.wir-bridge-${part}`)).toBeTruthy();
+        expect(faded.querySelector('.wir-bridge-heart-fill')).toBeNull();
+      }
+      unmount();
+    }
+  });
+
   it('marks an earlier value and keeps the light decorative', () => {
     const { container } = render(
       <>
@@ -258,7 +349,9 @@ describe('the heart and the light', () => {
         <WirDistanceLight closeness={0.5} />
       </>,
     );
-    expect(container.querySelector('.wir-bridge-moon.is-earlier')).toBeTruthy();
+    expect(
+      container.querySelector('.is-earlier .wir-bridge-moon'),
+    ).toBeTruthy();
     expect(
       container
         .querySelector('.wir-distance-light')

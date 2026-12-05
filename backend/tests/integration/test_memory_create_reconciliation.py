@@ -216,7 +216,9 @@ class TestReplay:
     ) -> None:  # type: ignore[no-untyped-def]
         key = uuid4()
         headers = with_key(couple["token_a"], key)
-        invalid = client.post(path(couple["space"].id), json=payload(title="   "), headers=headers)
+        invalid = client.post(
+            path(couple["space"].id), json={**payload(title="   "), "body": " "}, headers=headers
+        )
         assert invalid.status_code == 422
         assert receipt_count(session) == 0
 

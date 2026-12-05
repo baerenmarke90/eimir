@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RecapViewFromJSON } from '../api/generated/models/RecapView';
 import type { FilmScene } from '../client/recapFilm';
 import type { ReferenceApis } from '../client/referenceFlow';
-import { RecapFilmScene } from './RecapFilmScene';
+import { filmScenePreloads, RecapFilmScene } from './RecapFilmScene';
 
 afterEach(cleanup);
 
@@ -57,6 +57,9 @@ const timing = {
   climax: false,
   chapter: null,
   beat: null,
+  posterMs: null,
+  move: null,
+  arrival: null,
 };
 
 function show(scene: FilmScene) {
@@ -68,7 +71,6 @@ function show(scene: FilmScene) {
       playing={false}
       reducedMotion
       onSettled={onSettled}
-      sourceLink={() => <a href="/source">Original</a>}
       mediaApis={{} as ReferenceApis}
       spaceId="space"
       account={{ id: 'me' }}
@@ -177,7 +179,6 @@ describe('RecapFilmScene variety forms', () => {
         playing={false}
         reducedMotion
         onSettled={vi.fn()}
-        sourceLink={() => null}
         mediaApis={{} as ReferenceApis}
         spaceId="space"
         account={{ id: 'me' }}
@@ -205,7 +206,6 @@ describe('RecapFilmScene variety forms', () => {
         playing={false}
         reducedMotion
         onSettled={vi.fn()}
-        sourceLink={() => null}
         mediaApis={{} as ReferenceApis}
         spaceId="space"
         account={{ id: 'me' }}
@@ -232,7 +232,6 @@ describe('RecapFilmScene variety forms', () => {
         playing={false}
         reducedMotion
         onSettled={vi.fn()}
-        sourceLink={() => null}
         mediaApis={{} as ReferenceApis}
         spaceId="space"
         account={{ id: 'me' }}
@@ -262,7 +261,6 @@ describe('RecapFilmScene variety forms', () => {
         playing={false}
         reducedMotion
         onSettled={vi.fn()}
-        sourceLink={() => null}
         mediaApis={{} as ReferenceApis}
         spaceId="space"
         account={{ id: 'me' }}
@@ -288,7 +286,7 @@ describe('RecapFilmScene variety forms', () => {
     ).toBe('numeral');
   });
 
-  it('plays a collage of three pictures that keep their format and focus', () => {
+  it('plays a collage of three pictures that keep their format', () => {
     const picture = (id: string, shape: string) => ({
       attachmentId: id,
       parentId: 'happy',
@@ -316,7 +314,6 @@ describe('RecapFilmScene variety forms', () => {
         playing={false}
         reducedMotion
         onSettled={vi.fn()}
-        sourceLink={() => null}
         mediaApis={{} as ReferenceApis}
         spaceId="space"
         account={{ id: 'me' }}
@@ -330,10 +327,71 @@ describe('RecapFilmScene variety forms', () => {
       'landscape',
       'square',
     ]);
-    expect(pictures[0].style.getPropertyValue('--film-focus-x')).toBe('62%');
-    expect(pictures[0].style.getPropertyValue('--film-focus-y')).toBe('30%');
     expect(
       container.querySelector('.recap-film-media')?.getAttribute('data-scene'),
     ).toBe('collage');
+  });
+});
+
+describe('filmScenePreloads', () => {
+  it('names the variant each picture reads and warms a clip with its poster', () => {
+    const photo = {
+      ...timing,
+      key: 'photo',
+      type: 'photo',
+      source,
+      media: { attachmentId: 'still', parentId: 'happy', kind: 'IMAGE' },
+      words: null,
+      answers: [],
+    } as FilmScene;
+    expect(filmScenePreloads(photo, value)).toEqual([
+      {
+        parentType: 'MEMORY',
+        parentId: 'happy',
+        attachmentId: 'still',
+        variant: 'original',
+      },
+    ]);
+    const clip = {
+      ...photo,
+      media: {
+        attachmentId: 'clip',
+        parentId: 'happy',
+        kind: 'VIDEO',
+        clipStartSeconds: 3,
+      },
+    } as FilmScene;
+    expect(
+      filmScenePreloads(clip, value).map((item) => [
+        item.variant,
+        item.clipStartSeconds,
+      ]),
+    ).toEqual([
+      ['thumbnail', undefined],
+      ['clip', 3],
+    ]);
+  });
+
+  it('preloads nothing for text-led scenes or pictures without a grant parent', () => {
+    expect(
+      filmScenePreloads(
+        { ...timing, key: 'words', type: 'words', source, words: 'Hi' },
+        value,
+      ),
+    ).toEqual([]);
+    expect(
+      filmScenePreloads(
+        {
+          ...timing,
+          key: 'closing',
+          type: 'closing',
+          days: 3,
+          repeats: false,
+          finish: 'tiles',
+          media: [{ attachmentId: 'orphan', parentId: 'gone', kind: 'IMAGE' }],
+        },
+        value,
+      ),
+    ).toEqual([]);
   });
 });

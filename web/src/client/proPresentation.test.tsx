@@ -171,3 +171,26 @@ it('loads the tier at session entry and does not refetch when feature marks appe
   expect(api).toHaveBeenCalledTimes(2);
   client.clear();
 });
+
+it('keeps the Pro marks on the demo instance although its Space is always Pro', async () => {
+  window.sessionStorage.setItem('eimir-demo-mode', 'true');
+  try {
+    vi.spyOn(
+      EntitlementsApi.prototype,
+      'getSpaceEntitlementsApiV1SpacesSpaceIdEntitlementsGet',
+    ).mockResolvedValue(tier('PREMIUM'));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(fixture(client));
+    await waitFor(() =>
+      expect(
+        client.getQueryData(spaceEntitlementQueryKey('account-a', 'space-a')),
+      ).toBeDefined(),
+    );
+    expect(screen.getByText('Pro')).toBeDefined();
+    client.clear();
+  } finally {
+    window.sessionStorage.removeItem('eimir-demo-mode');
+  }
+});

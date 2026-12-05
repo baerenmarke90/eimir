@@ -1,32 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  continueBulletOnEnter,
-  insertBulletAtCaret,
-  isPresentationOnlyChange,
+  changedLook,
+  EMPTY_NOTE,
+  noteDraftsEqual,
   noteDisplayTitle,
   noteExcerpt,
   noteMatchesQuery,
-  parseNoteBlocks,
+  rebaseDraft,
   splitPinned,
   withPinnedNotes,
 } from './sharedNotes';
 
 describe('shared note text', () => {
-  it('groups bullet lines into one list and keeps paragraphs apart', () => {
-    expect(parseNoteBlocks('Intro\n\n• one\n• two\nOutro\n• three')).toEqual([
-      { kind: 'paragraph', text: 'Intro' },
-      { kind: 'list', items: ['one', 'two'] },
-      { kind: 'paragraph', text: 'Outro' },
-      { kind: 'list', items: ['three'] },
-    ]);
-  });
-
-  it('does not treat a bullet character without the marker space as a list', () => {
-    expect(parseNoteBlocks('•not a list')).toEqual([
-      { kind: 'paragraph', text: '•not a list' },
-    ]);
-  });
-
   it('names an untitled note by its first line and leaves that line out of the excerpt', () => {
     const note = {
       title: '',
@@ -129,47 +114,106 @@ describe('pinned notes beyond the loaded pages', () => {
   });
 });
 
-describe('bullet editing', () => {
-  it('inserts the marker at the start of the caret line once', () => {
-    expect(insertBulletAtCaret('one\ntwo', 5)).toEqual({
-      value: 'one\n• two',
-      caret: 7,
-    });
-    expect(insertBulletAtCaret('', 0)).toEqual({ value: '• ', caret: 2 });
-    const again = insertBulletAtCaret('• two', 3);
-    expect(again.value).toBe('• two');
-  });
+describe('excerpts of formatted notes', () => {
+  const note = {
+    title: 'Flat',
+    body: 'Arrival\n☐ book train',
+    blocks: [
+      { kind: 'HEADING' as const, runs: [{ text: 'Arrival' }] },
+      { kind: 'CHECK' as const, id: 'a', runs: [{ text: 'book train' }] },
+    ],
+  };
 
-  it('continues the list on Enter and ends it on an empty bullet', () => {
-    expect(continueBulletOnEnter('• one', 5, 5)).toEqual({
-      value: '• one\n• ',
-      caret: 8,
-    });
-    expect(continueBulletOnEnter('• one\n• ', 8, 8)).toEqual({
-      value: '• one\n',
-      caret: 6,
-    });
-  });
-
-  it('leaves Enter alone outside a bullet or inside the marker', () => {
-    expect(continueBulletOnEnter('plain', 5, 5)).toBeNull();
-    expect(continueBulletOnEnter('• one', 1, 1)).toBeNull();
+  it('shows the words without any marker', () => {
+    expect(noteExcerpt(note)).toBe('Arrival · book train');
+    expect(noteMatchesQuery(note, '☐')).toBe(false);
   });
 });
 
 describe('edit conflicts', () => {
-  const base = { title: 'Flat', body: 'Door code' };
+  const box = (checked: boolean) => ({
+    kind: 'CHECK' as const,
+    id: 'a',
+    checked,
+    runs: [{ text: 'book train' }],
+  });
+  const line = (text: string) => ({
+    kind: 'PARAGRAPH' as const,
+    runs: [{ text }],
+  });
+  const base = {
+    ...EMPTY_NOTE,
+    title: 'Flat',
+    blocks: [line('Code'), box(false)],
+  };
+  const draft = {
+    ...EMPTY_NOTE,
+    title: 'Flat',
+    blocks: [line('Code 1'), box(false)],
+  };
+  const latest = { title: 'Flat', body: '', blocks: [line('Code'), box(true)] };
 
-  it('treats a change that left the words alone as presentation only', () => {
-    expect(isPresentationOnlyChange(base, { ...base })).toBe(true);
+  it('saves the words together with a tick made meanwhile', () => {
+    expect(rebaseDraft(base, latest, draft)).toEqual({
+      ...EMPTY_NOTE,
+      title: 'Flat',
+      blocks: [line('Code 1'), box(true)],
+    });
   });
 
-  it('asks the writer when the words changed', () => {
+  it('keeps a box the writer changed themselves', () => {
+    const ticked = {
+      ...EMPTY_NOTE,
+      title: 'Flat',
+      blocks: [line('Code'), box(true)],
+    };
+    const unticked = {
+      title: 'Flat',
+      body: '',
+      blocks: [line('Code'), box(false)],
+    };
+    expect(rebaseDraft(base, unticked, ticked)?.blocks[1].checked).toBe(true);
+  });
+
+  it('asks the writer when the words, their format or the title changed', () => {
+    expect(rebaseDraft(base, { ...latest, title: 'Flats' }, draft)).toBeNull();
     expect(
-      isPresentationOnlyChange(base, { title: 'Flat', body: 'Door code 1' }),
-    ).toBe(false);
+      rebaseDraft(
+        base,
+        { ...latest, blocks: [line('Other'), box(false)] },
+        draft,
+      ),
+    ).toBeNull();
     expect(
-      isPresentationOnlyChange(base, { title: 'Flats', body: 'Door code' }),
-    ).toBe(false);
+      rebaseDraft(
+        base,
+        {
+          ...latest,
+          blocks: [{ ...line('Code'), kind: 'HEADING' }, box(false)],
+        },
+        draft,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('colour and tags', () => {
+  const base = { ...EMPTY_NOTE, title: 'Flat', tags: ['a', 'b'] };
+
+  it('sends only what the writer changed', () => {
+    expect(changedLook(base, { ...base, tags: ['b', 'a'] })).toEqual({});
+    expect(changedLook(base, { ...base, color: 'SAGE' })).toEqual({
+      color: 'SAGE',
+    });
+    expect(changedLook(base, { ...base, tags: [] })).toEqual({ tags: [] });
+  });
+
+  it('counts a changed look as a draft worth keeping', () => {
+    expect(noteDraftsEqual(base, { ...base, color: 'SKY' })).toBe(false);
+  });
+
+  it('finds a note by its tag', () => {
+    const note = { title: 'Flat', body: 'x', tags: ['Holiday'] };
+    expect(noteMatchesQuery(note, 'holi')).toBe(true);
   });
 });

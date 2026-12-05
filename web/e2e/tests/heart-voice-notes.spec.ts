@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import copy from '../../src/i18n/locales/storyProducts';
 import voice from '../../src/i18n/locales/voiceNotes';
 import { editViaMenu } from '../support/itemMenu';
@@ -16,6 +17,7 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
+import germanUi from '../../src/i18n/locales/de';
 
 const input = new URL(
   '../../../backend/tests/fixtures/media/voice/short.ogg',
@@ -140,15 +142,23 @@ async function setup(page: Page, failSave = false) {
     route.fulfill({ json: { items: [], hasMore: false, nextCursor: null } }),
   );
   await signIn(page);
+  // The old create link opens the one moment editor with a feeling chosen.
   await page.goto('/story/heart-moments/new');
   await expect(
     page.getByRole('heading', {
-      name: copy.heartMomentProduct.createHeading,
+      name: momentEditor.heading,
       level: 1,
     }),
   ).toBeVisible();
   return { unknown, saves: () => saves };
 }
+/** The voice task's own title; the moment editor has a title field too. */
+function voiceTitle(page: Page) {
+  return page
+    .getByRole('dialog', { name: voice.title, exact: true })
+    .getByRole('textbox', { name: voice.audioTitle });
+}
+
 async function openVoiceTask(page: Page) {
   const sheet = page.getByRole('dialog', { name: voice.title, exact: true });
   if (!(await sheet.isVisible()))
@@ -172,13 +182,11 @@ async function importFile(page: Page) {
   await (await chooser).setFiles(fileURLToPath(input));
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await openVoiceTask(page);
-  await expect(
-    page.getByRole('textbox', { name: voice.audioTitle }),
-  ).toBeVisible();
+  await expect(voiceTitle(page)).toBeVisible();
   await closeVoiceTask(page);
   await expect(
     page.getByRole('button', {
-      name: copy.heartMomentProduct.save,
+      name: germanUi.common.save,
       exact: true,
     }),
   ).toBeEnabled();
@@ -186,13 +194,11 @@ async function importFile(page: Page) {
 }
 async function saveAndPlay(page: Page) {
   await openVoiceTask(page);
-  await page
-    .getByRole('textbox', { name: voice.audioTitle })
-    .fill('Dein Gute-Nacht-Gruß');
+  await voiceTitle(page).fill('Dein Gute-Nacht-Gruß');
   await page.getByRole('textbox', { name: voice.speaker }).fill('Alex');
   await closeVoiceTask(page);
   await page
-    .getByRole('button', { name: copy.heartMomentProduct.save, exact: true })
+    .getByRole('button', { name: germanUi.common.save, exact: true })
     .click();
   await expect(page).toHaveURL(/heart-moments\/voice-heart$/);
   await expect(
@@ -228,9 +234,7 @@ for (const scenario of [
     });
     const state = await setup(page);
     await importFile(page);
-    await page
-      .getByRole('textbox', { name: voice.audioTitle })
-      .fill('Dein Gute-Nacht-Gruß');
+    await voiceTitle(page).fill('Dein Gute-Nacht-Gruß');
     if ('large' in scenario)
       await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     await captureScreenshot(
@@ -304,9 +308,7 @@ test('encodes a synthetic microphone stream with the real browser MediaRecorder,
   await page.getByRole('button', { name: voice.stop, exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await openVoiceTask(page);
-  await expect(
-    page.getByRole('textbox', { name: voice.audioTitle }),
-  ).toBeVisible();
+  await expect(voiceTitle(page)).toBeVisible();
   await saveAndPlay(page);
 });
 
@@ -316,7 +318,7 @@ test('permission denial retains the thought and allows file import', async ({
   await setup(page);
   await page
     .getByRole('textbox', {
-      name: copy.heartMomentProduct.textLabel,
+      name: momentEditor.bodyLabel,
       exact: true,
     })
     .fill('Keep this thought');
@@ -340,7 +342,7 @@ test('permission denial retains the thought and allows file import', async ({
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
     page.getByRole('textbox', {
-      name: copy.heartMomentProduct.textLabel,
+      name: momentEditor.bodyLabel,
       exact: true,
     }),
   ).toHaveValue('Keep this thought');
@@ -352,12 +354,8 @@ test('failed Save retains voice, labels and audience for the deliberate retry', 
 }) => {
   const state = await setup(page, true);
   await importFile(page);
-  await page
-    .getByRole('textbox', { name: voice.audioTitle })
-    .fill('Keep my voice');
-  await expect(
-    page.getByRole('textbox', { name: voice.audioTitle }),
-  ).toHaveValue('Keep my voice');
+  await voiceTitle(page).fill('Keep my voice');
+  await expect(voiceTitle(page)).toHaveValue('Keep my voice');
   await closeVoiceTask(page);
   await showHeartAudience(page);
   await page
@@ -367,20 +365,16 @@ test('failed Save retains voice, labels and audience for the deliberate retry', 
     .click();
   await closeHeartAudience(page);
   await openVoiceTask(page);
-  await expect(
-    page.getByRole('textbox', { name: voice.audioTitle }),
-  ).toHaveValue('Keep my voice');
+  await expect(voiceTitle(page)).toHaveValue('Keep my voice');
   await closeVoiceTask(page);
   const save = page.getByRole('button', {
-    name: copy.heartMomentProduct.save,
+    name: germanUi.common.save,
     exact: true,
   });
   await save.click();
-  await expect(page).toHaveURL(/heart-moments\/new$/);
+  await expect(page).toHaveURL(/\/story\/memories\/new\?kind=feeling$/);
   await openVoiceTask(page);
-  await expect(
-    page.getByRole('textbox', { name: voice.audioTitle }),
-  ).toHaveValue('Keep my voice');
+  await expect(voiceTitle(page)).toHaveValue('Keep my voice');
   await closeVoiceTask(page);
   await showHeartAudience(page);
   await expect(
@@ -412,30 +406,26 @@ test('preserves saved audio while editing and leaves unchanged edits without a d
       audio.evaluate((element: HTMLAudioElement) => element.currentTime),
     )
     .toBeCloseTo(0.1, 2);
-  const edit = () => editViaMenu(page, copy.heartMomentProduct.edit);
+  const edit = () => editViaMenu(page, germanUi.common.edit);
   await edit();
   await openVoiceTask(page);
-  await expect(
-    page.getByRole('textbox', { name: voice.audioTitle }),
-  ).toHaveValue('Dein Gute-Nacht-Gruß');
+  await expect(voiceTitle(page)).toHaveValue('Dein Gute-Nacht-Gruß');
   await closeVoiceTask(page);
   await page.locator('.task-back-control[data-page-back]').click();
   await expect(page).toHaveURL(/heart-moments\/voice-heart$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await edit();
   await openVoiceTask(page);
-  await page
-    .getByRole('textbox', { name: voice.audioTitle })
-    .fill('A voice to keep');
+  await voiceTitle(page).fill('A voice to keep');
   await closeVoiceTask(page);
   await page
     .getByRole('textbox', {
-      name: copy.heartMomentProduct.textLabel,
+      name: momentEditor.bodyLabel,
       exact: true,
     })
     .fill('Still together.');
   await page
-    .getByRole('button', { name: copy.heartMomentProduct.save, exact: true })
+    .getByRole('button', { name: germanUi.common.save, exact: true })
     .click();
   await expect(page).toHaveURL(/heart-moments\/voice-heart$/);
   await expect(

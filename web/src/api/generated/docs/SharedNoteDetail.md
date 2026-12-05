@@ -6,8 +6,10 @@
 
 Name | Type
 ------------ | -------------
+`blocks` | [Array&lt;NoteBlockView&gt;](NoteBlockView.md)
 `body` | string
 `capabilities` | [ResourceCapabilities](ResourceCapabilities.md)
+`color` | [NoteColor](NoteColor.md)
 `createdAt` | Date
 `createdBy` | string
 `creator` | [AuthorSummary](AuthorSummary.md)
@@ -17,6 +19,7 @@ Name | Type
 `id` | string
 `pinned` | boolean
 `spaceId` | string
+`tags` | Array&lt;string&gt;
 `title` | string
 `version` | number
 `wirTitleOnly` | boolean
@@ -28,8 +31,10 @@ import type { SharedNoteDetail } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "blocks": null,
   "body": null,
   "capabilities": null,
+  "color": null,
   "createdAt": null,
   "createdBy": null,
   "creator": null,
@@ -39,6 +44,7 @@ const example = {
   "id": null,
   "pinned": null,
   "spaceId": null,
+  "tags": null,
   "title": null,
   "version": null,
   "wirTitleOnly": null,

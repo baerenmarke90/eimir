@@ -42,6 +42,7 @@ from eimir.places.models import Place
 from eimir.plans.models import Plan, PlanStatus
 from eimir.private_collections.models import PrivateCollection
 from eimir.private_notes.models import PrivateNote
+from eimir.profiles import service as profile_service
 from eimir.profiles.models import ProfilePreference
 from eimir.relationship import service as relationship_service
 from eimir.relationship.models import (
@@ -115,7 +116,7 @@ def test_create_is_idempotent_and_representative(session: Session) -> None:
     _assert_demo_configuration(first_configuration)
     assert first_configuration.version == first_configuration_version
 
-    assert _count(session, Memory, first.space_id) == 15
+    assert _count(session, Memory, first.space_id) == 22
     assert _count(session, HeartMoment, first.space_id) == 2
     assert _count(session, Milestone, first.space_id) == 3
     assert _count(session, Wish, first.space_id) == 3
@@ -152,10 +153,10 @@ def test_create_is_idempotent_and_representative(session: Session) -> None:
     )
     # The anniversary imports the same curated lake image into a different
     # Memory, so attachment identities are distinct while source names repeat.
-    assert len(attachments) == 13
+    assert len(attachments) == 24
     assert {attachment.status for attachment in attachments} == {AttachmentStatus.READY.value}
 
-    assert len({attachment.payload.original_name for attachment in attachments}) == 12
+    assert len({attachment.payload.original_name for attachment in attachments}) == 23
     store = get_media_store()
     for attachment in attachments:
         assert store.exists(attachment_service.storage_key_for(attachment))
@@ -163,6 +164,17 @@ def test_create_is_idempotent_and_representative(session: Session) -> None:
             assert store.exists(
                 attachment_service.storage_key_for(attachment, attachment_service.THUMBNAIL_VARIANT)
             )
+
+    # Both personas carry an illustrated, Account-owned profile picture.
+    for account_id, expected_name in (
+        (first.lea_id, "avatar-lea.webp"),
+        (first.alex_id, "avatar-alex.webp"),
+    ):
+        avatar = profile_service.profile_attachment(session, account_id)
+        assert avatar is not None
+        assert avatar.status == AttachmentStatus.READY.value
+        assert avatar.space_id is None
+        assert avatar.payload.original_name == expected_name
 
     wishes = list(session.execute(select(Wish).where(Wish.space_id == first.space_id)).scalars())
     assert {wish.status for wish in wishes} == {
@@ -370,8 +382,8 @@ def test_reset_replaces_only_verified_demo_space(session: Session) -> None:
     result = _seed(session)
     old_space_id = result.space_id
     canonical_media = _canonical_memory_media(session, old_space_id)
-    assert len(canonical_media) == 15
-    assert sum(len(filenames) for filenames in canonical_media.values()) == 12
+    assert len(canonical_media) == 22
+    assert sum(len(filenames) for filenames in canonical_media.values()) == 22
 
     old_attachments = list(
         session.execute(select(Attachment).where(Attachment.space_id == old_space_id)).scalars()
@@ -451,9 +463,11 @@ def test_reset_replaces_only_verified_demo_space(session: Session) -> None:
     restored_attachments = list(
         session.execute(select(Attachment).where(Attachment.space_id == reset.space_id)).scalars()
     )
-    assert len(restored_attachments) == 13
-    assert len({attachment.payload.original_name for attachment in restored_attachments}) == 12
+    assert len(restored_attachments) == 24
+    assert len({attachment.payload.original_name for attachment in restored_attachments}) == 23
     assert _canonical_memory_media(session, reset.space_id) == canonical_media
+    for account_id in (reset.lea_id, reset.alex_id):
+        assert profile_service.profile_attachment(session, account_id) is not None
 
     active_demo_memberships = list(
         session.execute(

@@ -136,6 +136,39 @@ describe('SharedNotesOverviewPage', () => {
     );
   });
 
+  it('keeps the loading cards until both reads answered, so nothing jumps', async () => {
+    let answerList: (value: unknown) => void = () => undefined;
+    const list = vi.fn((request: { pinned?: boolean }) =>
+      request.pinned
+        ? Promise.resolve({
+            items: [
+              sharedNote({ id: 'pin', title: 'Door code', pinned: true }),
+            ],
+            nextCursor: null,
+            hasMore: false,
+          })
+        : new Promise((resolve) => {
+            answerList = resolve;
+          }),
+    );
+    renderPage({ list });
+
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The pinned read answered first: its note must not sit under the
+    // loading cards and jump up later.
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Door code/ })).toBeNull();
+
+    answerList({
+      items: [sharedNote({ id: 'recent', title: 'Restaurant tips' })],
+      nextCursor: null,
+      hasMore: false,
+    });
+    expect(await screen.findByRole('link', { name: /Door code/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Restaurant tips/ })).toBeTruthy();
+  });
+
   it('keeps listing the notes when the extra pinned read fails', async () => {
     const list = vi.fn(async (request: { pinned?: boolean }) => {
       if (request.pinned) throw new Error('network');

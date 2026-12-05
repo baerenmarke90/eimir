@@ -2,8 +2,10 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import contextTags from '../../src/i18n/locales/contextTags';
+import de from '../../src/i18n/locales/de';
 import en from '../../src/i18n/locales/en.json' with { type: 'json' };
 import m5s3 from '../../src/i18n/locales/m5s3';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import photoPlaces from '../../src/i18n/locales/photoPlaces';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import {
@@ -18,9 +20,9 @@ import {
   closeContextTags,
   closeHeartAudience,
   openComposerPlace,
+  revealMomentMore,
   showContextTags,
   showHeartAudience,
-  showHeartEmotions,
 } from '../support/memoryDiary';
 import {
   ACCOUNT_ID,
@@ -93,6 +95,8 @@ async function setup(page: Page, premium = false) {
       mutations.push(body);
       saved = {
         ...body,
+        // As the server does: the first private location is the location.
+        location: body.location ?? body.locations?.[0] ?? null,
         id: 'private-heart',
         spaceId: SPACE_ID,
         author: ME,
@@ -110,7 +114,18 @@ async function setup(page: Page, premium = false) {
       if (method === 'PATCH') {
         const body = request.postDataJSON();
         mutations.push(body);
-        saved = { ...saved, ...body, version: Number(saved.version) + 1 };
+        saved = {
+          ...saved,
+          ...body,
+          ...('location' in body
+            ? { locations: body.location ? [body.location] : [] }
+            : {}),
+          // As the server does: the first private location is the location.
+          ...('locations' in body
+            ? { location: body.locations?.[0] ?? null }
+            : {}),
+          version: Number(saved.version) + 1,
+        };
       }
       return route.fulfill({ json: saved });
     }
@@ -122,7 +137,16 @@ async function setup(page: Page, premium = false) {
   return { mutations, sharedWrites: () => sharedPlaceWrites };
 }
 
+/** The moment editor shows a chosen private place as an editable chip. */
+function privatePlace(page: Page) {
+  return page.getByRole('button', {
+    name: composer.editPlace.replace('{{name}}', LOCATION.name),
+    exact: true,
+  });
+}
+
 async function tagGeometry(page: Page) {
+  await revealMomentMore(page);
   const inputField = page.getByLabel(contextTags.newLabel);
   const tool = page
     .locator('.composer-tool-row button')
@@ -243,14 +267,15 @@ for (const variant of [
       reducedMotion: 'reduce',
     });
     const result = await setup(page, true);
-    await page.goto('/story/heart-moments/new');
+    // A feeling preset opens the one moment editor as a Heart Moment.
+    await page.goto('/story/memories/new?kind=feeling');
     await expect(page.locator('html')).toHaveAttribute(
       'data-theme',
       variant.theme,
     );
     await page
       .getByRole('textbox', {
-        name: storyProducts.heartMomentProduct.textLabel,
+        name: momentEditor.bodyLabel,
         exact: true,
       })
       .fill('A private thought');
@@ -274,7 +299,7 @@ for (const variant of [
       .getByRole('button', { name: contextTags.add, exact: true })
       .click();
     await closeContextTags(page);
-    await page.locator('#heart-moment-create-heading').click();
+    await page.locator('.composer-header h1').click();
     await page.screenshot({
       path: info.outputPath(
         `private-create-${variant.width}-${variant.theme}.png`,
@@ -290,18 +315,17 @@ for (const variant of [
       ).violations,
     ).toEqual([]);
     await page
-      .getByRole('button', {
-        name: storyProducts.heartMomentProduct.save,
-        exact: true,
-      })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story\/heart-moments\/private-heart$/);
+    // A private place travels only as a private location copy.
     expect(result.mutations[0]).toMatchObject({
       visibility: 'PRIVATE',
-      location: LOCATION,
+      locations: [LOCATION],
       tags: ['Our quiet place'],
     });
     expect(result.mutations[0]).not.toHaveProperty('placeId');
+    expect(result.mutations[0]).not.toHaveProperty('placeIds');
     const placeLink = page.locator('.moment-location .moment-place-summary');
     await expect(placeLink).toContainText(LOCATION.name);
     await expect(placeLink).toHaveAttribute(
@@ -322,7 +346,7 @@ for (const variant of [
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page
       .getByRole('button', {
-        name: storyProducts.heartMomentProduct.save,
+        name: de.common.save,
         exact: true,
       })
       .click();
@@ -331,7 +355,8 @@ for (const variant of [
     await expect(
       page.locator('.moment-location .moment-place-summary'),
     ).toHaveCount(0);
-    expect(result.mutations.at(-1)).toMatchObject({ location: null });
+    // Removing a private place sends an empty list of private locations.
+    expect(result.mutations.at(-1)).toMatchObject({ locations: [] });
     expect(result.sharedWrites()).toBe(0);
   });
 }
@@ -340,7 +365,7 @@ test('private map choice stays draft-only until parent save and survives picker 
   page,
 }) => {
   const result = await setup(page);
-  await page.goto('/story/heart-moments/new');
+  await page.goto('/story/memories/new?kind=feeling');
   await showHeartAudience(page);
   await page
     .getByRole('radio', {
@@ -364,16 +389,12 @@ test('private map choice stays draft-only until parent save and survives picker 
     .getByRole('button', { name: m5s3.map.confirm, exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: LOCATION.name, exact: true }),
-  ).toBeVisible();
+  await expect(privatePlace(page)).toBeVisible();
   expect(result.mutations).toHaveLength(0);
   expect(result.sharedWrites()).toBe(0);
-  await page.getByRole('button', { name: LOCATION.name, exact: true }).click();
+  await privatePlace(page).click();
   await page.keyboard.press('Escape');
-  await expect(
-    page.getByRole('button', { name: LOCATION.name, exact: true }),
-  ).toBeVisible();
+  await expect(privatePlace(page)).toBeVisible();
 });
 
 for (const premium of [false, true]) {
@@ -403,7 +424,7 @@ for (const premium of [false, true]) {
 
 for (const destination of [
   '/story/memories/new',
-  '/story/heart-moments/new',
+  '/story/memories/new?kind=feeling',
   '/plan/plans/new',
   '/plan/wishes/new',
 ]) {
@@ -418,7 +439,7 @@ for (const destination of [
     });
     await tagGeometry(page);
     await closeContextTags(page);
-    if (destination === '/story/heart-moments/new') {
+    if (destination === '/story/memories/new?kind=feeling') {
       await showHeartAudience(page);
       await page.screenshot({
         path: info.outputPath('shell-1695-heart-choice-large-audience.png'),
@@ -429,11 +450,8 @@ for (const destination of [
         .all())
         await expectNaturalTextReflow(label, 2);
       await closeHeartAudience(page);
-      await showHeartEmotions(page);
-      for (const label of await page
-        .locator('.heart-emotion-choice-label')
-        .all())
-        await expectNaturalTextReflow(label, 2);
+      for (const chip of await page.locator('.moment-feeling-chip').all())
+        await expectNaturalTextReflow(chip, 2);
     }
     if (destination === '/plan/plans/new') {
       const placeTool = page
@@ -443,7 +461,7 @@ for (const destination of [
     }
     await page.screenshot({
       path: info.outputPath(
-        `shell-1693-tags-large-${destination.replaceAll('/', '-')}.png`,
+        `shell-1693-tags-large-${destination.replace(/[/?=]/g, '-')}.png`,
       ),
       fullPage: true,
     });
@@ -490,7 +508,7 @@ for (const variant of [
         document.documentElement.style.fontSize = '200%';
       });
     });
-    await page.goto('/story/heart-moments/new');
+    await page.goto('/story/memories/new?kind=feeling');
     await expect(page.locator('html')).toHaveAttribute('lang', variant.locale);
     const copy =
       variant.locale === 'en'
@@ -498,8 +516,9 @@ for (const variant of [
         : storyProducts.heartMomentProduct;
     const emotions =
       variant.locale === 'en' ? en.heartEmotion : storyProducts.heartEmotion;
+    const editor = variant.locale === 'en' ? en.momentEditor : momentEditor;
     await page
-      .getByRole('textbox', { name: copy.textLabel, exact: true })
+      .getByRole('textbox', { name: editor.bodyLabel, exact: true })
       .fill('A quiet thought worth keeping');
     await showHeartAudience(page);
     for (const label of await page
@@ -514,29 +533,26 @@ for (const variant of [
       .getByRole('radio', { name: copy.visibilityPrivate, exact: true })
       .click();
     await closeHeartAudience(page);
-    await showHeartEmotions(page);
-    for (const label of await page.locator('.heart-emotion-choice-label').all())
-      await expectNaturalTextReflow(label, 2);
-    // The native radio is visually clipped; touch activates its full label.
-    // Keep the native checked/focus/keyboard assertions after that real action.
-    await page
-      .locator('.heart-emotion-choice')
-      .filter({
-        has: page.getByRole('radio', {
-          name: emotions.APPRECIATED,
-          exact: true,
-        }),
-      })
-      .click();
-    await expect(
-      page.getByRole('radio', { name: emotions.APPRECIATED, exact: true }),
-    ).toBeChecked();
-    await page
-      .getByRole('radio', { name: emotions.APPRECIATED, exact: true })
-      .press('ArrowRight');
-    await expect(
-      page.getByRole('radio', { name: emotions.SUPPORTED, exact: true }),
-    ).toBeChecked();
+    // The moment editor offers feelings as toggle chips; one at a time.
+    for (const chip of await page.locator('.moment-feeling-chip').all())
+      await expectNaturalTextReflow(chip, 2);
+    const chip = (name: string) =>
+      page.getByRole('button', { name, exact: true });
+    await chip(emotions.APPRECIATED).click();
+    await expect(chip(emotions.APPRECIATED)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await chip(emotions.SUPPORTED).focus();
+    await page.keyboard.press('Enter');
+    await expect(chip(emotions.SUPPORTED)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(chip(emotions.APPRECIATED)).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await page.screenshot({
       path: info.outputPath('shell-1695-heart-choice-emotion.png'),
       fullPage: true,
@@ -546,7 +562,12 @@ for (const variant of [
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.getByRole('button', { name: copy.save, exact: true }).click();
+    await page
+      .getByRole('button', {
+        name: variant.locale === 'en' ? en.common.save : de.common.save,
+        exact: true,
+      })
+      .click();
     await expect(page).toHaveURL(/\/story\/heart-moments\/private-heart$/);
     expect(result.mutations[0]).toMatchObject({
       visibility: 'PRIVATE',
@@ -559,24 +580,34 @@ for (const variant of [
     await expect(page.locator('.heart-emotion-badge--detail')).toContainText(
       emotions.SUPPORTED,
     );
+    // A saved feeling opens in the one moment editor with the same chips.
     await page.goto('/story/heart-moments/private-heart/edit');
-    await showHeartEmotions(page);
-    await expect(
-      page.getByRole('radio', { name: emotions.SUPPORTED, exact: true }),
-    ).toBeChecked();
-    for (const label of await page.locator('.heart-emotion-choice-label').all())
-      await expectNaturalTextReflow(label, 2);
-    await page
-      .getByRole('radio', { name: emotions.SUPPORTED, exact: true })
-      .press('ArrowRight');
-    await expect(
-      page.getByRole('radio', { name: emotions.GRATEFUL, exact: true }),
-    ).toBeChecked();
+    await expect(chip(emotions.SUPPORTED)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    for (const feeling of await page.locator('.moment-feeling-chip').all())
+      await expectNaturalTextReflow(feeling, 2);
+    await chip(emotions.GRATEFUL).focus();
+    await page.keyboard.press('Enter');
+    await expect(chip(emotions.GRATEFUL)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(chip(emotions.SUPPORTED)).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await page.screenshot({
       path: info.outputPath('shell-1695-heart-choice-edit.png'),
       fullPage: true,
     });
-    await page.getByRole('button', { name: copy.save, exact: true }).click();
+    await page
+      .getByRole('button', {
+        name: variant.locale === 'en' ? en.common.save : de.common.save,
+        exact: true,
+      })
+      .click();
     await expect(page).toHaveURL(/\/story\/heart-moments\/private-heart$/);
     expect(result.mutations.at(-1)).toMatchObject({ emotion: 'GRATEFUL' });
     await expect(page.locator('.heart-emotion-badge--detail')).toContainText(

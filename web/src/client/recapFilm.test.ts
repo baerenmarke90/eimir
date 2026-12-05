@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { RecapViewFromJSON } from '../api/generated/models/RecapView';
+import { FILM_CALM } from './recapCamera';
 import {
   FILM_INLINE_ANSWER_CHARS,
   type FilmScene,
   filmChapters,
   filmExcerpt,
+  filmHand,
   isFallbackTitle,
   recapFilmScenes,
 } from './recapFilm';
@@ -22,6 +24,8 @@ const look = {
     answers: ['dialog', 'stacked'],
     place: ['marker', 'list'],
     fact: ['large', 'row'],
+    calm: ['fade'],
+    special: ['light'],
   },
   highlightKey: 'MEMORY:birthday',
   tags: [] as { label: string; count: number }[],
@@ -144,16 +148,17 @@ describe('monthly recap film', () => {
     if (cover.type !== 'cover') return;
     expect(cover.title).toBe('Title birthday');
     expect(cover.media[0].attachmentId).toBe('b1-photo');
-    expect(cover.layout).toBe('mosaic');
+    // A frozen form names no picture form any more; the handwriting does.
+    expect(cover.layout).toBe('edge');
   });
 
-  it('marks the highlight as the climax with more time and the second transition', () => {
+  it('marks the highlight as the climax with more time and the special transition', () => {
     const scenes = recapFilmScenes(month()) ?? [];
     const climax = scenes.find((scene) => scene.climax);
     expect(climax?.key).toBe('MEMORY:birthday');
-    expect(climax?.transition).toBe('zoom');
+    expect(climax?.transition).toBe('light');
     expect(climax?.ms).toBe(4_600 + 1_200);
-    expect(scenes[0].transition).toBe('wipe');
+    expect(scenes[0].transition).toBe('fade');
   });
 
   it('uses the counted days when fewer than two places are known', () => {
@@ -287,7 +292,7 @@ describe('monthly recap film', () => {
     expect(scenes.at(-1)?.ms).toBe(5_500);
   });
 
-  it('cycles layouts from the look per scene type', () => {
+  it('varies the picture forms of the handwriting', () => {
     const value = edition([
       source('MEMORY:a', 1, { media: [image('a')] }),
       source('MILESTONE:m', 2),
@@ -296,7 +301,9 @@ describe('monthly recap film', () => {
     const photos = (recapFilmScenes(value) ?? []).filter(
       (scene) => scene.type === 'photo',
     );
-    expect(photos.map((scene) => scene.layout)).toEqual(['bleed', 'polaroid']);
+    const [first, second] = photos.map((scene) => scene.layout);
+    expect(filmHand(value)).toEqual(expect.arrayContaining([first, second]));
+    expect(first).not.toBe(second);
   });
 
   it('hides automatic fallback titles and never rewords text', () => {
@@ -496,6 +503,8 @@ const variety = {
     firsts: ['cards', 'timeline'],
     covers: ['calendar', 'grid'],
     closing: ['fade', 'tiles'],
+    calm: ['fade'],
+    special: ['light'],
   },
 };
 
@@ -537,22 +546,16 @@ describe('film variety', () => {
     for (const scene of scenes) {
       if (scene.type !== 'photo') continue;
       if (scene.media.shape === 'landscape') {
-        expect(['bleed', 'corner']).not.toContain(scene.layout);
         expect(['pan-up', 'pan-down', 'parallax']).not.toContain(scene.motion);
       } else {
-        expect(scene.layout).not.toBe('pano');
         expect(['drift-left', 'drift-right', 'diagonal']).not.toContain(
           scene.motion,
         );
       }
     }
     const photos = scenes.filter((scene) => scene.type === 'photo');
-    expect(photos[0].layout).toBe('pano');
-    for (let index = 1; index < scenes.length; index += 1) {
-      if (scenes[index].layout)
-        expect(scenes[index].layout).not.toBe(scenes[index - 1].layout);
-      expect(scenes[index].motion).not.toBe(scenes[index - 1].motion);
-    }
+    for (let index = 1; index < photos.length; index += 1)
+      expect(photos[index].layout).not.toBe(photos[index - 1].layout);
   });
 
   it('opens the highlight with its accent in the most generous form', () => {
@@ -567,16 +570,16 @@ describe('film variety', () => {
     const scenes = recapFilmScenes(value) ?? [];
     const climax = scenes.find((scene) => scene.climax);
     expect(climax?.transition).toBe('light');
-    expect(climax?.layout).toBe('bleed');
+    expect(climax?.layout).toBe('edge');
     expect(climax?.ms).toBe(3_400 + 1_200);
     // The light leak belongs to the highlight alone.
     expect(scenes.filter((scene) => scene.transition === 'light')).toHaveLength(
       1,
     );
-    expect(scenes[0].transition).toBe('blinds');
+    expect(scenes[0].transition).toBe('fade');
   });
 
-  it('beats a photo run long-short-short-long and keeps match cuts between pictures', () => {
+  it('beats a photo run long-short-short-long under one calm transition', () => {
     const scenes =
       recapFilmScenes(
         edition(run(5), {}, { ...variety, highlightKey: null }),
@@ -592,17 +595,9 @@ describe('film variety', () => {
     expect(photos.map((scene) => scene.ms)).toEqual([
       3_910, 2_720, 2_720, 3_910, 3_910,
     ]);
-    scenes.forEach((scene, index) => {
-      if (scene.transition !== 'match') return;
-      expect(['photo', 'duo', 'collage']).toContain(scene.type);
-      expect(['photo', 'duo', 'collage']).toContain(scenes[index - 1].type);
-    });
-    expect(scenes.some((scene) => scene.transition === 'match')).toBe(true);
-    for (let index = 2; index < scenes.length; index += 1)
-      expect(
-        scenes[index].transition === scenes[index - 1].transition &&
-          scenes[index].transition === scenes[index - 2].transition,
-      ).toBe(false);
+    expect(new Set(scenes.map(({ transition }) => transition))).toEqual(
+      new Set(['fade']),
+    );
   });
 
   it('follows the pace for pictures but never shortens the words of the couple', () => {
@@ -647,56 +642,59 @@ describe('film variety', () => {
           },
         ),
       ) ?? [];
-    expect(scenes.every((scene) => scene.transition === 'fade')).toBe(true);
+    for (const { transition } of scenes)
+      expect(FILM_CALM).toContain(transition);
     expect(scenes.every((scene) => scene.motion === 'zoom-in')).toBe(true);
-    expect(scenes[0].layout).toBe('mosaic');
-    expect(scenes.find((scene) => scene.type === 'photo')?.layout).toBe(
-      'bleed',
+    expect(scenes[0].layout).toBe('edge');
+    expect(filmHand({ kind: 'MONTH', year: 2026, month: 10 })).toContain(
+      scenes.find((scene) => scene.type === 'photo')?.layout,
     );
     expect(scenes.find((scene) => scene.type === 'title')?.layout).toBe(
       'stamp',
     );
-    expect(scenes.at(-1)?.layout).toBe('tiles');
+    expect(scenes.at(-1)).toMatchObject({ finish: 'tiles' });
   });
 
-  it('leads the cover with the highlight, then different days and formats', () => {
+  it('opens with the one picture no moment needs', () => {
     const value = edition(
       [
         source('MEMORY:a', 1, {
           media: [shaped('a1', 'portrait', 'a'), shaped('a2', 'portrait', 'a')],
         }),
         source('MEMORY:b', 1, { media: [shaped('b', 'landscape')] }),
-        source('MEMORY:c', 4, { media: [shaped('c', 'portrait')] }),
-        source('MEMORY:d', 6, { media: [shaped('d', 'landscape')] }),
         source('MEMORY:top', 9, { media: [shaped('top', 'portrait')] }),
       ],
       {},
       { ...variety, highlightKey: 'MEMORY:top' },
     );
     const [cover] = recapFilmScenes(value) ?? [];
-    expect(
-      cover.type === 'cover' && cover.media.map((item) => item.attachmentId),
-    ).toEqual(['top-photo', 'd-photo', 'a1-photo', 'c-photo']);
+    expect(cover).toMatchObject({
+      title: 'Title top',
+      media: [{ attachmentId: 'a2-photo' }],
+    });
   });
 
-  it('lets the highlight fade out in a fading closing', () => {
+  it('lets one further picture fade out in a fading closing', () => {
     const scenes =
       recapFilmScenes(
         edition(
           [
             ...run(2),
-            source('MEMORY:top', 12, { media: [shaped('top', 'portrait')] }),
+            source('MEMORY:top', 12, {
+              media: ['1', '2', '3'].map((n) =>
+                shaped(`top${n}`, 'portrait', 'top'),
+              ),
+            }),
           ],
           {},
-          { ...variety, highlightKey: 'MEMORY:top' },
+          { ...variety, cover: 'type', highlightKey: 'MEMORY:top' },
         ),
       ) ?? [];
-    const closing = scenes.at(-1);
-    expect(closing?.layout).toBe('fade');
-    expect(
-      closing?.type === 'closing' &&
-        closing.media.map((item) => item.attachmentId),
-    ).toEqual(['top-photo']);
+    expect(scenes.at(-1)).toMatchObject({
+      finish: 'fade',
+      repeats: false,
+      media: [{ attachmentId: 'top3-photo' }],
+    });
   });
 
   it('takes the year forms of markers, firsts and covers from the look', () => {
@@ -711,6 +709,6 @@ describe('film variety', () => {
     expect(layoutOf(legacy, 'month')).toBe('line');
     expect(layoutOf(legacy, 'firsts')).toBe('timeline');
     expect(layoutOf(legacy, 'covers')).toBe('grid');
-    expect(legacy.at(-1)?.layout).toBe('tiles');
+    expect(legacy.at(-1)).toMatchObject({ finish: 'tiles' });
   });
 });

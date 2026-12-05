@@ -189,6 +189,8 @@ class TestRace:
             space = make_space(setup, anna)
             first_invitation = invitations.create(setup, space.id, anna)
             second_invitation = invitations.create(setup, space.id, anna)
+            # Both stay open only for invitations issued before one replaced the other.
+            first_invitation.invitation.revoked_at = None
             ben = make_account(setup, "Ben Wettlauf")
             clara = make_account(setup, "Clara Wettlauf")
             ben_token = sign_in(setup, ben)
@@ -214,15 +216,9 @@ class TestRace:
         with ThreadPoolExecutor(max_workers=2) as pool:
             responses = list(pool.map(accept, attempts))
 
-        assert sorted(response.status_code for response in responses) == [201, 409]
-        rejected = next(response for response in responses if response.status_code == 409)
-        assert rejected.json() == {
-            "type": "conflict",
-            "title": "Conflict",
-            "status": 409,
-            "detail": "This space already has two partners.",
-            "code": "SPACE_FULL",
-        }
+        assert sorted(response.status_code for response in responses) == [201, 422]
+        rejected = next(response for response in responses if response.status_code == 422)
+        assert rejected.json()["code"] == "INVITATION_INVALID"
 
         with maker() as verifier:
             active_memberships = service.active_memberships(verifier, space_id)
@@ -235,7 +231,7 @@ class TestRace:
             assert (
                 sum(invitation.accepted_at is not None for invitation in invitations_for_space) == 1
             )
-            assert sum(invitation.is_open(now()) for invitation in invitations_for_space) == 1
+            assert sum(invitation.is_open(now()) for invitation in invitations_for_space) == 0
 
 
 class TestRevoke:

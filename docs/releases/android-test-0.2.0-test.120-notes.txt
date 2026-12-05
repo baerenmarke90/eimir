@@ -1,0 +1,9 @@
+eimir. Android 0.2.0-test.120
+
+- Sayings: the daily saying collection is reviewed and shorter, with corrected sources for the classics; the small categories now live in "General".
+- Couple questions: "Time for you two", "Who of us?", gentle prompts and picture ping-pong use the reviewed wording and invite your partner by name.
+- Ideas: 82 date ideas are rewritten, each with its own new photo.
+- "What shall we do?": the idea picker now also offers "What fits today?" with three questions and three fitting ideas.
+
+The product changes come from main at bd9ec9d693f71d59a36ffa4fb665bcb8fe48c91e.
+Install over test.119 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 120.

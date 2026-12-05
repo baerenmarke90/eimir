@@ -255,7 +255,7 @@ export function PhotoDraftGallery({
                       onClick={() => onEdit(item.key)}
                     >
                       <EimirIcon name="crop" />
-                      <span aria-hidden="true">{t('photoEdit.edit')}</span>
+                      <span aria-hidden="true">{t('common.edit')}</span>
                     </button>
                   ) : null}
                   {addAction && item.canRemove !== false ? (
@@ -302,7 +302,19 @@ export function PhotoDraftGallery({
                       <EimirIcon
                         name={item.isSensitive ? 'privatsphaere' : 'lock-open'}
                       />
-                      <span>{t('sensitiveMedia.shortLabel')}</span>
+                      {/* Both words share one place, so the control keeps its
+                          size while it toggles; the input carries the name. */}
+                      <span
+                        className="photo-draft-stage-sensitive-label"
+                        aria-hidden="true"
+                      >
+                        <span data-active={item.isSensitive || undefined}>
+                          {t('sensitiveMedia.shortLabelOn')}
+                        </span>
+                        <span data-active={!item.isSensitive || undefined}>
+                          {t('sensitiveMedia.shortLabel')}
+                        </span>
+                      </span>
                     </label>
                   ) : null}
                 </>

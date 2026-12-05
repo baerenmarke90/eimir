@@ -11,7 +11,12 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "site"
-PAGES = (SITE / "index.html", SITE / "en/index.html", SITE / "impressum/index.html")
+PAGES = (
+    SITE / "index.html",
+    SITE / "en/index.html",
+    SITE / "impressum/index.html",
+    SITE / "konto-loeschen/index.html",
+)
 
 sys.path.insert(0, str(ROOT / "tools/site"))
 import build_main_site
@@ -68,10 +73,14 @@ class MainSiteTests(unittest.TestCase):
             self.assertNotIn("<script", text, name)
             self.assertIn("default-src 'none'", text, name)
             self.assertRegex(text, r'<html lang="(de|en)"', name)
-            for target in re.findall(r'(?:href|src)="(https?://[^"]+)"', text):
+            # Pages load nothing from elsewhere; links may only lead to eimir. hosts and the store listing.
+            for target in re.findall(r'src="(https?://[^"]+)"', text):
+                self.fail(f"{name}: external resource {target}")
+            for target in re.findall(r'href="(https?://[^"]+)"', text):
                 self.assertTrue(
-                    target.startswith(("https://app.eimir.de", "https://eimir.de")),
-                    f"{name}: unexpected external reference {target}",
+                    target.startswith(("https://app.eimir.de", "https://eimir.de", "https://demo.eimir.de"))
+                    or target == "https://play.google.com/store/apps/details?id=de.eimir.app",
+                    f"{name}: unexpected external link {target}",
                 )
         css = (SITE / "assets/site.css").read_text()
         self.assertNotIn("http", re.sub(r"/\*.*?\*/", "", css, flags=re.S), "no remote CSS resources")
@@ -94,6 +103,14 @@ class MainSiteTests(unittest.TestCase):
             self.assertIn('href="https://app.eimir.de/legal/privacy"', text)
             self.assertIn('href="https://app.eimir.de/legal/terms"', text)
             self.assertIn('href="https://app.eimir.de"', text)
+
+    def test_account_deletion_is_reachable_without_the_app(self) -> None:
+        page = SITE / "konto-loeschen/index.html"
+        for landing in PAGES[:2]:
+            self.assertIn('href="/konto-loeschen/"', landing.read_text(encoding="utf-8"))
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('href="mailto:kontakt@reiswienudel.de?', html)
+        self.assertIn('href="https://app.eimir.de/more/settings/account"', html)
 
     def test_imprint_is_not_indexed_and_blocks_production_while_unfinished(self) -> None:
         imprint = PAGES[2].read_text(encoding="utf-8")

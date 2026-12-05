@@ -85,7 +85,7 @@ def test_the_birthday_is_the_guaranteed_highlight_and_scores_never_leave_the_ser
     assert len(shown) == 3 and str(party.id) in shown
     assert [order[key] for key in shown] == sorted(order[key] for key in shown)
     assert value["film"]["mood"] in film.MOODS and len(value["film"]["transitions"]) == 2
-    assert set(value["film"]["layouts"]) == set(film.LAYOUTS)
+    assert set(value["film"]["layouts"]) == {*film.LAYOUTS, *film.STAGING, "form"}
     party_view = next(item for item in value["sources"] if item["id"] == str(party.id))
     assert len(party_view["media"]) == 3 and party_view["media"][0]["kind"] == "IMAGE"
     assert "score" not in response.text and "reason" not in response.text.lower()
@@ -318,3 +318,27 @@ def test_a_film_frozen_before_the_variety_catalogue_stays_readable(client, sessi
     assert again["film"]["layouts"] == {"photo": ["bleed"], "duo": ["side"]}
     media = next(entry for entry in again["sources"] if entry["id"] == str(item.id))["media"][0]
     assert media["shape"] is None and media["focusX"] is None
+    # Proportions come live with the attachment, so an older film gets them too.
+    attachment = session.get(Attachment, UUID(media["attachmentId"]))
+    attachment.width, attachment.height = 1200, 900
+    session.flush()
+    later = read(client, context, value).json()
+    media = next(entry for entry in later["sources"] if entry["id"] == str(item.id))["media"][0]
+    assert media["aspectRatio"] == 1.3333 and media["durationSeconds"] is None
+
+
+def test_the_overview_leads_with_the_highlight_and_filters_by_year(client, session, context):  # type: ignore[no-untyped-def]
+    for day in (3, 9, 24):
+        titled(session, context, f"Walk {day}", date(2026, 10, day))
+    context["ben"].birthday = date(1994, 10, 17)
+    party = titled(session, context, "Ronja's birthday", date(2026, 10, 17))
+    picture(session, context, party)
+    value = month(client, session, context)
+
+    def overview(year):  # type: ignore[no-untyped-def]
+        return client.get(context["path"], headers=context["headers"], params={"year": year})
+
+    edition = next(item for item in overview(2026).json()["editions"] if item["id"] == value["id"])
+    assert [source["id"] for source in edition["sources"]] == [str(party.id)]
+    assert overview(2025).json()["editions"] == []
+    assert overview(1899).status_code == 422

@@ -451,6 +451,36 @@ class AccountRecoveryToken(IdMixin, OneTimeTokenMixin, Base):
     )
 
 
+class AccountEmailClaim(IdMixin, Base):
+    """An address somebody entered while joining, not yet confirmed.
+
+    It carries no authority: it does not sign in, recover, reserve the address
+    or count as an administrator address. Several Accounts may note the same
+    one. Only the mailbox owner turns it into an ``AccountEmail``.
+    """
+
+    __tablename__ = "account_email_claims"
+
+    account_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("account_id", name="uq_account_email_claims_account_id"),
+        UniqueConstraint("token_hash", name="uq_account_email_claims_token_hash"),
+        CheckConstraint("email = lower(email)", name="email_is_lowercase"),
+        Index("ix_account_email_claims_email", "email"),
+    )
+
+
 class SignupProof(IdMixin, OneTimeTokenMixin, Base):
     """One-time proof of control over an address that may not have an Account yet.
 

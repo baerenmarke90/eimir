@@ -15,7 +15,9 @@ import {
   useNavigate,
   useSearchParams,
 } from 'react-router-dom';
+import type { ChapterMapEntry } from '../api/generated/models/ChapterMapEntry';
 import type { MemoryMapEntry } from '../api/generated/models/MemoryMapEntry';
+import { useApiRuntime } from '../client/apiRuntimeContext';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import {
   type MemoryMapSession,
@@ -24,11 +26,21 @@ import {
 import type { ObjectUrlSource } from '../client/objectUrlResource';
 import { parseMapPlace } from '../client/photoPlaces';
 import {
+  type ChapterStation,
+  chapterTone,
+  connectionChoice,
+  connectionsShown,
+  rememberConnectionChoice,
+} from '../client/chapterMap';
+import { usePrimaryTabActive } from '../client/primaryTabActive';
+import { usePrimaryTabPrepared } from '../client/primaryTabPrepared';
+import {
   ClientProblemError,
   normalizeClientError,
 } from '../client/problemDetails';
 import { sortByProductLabel } from '../client/productLabelOrder';
-import { memoryDetailPath, proPaywallPath } from '../client/routes';
+import { createReferenceApis } from '../client/referenceFlow';
+import { chapterDetailPath, proPaywallPath } from '../client/routes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import {
   parseStoryFilters,
@@ -36,17 +48,38 @@ import {
 } from '../client/storyProduct';
 import { taskOriginPath, useTaskOrigin } from '../client/taskOrigin';
 import { useDiaryLayout } from '../client/useDiaryLayout';
+import { useChapterMap, useMappedChapters } from '../client/useChapterMap';
 import { useTaskListReturn } from '../client/useTaskListReturn';
 import { useWarmInfiniteQuery } from '../client/useWarmInfiniteQuery';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { AutoLoadMore } from './AutoLoadMore';
+import {
+  ChapterMapBar,
+  ChapterMapChoices,
+  ChapterMapTools,
+  chapterMapFrame,
+  useChapterLocations,
+  useChapterTitle,
+} from './ChapterMapMode';
+import {
+  ChapterMapStations,
+  ChapterStationMoments,
+  chapterMomentPath,
+  stationTitle,
+} from './ChapterMapStations';
 import { EimirIcon } from './EimirIcon';
-import { MemoryMapMemories, MemoryMapPhotoStack } from './MemoryMapMemories';
+import {
+  mapEntryHasPhoto,
+  mapEntryIcon,
+  MemoryMapMemories,
+  MemoryMapPhotoStack,
+} from './MemoryMapMemories';
 import { MemoryPreview } from './MemoryPreview';
 import { useAppLayout } from '../client/wirDesign';
 import { PageHeader } from './PageHeader';
 import type { MapLocation, MapViewport } from './PlaceMapCanvas';
+import { PlacePhotoView } from './PlacePhotoView';
 import { ProblemState } from './ProblemState';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { type StoryView, StoryViewTabs } from './StoryViewTabs';
@@ -54,8 +87,23 @@ import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
 import './MemoryMapPage.css';
 import './MemoryMapAlbum.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 const MapCanvas = lazy(() => import('./PlaceMapCanvas'));
+
+/**
+ * A map that could not start keeps the map's own place and size, with its
+ * notice in the middle: the map's tool buttons sit in the top corner and
+ * never cover it (Compact and Expanded, inline and full screen).
+ */
+function MapUnavailable() {
+  const { t } = useTranslation();
+  return (
+    <div className="memory-map-loading memory-map-unavailable" role="alert">
+      <p>{t('m5s3.map.tileError')}</p>
+    </div>
+  );
+}
 
 export function MemoryMapPage({
   apis,
@@ -100,6 +148,48 @@ export function MemoryMapPage({
   const [params, setParams] = useSearchParams();
   const placeParam = params.get('place');
   const originKey = momentMapOriginKey(location.state, resolveOrigin);
+  const chapterId = params.get('chapter') || null;
+  const stationParam = params.get('station');
+  const active = usePrimaryTabActive();
+  // Only the viewer's own choice moves the camera; arriving on a Chapter
+  // opens on its whole view.
+  const [chapterRequests, setChapterRequests] = useState({
+    journey: false,
+    frame: 0,
+    draw: 0,
+  });
+  useEffect(() => {
+    // Opening the map is the explicit load of its tiles; a map prepared in
+    // the background is not.
+    if (active && sessionViewport) sessionViewport.opened = true;
+    // A later visit opens on the whole view again, without a journey.
+    if (!active)
+      setChapterRequests((value) =>
+        value.journey ? { ...value, journey: false } : value,
+      );
+  }, [active, sessionViewport]);
+  const runtime = useApiRuntime();
+  const mediaApis = useMemo(
+    () =>
+      runtime
+        ? createReferenceApis(runtime.apiBaseUrl, runtime.accessToken)
+        : null,
+    [runtime],
+  );
+  const chapterScope = { apis, spaceId, accountId, apiBaseUrl };
+  const { query: chapterQuery, route: chapterStations } = useChapterMap(
+    chapterScope,
+    chapterId,
+  );
+  const chapterTitle = useChapterTitle(apis, spaceId, chapterId);
+  const [choiceChange, setChoiceChange] = useState(0);
+  const chapterRef = useRef(chapterId);
+  chapterRef.current = chapterId;
+  // A pin tapped again flies there again, also after a tap stopped the flight.
+  const [stationRequest, setStationRequest] = useState(0);
+  const [openStation, setOpenStation] = useState<ChapterStation | null>(null);
+  const stationSheet = useRef<ShortTaskSheetHandle>(null);
+  const stationTrigger = useRef<HTMLElement | null>(null);
   const [revealedPlaceId, setRevealedPlaceId] = useState<string | null>(null);
   const fullscreenScope = JSON.stringify([apiBaseUrl, accountId, spaceId]);
   const [fullscreen, setFullscreen] = useState({
@@ -145,7 +235,8 @@ export function MemoryMapPage({
     (value: MapViewport) => {
       if (viewport.current.scope === fullscreenScope)
         viewport.current.value = value;
-      if (!originKey && sessionViewport) sessionViewport.current = value;
+      if (!originKey && !chapterRef.current && sessionViewport)
+        sessionViewport.current = value;
     },
     [fullscreenScope, originKey, sessionViewport],
   );
@@ -153,8 +244,9 @@ export function MemoryMapPage({
   // panel stays mounted and sees its own last location while hidden, so only
   // a selection made on the map changes it.
   useEffect(() => {
-    if (sessionViewport) sessionViewport.place = placeParam ?? undefined;
-  }, [placeParam, sessionViewport]);
+    if (sessionViewport && !chapterId)
+      sessionViewport.place = placeParam ?? undefined;
+  }, [placeParam, chapterId, sessionViewport]);
   const fullscreenTrigger = useRef<HTMLButtonElement>(null);
   const fullscreenSheet = useRef<ShortTaskSheetHandle>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -170,7 +262,11 @@ export function MemoryMapPage({
         : { scope: fullscreenScope, open: false, placeId: null },
     );
   }, [fullscreenScope]);
-  const scopedPlace = expanded ? fullscreen.placeId : placeParam;
+  const scopedPlace = chapterId
+    ? null
+    : expanded
+      ? fullscreen.placeId
+      : placeParam;
   const focusPoint = useMemo(() => parseMapPlace(scopedPlace), [scopedPlace]);
   const selectedId = focusPoint ? scopedPlace : null;
   const activeMemoryId =
@@ -299,7 +395,7 @@ export function MemoryMapPage({
         };
         grouped.set(id, group);
       }
-      group.memories.set(entry.memoryId, entry);
+      group.memories.set(entry.momentId, entry);
       group.point.count = group.memories.size;
     }
     return sortByProductLabel(
@@ -310,9 +406,16 @@ export function MemoryMapPage({
   }, [query.data, locale]);
   const thumbnail = useCallback(
     (entry?: MemoryMapEntry) =>
-      entry?.previewAttachmentId && loadMemoryImage ? (
+      entry?.photo ? (
+        <PlacePhotoView
+          photo={entry.photo}
+          spaceId={spaceId}
+          mediaApis={mediaApis}
+          fallback={<EimirIcon name={mapEntryIcon(entry)} />}
+        />
+      ) : entry?.previewAttachmentId && loadMemoryImage ? (
         <MemoryPreview
-          memoryId={entry.memoryId}
+          memoryId={entry.momentId}
           attachmentId={entry.previewAttachmentId}
           isSensitive={entry.previewIsSensitive}
           hasThumbnail={entry.previewHasThumbnail}
@@ -322,9 +425,9 @@ export function MemoryMapPage({
           fallback={<EimirIcon name="erinnerungen" />}
         />
       ) : (
-        <EimirIcon name="erinnerungen" />
+        <EimirIcon name={mapEntryIcon(entry)} />
       ),
-    [loadMemoryImage, apiBaseUrl, accountId, spaceId],
+    [loadMemoryImage, apiBaseUrl, accountId, spaceId, mediaApis],
   );
   const selected = useMemo(
     () => locations.find(({ point }) => point.id === selectedId),
@@ -337,7 +440,7 @@ export function MemoryMapPage({
   const currentMemoryId =
     activeMemoryId && selected?.memories.has(activeMemoryId)
       ? activeMemoryId
-      : selectedItems[0]?.memoryId;
+      : selectedItems[0]?.momentId;
   const visibleLocations = useMemo(
     () => (selected ? [selected] : selectedId ? [] : locations),
     [locations, selected, selectedId],
@@ -391,6 +494,143 @@ export function MemoryMapPage({
     query.error,
     query.fetchNextPage,
   ]);
+  const tone = chapterId ? chapterTone(chapterId) : undefined;
+  const station =
+    chapterStations?.stations.find(({ id }) => id === stationParam) ?? null;
+  const stationFocus = useMemo(
+    () =>
+      station
+        ? {
+            latitude: station.latitude,
+            longitude: station.longitude,
+            inFrame: true,
+            request: stationRequest,
+          }
+        : undefined,
+    [station, stationRequest],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A remembered choice is read again after it changed.
+  const connections = useMemo(
+    () =>
+      Boolean(
+        chapterId &&
+          chapterStations &&
+          connectionsShown(
+            chapterStations,
+            connectionChoice(accountId, chapterId),
+          ),
+      ),
+    [chapterId, chapterStations, accountId, choiceChange],
+  );
+  const frame = useMemo(
+    () =>
+      chapterId && chapterStations?.stations.length
+        ? chapterMapFrame(chapterId, chapterStations, chapterRequests.frame)
+        : undefined,
+    [chapterId, chapterStations, chapterRequests.frame],
+  );
+  const mapRoute = useMemo(
+    () =>
+      connections && tone && chapterStations
+        ? {
+            points: chapterStations.visits.map(
+              (index) => chapterStations.stations[index],
+            ),
+            tone,
+            drawKey: `${chapterId}:${chapterRequests.draw}`,
+          }
+        : undefined,
+    [connections, tone, chapterId, chapterStations, chapterRequests.draw],
+  );
+  const chapterLocations = useChapterLocations({
+    route: chapterId ? chapterStations : null,
+    tone,
+    stationId: station?.id ?? null,
+    others: visiblePoints,
+    spaceId,
+    mediaApis,
+  });
+  const selectStation = useCallback(
+    (id: string | null) => {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (id) next.set('station', id);
+          else next.delete('station');
+          return next;
+        },
+        { replace: true, state: location.state },
+      );
+    },
+    [setParams, location.state],
+  );
+  const selectPin = useCallback(
+    (id: string) => {
+      setStationRequest((value) => value + 1);
+      selectStation(id);
+    },
+    [selectStation],
+  );
+  function chooseChapter(id: string | null) {
+    setChapterRequests((value) => ({ ...value, journey: true }));
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('station');
+        next.delete('place');
+        if (id) next.set('chapter', id);
+        else next.delete('chapter');
+        return next;
+      },
+      // All moments and a chosen Chapter are views of the same map; what the
+      // map was opened from stays the way back only for its own Chapter.
+      { replace: true },
+    );
+  }
+  function showWholeChapter() {
+    setChapterRequests(({ frame: request, draw }) => ({
+      journey: true,
+      frame: request + 1,
+      draw,
+    }));
+    selectStation(null);
+  }
+  function toggleConnections() {
+    if (!chapterId) return;
+    rememberConnectionChoice(accountId, chapterId, !connections);
+    setChoiceChange((value) => value + 1);
+    if (!connections)
+      setChapterRequests((value) => ({ ...value, draw: value.draw + 1 }));
+  }
+  function openChapterMoment(
+    event: MouseEvent<HTMLAnchorElement>,
+    entry: ChapterMapEntry,
+  ) {
+    if (
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    const id = `${entry.latitude}:${entry.longitude}`;
+    const open = () => {
+      const taskOriginKey = captureOriginRef.current({
+        selectedKey: `chapter-map:${id}`,
+      });
+      void navigate(chapterMomentPath(entry), { state: { taskOriginKey } });
+    };
+    // Back returns to this station, also when its card was not centred.
+    if (stationParam !== id) selectStation(id);
+    if (openStation)
+      stationSheet.current?.closeForNavigation(() => {
+        setOpenStation(null);
+        open();
+      });
+    else window.queueMicrotask(open);
+  }
   const dateFormats = useMemo(
     () => ({
       full: new Intl.DateTimeFormat(locale, {
@@ -408,9 +648,28 @@ export function MemoryMapPage({
     }),
     [locale],
   );
-  const gated =
-    query.error instanceof ClientProblemError &&
-    query.error.code === 'PREMIUM_ENTITLEMENT_REQUIRED';
+  const mappedChapters = useMappedChapters(
+    chapterScope,
+    filtersOpen && Boolean(query.data),
+  );
+  const gated = [query.error, chapterId ? chapterQuery.error : null].some(
+    (error) =>
+      error instanceof ClientProblemError &&
+      error.code === 'PREMIUM_ENTITLEMENT_REQUIRED',
+  );
+  // A preparation before the first visit (#2063) is done once the map has
+  // drawn its opening view, or at once when there is no map to draw.
+  const prepared = usePrimaryTabPrepared();
+  const nothingToDraw =
+    Boolean(query.error) ||
+    (!query.isPending &&
+      locations.length === 0 &&
+      !query.hasNextPage &&
+      !focusPoint &&
+      !chapterId);
+  useEffect(() => {
+    if (nothingToDraw) prepared();
+  }, [nothingToDraw, prepared]);
   function openMemory(
     event: MouseEvent<HTMLAnchorElement>,
     entry: MemoryMapEntry,
@@ -424,19 +683,19 @@ export function MemoryMapPage({
     )
       return;
     event.preventDefault();
-    selectMemory(entry.memoryId);
+    selectMemory(entry.momentId);
     const context = {
       placeId: selectedId,
-      memoryId: entry.memoryId,
+      memoryId: entry.momentId,
       viewport: viewport.current.value,
       fullscreen: expanded,
     };
     const open = () => {
       const taskOriginKey = captureOriginRef.current({
-        selectedKey: `map-memory:${entry.memoryId}`,
+        selectedKey: `map-memory:${entry.momentId}`,
         memoryMap: context,
       });
-      void navigate(memoryDetailPath(entry.memoryId), {
+      void navigate(chapterMomentPath(entry), {
         state: { taskOriginKey },
       });
     };
@@ -462,6 +721,20 @@ export function MemoryMapPage({
       reveal={revealedPlaceId === selected.point.id}
     />
   ) : null;
+  const chapterMode = chapterId !== null && !gated && !query.error;
+  // Only while the map is shown: a kept panel must not change another page.
+  useLayoutEffect(() => {
+    if (!chapterMode || !active) return;
+    const root = document.documentElement;
+    root.dataset.chapterMap = '';
+    return () => {
+      delete root.dataset.chapterMap;
+    };
+  }, [chapterMode, active]);
+  const chapterMissing =
+    (chapterQuery.error instanceof ClientProblemError &&
+      chapterQuery.error.status === 404) ||
+    chapterStations?.stations.length === 0;
   function setView(view: StoryView) {
     if (view === 'map') return;
     const search = storyFiltersToSearch(parseStoryFilters(params));
@@ -471,30 +744,40 @@ export function MemoryMapPage({
     });
   }
   return (
-    <div className="page memory-map-page">
-      <PageHeader
-        variant="root"
-        className="content-overview-heading"
-        title={t(
-          layout === 'rooms'
-            ? 'wirDesign.homeRooms.remember'
-            : layout === 'chapters'
-              ? 'wirDesign.rhythm.history'
-              : 'story.timelineTitle',
-        )}
-        before={
-          originKey ? (
-            <TaskBackButton
-              onClick={() => requestReturn(originKey, '/story')}
-            />
-          ) : undefined
-        }
-      />
-      <StoryViewTabs activeView="map" onSelect={setView} />
+    <div
+      className="page memory-map-page"
+      data-chapter={chapterMode || undefined}
+      data-chapter-tone={chapterMode ? tone : undefined}
+    >
+      {chapterMode ? null : (
+        <PageHeader
+          variant="root"
+          className="content-overview-heading"
+          title={t(
+            layout === 'rooms'
+              ? 'wirDesign.homeRooms.remember'
+              : layout === 'chapters'
+                ? 'wirDesign.rhythm.history'
+                : 'story.timelineTitle',
+          )}
+          before={
+            originKey ? (
+              <TaskBackButton
+                onClick={() => requestReturn(originKey, '/story')}
+              />
+            ) : undefined
+          }
+        />
+      )}
+      {chapterMode ? null : (
+        <StoryViewTabs activeView="map" onSelect={setView} />
+      )}
+      <FirstVisitTipSlot tip="memoryMap" eligible={!chapterMode} />
       <div
         id="momente-panel-map"
-        role="tabpanel"
-        aria-labelledby="momente-tab-map"
+        {...(chapterMode
+          ? {}
+          : { role: 'tabpanel', 'aria-labelledby': 'momente-tab-map' })}
       >
         {gated ? (
           <UiState
@@ -517,7 +800,10 @@ export function MemoryMapPage({
           />
         ) : query.isPending ? (
           <UiState kind="loading" title={t('states.loading.title')} />
-        ) : locations.length === 0 && !query.hasNextPage && !focusPoint ? (
+        ) : locations.length === 0 &&
+          !query.hasNextPage &&
+          !focusPoint &&
+          !chapterId ? (
           <UiState
             kind="empty"
             title={t('memoryMap.emptyTitle')}
@@ -525,12 +811,22 @@ export function MemoryMapPage({
           />
         ) : (
           <>
-            {locations.length || focusPoint ? (
+            {locations.length || focusPoint || chapterId ? (
               <div
                 className="memory-map-surface"
                 data-diary-layout={diaryLayout}
                 data-map-moving={mapMoving || undefined}
               >
+                {chapterMode ? (
+                  <ChapterMapBar
+                    title={chapterTitle.title}
+                    onBack={() =>
+                      originKey
+                        ? requestReturn(originKey, chapterDetailPath(chapterId))
+                        : chooseChapter(null)
+                    }
+                  />
+                ) : null}
                 <div className="memory-map-tools">
                   <button
                     ref={filterTrigger}
@@ -545,20 +841,29 @@ export function MemoryMapPage({
                     <EimirIcon name="filter" />
                     {selectedId ? <span aria-hidden="true">1</span> : null}
                   </button>
-                  <button
-                    ref={fullscreenTrigger}
-                    type="button"
-                    className="secondary memory-map-expand"
-                    aria-label={t('memoryMap.fullscreen')}
-                    title={t('memoryMap.fullscreen')}
-                    onClick={() => setExpanded(true)}
-                  >
-                    <EimirIcon name="expand" />
-                  </button>
+                  {chapterMode ? (
+                    <ChapterMapTools
+                      connectable={Boolean(chapterStations?.connectable)}
+                      connections={connections}
+                      onConnections={toggleConnections}
+                      onShowAll={showWholeChapter}
+                    />
+                  ) : (
+                    <button
+                      ref={fullscreenTrigger}
+                      type="button"
+                      className="secondary memory-map-expand"
+                      aria-label={t('memoryMap.fullscreen')}
+                      title={t('memoryMap.fullscreen')}
+                      onClick={() => setExpanded(true)}
+                    >
+                      <EimirIcon name="expand" />
+                    </button>
+                  )}
                 </div>
                 <AppErrorBoundary
                   resetKey={`${spaceId}:${accountId}`}
-                  fallback={<p role="alert">{t('m5s3.map.tileError')}</p>}
+                  fallback={<MapUnavailable />}
                 >
                   <Suspense
                     fallback={
@@ -576,18 +881,85 @@ export function MemoryMapPage({
                       <MapCanvas
                         key={`${fullscreenScope}:inline`}
                         revealWhenComplete
+                        onComplete={prepared}
                         initialViewport={viewport.current.value}
                         onViewportChange={rememberViewport}
                         onUserMotionChange={setMapMoving}
-                        locations={visiblePoints}
-                        focus={focusPoint}
+                        locations={chapterId ? chapterLocations : visiblePoints}
+                        focus={chapterId ? stationFocus : focusPoint}
                         value={selectedId && !selected ? focusPoint : undefined}
-                        onLocationSelect={selectPlace}
+                        onLocationSelect={chapterId ? selectPin : selectPlace}
+                        frame={frame}
+                        frameJourney={chapterRequests.journey}
+                        route={mapRoute}
                       />
                     )}
                   </Suspense>
                 </AppErrorBoundary>
                 {!expanded ? memoryStrip : null}
+                {chapterMode && chapterStations?.stations.length ? (
+                  <ChapterMapStations
+                    key={chapterId}
+                    route={chapterStations}
+                    title={chapterTitle.title ?? ''}
+                    activeId={station?.id ?? null}
+                    spaceId={spaceId}
+                    mediaApis={mediaApis}
+                    onSelect={selectStation}
+                    onOpen={openChapterMoment}
+                    onOpenList={(chosen) => {
+                      stationTrigger.current =
+                        document.activeElement as HTMLElement | null;
+                      if (stationParam !== chosen.id) selectStation(chosen.id);
+                      setOpenStation(chosen);
+                    }}
+                  />
+                ) : null}
+                {chapterMode && chapterMissing ? (
+                  <div className="chapter-map-notice">
+                    <UiState
+                      kind="empty"
+                      title={t('memoryMap.chapterEmptyTitle')}
+                      body={t('memoryMap.chapterEmptyBody')}
+                      action={
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => chooseChapter(null)}
+                        >
+                          {t('memoryMap.allMoments')}
+                        </button>
+                      }
+                    />
+                  </div>
+                ) : chapterMode && chapterQuery.error ? (
+                  <div className="chapter-map-notice">
+                    <ProblemState
+                      error={chapterQuery.error}
+                      onRetry={() => void chapterQuery.refetch()}
+                    />
+                  </div>
+                ) : null}
+                <ShortTaskSheet
+                  ref={stationSheet}
+                  open={openStation !== null}
+                  title={
+                    openStation
+                      ? stationTitle(openStation, false, t)
+                      : t('memoryMap.title')
+                  }
+                  onClose={() => setOpenStation(null)}
+                  restoreFocusRef={stationTrigger}
+                >
+                  {openStation ? (
+                    <ChapterStationMoments
+                      station={openStation}
+                      spaceId={spaceId}
+                      mediaApis={mediaApis}
+                      onOpen={openChapterMoment}
+                    />
+                  ) : null}
+                </ShortTaskSheet>
                 <ShortTaskSheet
                   ref={fullscreenSheet}
                   open={expanded}
@@ -622,14 +994,13 @@ export function MemoryMapPage({
                     ) : null}
                     <AppErrorBoundary
                       resetKey={`${spaceId}:${accountId}:fullscreen`}
-                      fallback={<p role="alert">{t('m5s3.map.tileError')}</p>}
+                      fallback={<MapUnavailable />}
                     >
                       <Suspense
                         fallback={
-                          <UiState
-                            kind="loading"
-                            title={t('states.loading.title')}
-                          />
+                          <div className="memory-map-loading" role="status">
+                            {t('states.loading.title')}
+                          </div>
                         }
                       >
                         {expanded ? (
@@ -660,35 +1031,56 @@ export function MemoryMapPage({
                     expanded ? fullscreenFilterTrigger : filterTrigger
                   }
                 >
-                  <fieldset className="memory-map-filter-choices">
-                    <legend>{t('memoryMap.places')}</legend>
-                    <label>
-                      <input
-                        type="radio"
-                        name="map-place-filter"
-                        checked={!selectedId}
-                        onChange={() =>
-                          filterSheet.current?.closeForNavigation(resetPlace)
-                        }
-                      />
-                      {t('memoryMap.allPlaces')}
-                    </label>
-                    {locations.map(({ point }) => (
-                      <label key={point.id}>
+                  <ChapterMapChoices
+                    chapters={mappedChapters.data ?? []}
+                    chapterId={chapterId}
+                    spaceId={spaceId}
+                    mediaApis={mediaApis}
+                    onChoose={(id) =>
+                      filterSheet.current?.closeForNavigation(() => {
+                        setFiltersOpen(false);
+                        if (id === chapterId) return;
+                        // A Chapter already fills the page; full screen ends.
+                        if (expanded)
+                          fullscreenSheet.current?.closeForNavigation(() => {
+                            setExpanded(false);
+                            chooseChapter(id);
+                          });
+                        else chooseChapter(id);
+                      })
+                    }
+                  />
+                  {chapterMode ? null : (
+                    <fieldset className="memory-map-filter-choices">
+                      <legend>{t('memoryMap.places')}</legend>
+                      <label>
                         <input
                           type="radio"
                           name="map-place-filter"
-                          checked={selectedId === point.id}
+                          checked={!selectedId}
                           onChange={() =>
-                            filterSheet.current?.closeForNavigation(() =>
-                              selectPlace(point.id),
-                            )
+                            filterSheet.current?.closeForNavigation(resetPlace)
                           }
                         />
-                        <span>{point.label}</span>
+                        {t('memoryMap.allPlaces')}
                       </label>
-                    ))}
-                  </fieldset>
+                      {locations.map(({ point }) => (
+                        <label key={point.id}>
+                          <input
+                            type="radio"
+                            name="map-place-filter"
+                            checked={selectedId === point.id}
+                            onChange={() =>
+                              filterSheet.current?.closeForNavigation(() =>
+                                selectPlace(point.id),
+                              )
+                            }
+                          />
+                          <span>{point.label}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
                   {query.hasNextPage ? (
                     <AutoLoadMore
                       query={query}
@@ -714,7 +1106,7 @@ export function MemoryMapPage({
                 )}
               </AutoLoadMore>
             ) : null}
-            {!selected ? (
+            {!selected && !chapterMode ? (
               <ul
                 className="memory-map-places"
                 data-diary-layout={diaryLayout}
@@ -733,9 +1125,8 @@ export function MemoryMapPage({
                     >
                       <span className="memory-map-thumbnail" aria-hidden="true">
                         {thumbnail(
-                          [...memories.values()].find(
-                            (entry) => entry.previewAttachmentId,
-                          ),
+                          [...memories.values()].find(mapEntryHasPhoto) ??
+                            memories.values().next().value,
                         )}
                       </span>
                       <span className="memory-map-place-copy">

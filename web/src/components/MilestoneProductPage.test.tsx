@@ -1,26 +1,19 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  MemoryRouter,
-  Route,
-  Routes,
-  useLocation,
-  useNavigate,
-} from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MilestoneDetail } from '../api/generated/models/MilestoneDetail';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import type { ReferenceApis } from '../client/referenceFlow';
-import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
-import navigation from '../i18n/locales/navigation';
+import { TaskOriginProvider } from '../client/taskOrigin';
 import storyProducts from '../i18n/locales/storyProducts';
-import taskBoundary from '../i18n/locales/taskBoundary';
 import { AppShell } from './AppShell';
 import { MilestoneProductPage } from './MilestoneProductPage';
+import germanUi from '../i18n/locales/de';
 
-const backToStoryName = taskBoundary.back;
+const backToStoryName = germanUi.common.back;
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -126,167 +119,6 @@ function renderDetail(taskOriginKey?: unknown) {
   );
 }
 
-function renderCreate() {
-  const createMilestone = vi.fn().mockResolvedValue({ id: 'milestone-new' });
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/story/milestones/new']}>
-        <Routes>
-          <Route
-            path="/story/milestones/new"
-            element={
-              <MilestoneProductPage
-                mode="create"
-                apis={
-                  {
-                    milestones: { createMilestone },
-                  } as unknown as ReferenceApis
-                }
-                spaceId="space-1"
-                currentAccountId="account-1"
-              />
-            }
-          />
-          <Route
-            path="/story/milestones/:milestoneId"
-            element={<p>Milestone result</p>}
-          />
-          <Route path="/story" element={<p>Story fallback</p>} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-  return createMilestone;
-}
-
-describe('Milestone create request identity', () => {
-  it('sends an idempotency key with the submitted snapshot', async () => {
-    const createMilestone = renderCreate();
-    const user = userEvent.setup();
-    await user.type(
-      screen.getByLabelText(storyProducts.milestoneProduct.titleLabel),
-      'Our first home',
-    );
-    await user.click(
-      screen.getByRole('button', {
-        name: storyProducts.milestoneProduct.save,
-      }),
-    );
-
-    expect(createMilestone).toHaveBeenCalledWith({
-      spaceId: 'space-1',
-      idempotencyKey: expect.any(String),
-      milestoneCreate: {
-        title: 'Our first home',
-        body: undefined,
-        happenedOn: expect.any(Date),
-      },
-    });
-  });
-});
-
-function ReturnFromResult() {
-  const location = useLocation();
-  const { requestReturn, resolveOrigin } = useTaskOrigin();
-  const originKey = (location.state as { taskOriginKey?: unknown } | null)
-    ?.taskOriginKey;
-  return (
-    <button type="button" onClick={() => requestReturn(originKey)}>
-      {resolveOrigin(originKey) ? 'Return to origin' : 'Origin missing'}
-    </button>
-  );
-}
-
-/** Stands in for any page-level add action that opens a create task. */
-function StartCreate({ to }: { to: string }) {
-  const { captureOrigin } = useTaskOrigin();
-  const navigate = useNavigate();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        const taskOriginKey = captureOrigin();
-        void navigate(to, { state: { taskOriginKey } });
-      }}
-    >
-      Start create
-    </button>
-  );
-}
-
-describe('Create Milestone continuity (#509)', () => {
-  it('returns from a confirmed result to its originating context', async () => {
-    const createMilestone = vi.fn().mockResolvedValue({ id: 'milestone-new' });
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/today']}>
-          <TaskOriginProvider accountId="account-1" spaceId="space-1">
-            <StartCreate to="/story/milestones/new" />
-            <Routes>
-              <Route path="/today" element={<p>Today origin</p>} />
-              <Route
-                path="/story/milestones/new"
-                element={
-                  <MilestoneProductPage
-                    mode="create"
-                    apis={
-                      {
-                        milestones: { createMilestone },
-                      } as unknown as ReferenceApis
-                    }
-                    spaceId="space-1"
-                    currentAccountId="account-1"
-                  />
-                }
-              />
-              <Route
-                path="/story/milestones/:milestoneId"
-                element={<ReturnFromResult />}
-              />
-              <Route path="/story" element={<p>Story fallback</p>} />
-            </Routes>
-          </TaskOriginProvider>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Start create' }));
-    expect(document.activeElement).not.toBe(
-      screen.getByLabelText(storyProducts.milestoneProduct.titleLabel),
-    );
-    await user.type(
-      screen.getByLabelText(storyProducts.milestoneProduct.titleLabel),
-      'Our first home',
-    );
-    await user.click(
-      screen.getByRole('button', { name: storyProducts.milestoneProduct.save }),
-    );
-    await waitFor(() => expect(createMilestone).toHaveBeenCalledTimes(1));
-    await user.click(
-      await screen.findByRole('button', { name: 'Return to origin' }),
-    );
-    expect(await screen.findByText('Today origin')).toBeTruthy();
-  });
-
-  it('falls back to Story for direct create entry', async () => {
-    renderCreate();
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: backToStoryName }));
-    expect(await screen.findByText('Story fallback')).toBeTruthy();
-  });
-});
-
 describe('MilestoneProductPage Back restores origin (#966)', () => {
   it('falls back to the generic Story link when opened without a task origin', async () => {
     renderDetail();
@@ -316,8 +148,12 @@ describe('Milestone detail header', () => {
       trigger,
     );
     // No separate Edit control outside the menu.
-    expect(screen.queryByRole('link', { name: copy.edit })).toBeNull();
-    expect(screen.queryByRole('button', { name: copy.edit })).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: germanUi.common.edit }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: germanUi.common.edit }),
+    ).toBeNull();
     expect(
       screen.getByRole('heading', {
         level: 1,
@@ -333,8 +169,8 @@ describe('Milestone detail header', () => {
     await user.click(await screen.findByRole('button', { name: copy.menu }));
     const rows = [...document.querySelectorAll('.item-menu-option')];
     expect(rows.map((row) => row.textContent)).toEqual([
-      copy.edit,
-      copy.delete,
+      germanUi.common.edit,
+      germanUi.common.delete,
     ]);
     expect(rows[1]?.getAttribute('data-danger')).toBe('true');
     await user.click(rows[0] as HTMLElement);

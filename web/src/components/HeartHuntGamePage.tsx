@@ -29,6 +29,13 @@ import {
   flightPlan,
   framePoint,
   placeKey,
+  TRAIL_VIEW_HEIGHT,
+  TRAIL_VIEW_WIDTH,
+  easingTimeFor,
+  trailDrawMs,
+  trailPath,
+  trailPoint,
+  trailReach,
   warmthKey,
 } from '../client/heartHunt';
 import { liveGameQueryOptions } from '../client/liveGameSync';
@@ -67,7 +74,10 @@ import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
 import './HeartHuntGamePage.css';
 import '../motion/game-scenes.css';
-import { prefersReducedMotion } from '../motion/reducedMotion';
+import {
+  prefersReducedMotion,
+  useReducedMotion,
+} from '../motion/reducedMotion';
 import { run } from '../motion/run';
 import { durationMs, easing } from '../motion/tokens';
 
@@ -304,23 +314,104 @@ function FrameOverlayHeart({
   point,
   person,
   pop,
+  trailEndMs,
 }: {
   point: FramePoint;
   person: PersonRole;
   pop?: boolean;
+  /**
+   * The heart appears once the search trail has reached it, then beats a few
+   * times and rests (#2485).
+   */
+  trailEndMs?: number;
 }) {
+  const trailEnd = trailEndMs !== undefined;
+  const beatDelay = (trailEndMs ?? 0) + durationMs('gesture-moment');
   return (
     <svg
-      className={`heart-hunt-heart person-role-${person}${pop ? ' is-found' : ''}`}
-      style={{
-        left: `${(point.x / FRAME_SCALE) * 100}%`,
-        top: `${(point.y / FRAME_SCALE) * 100}%`,
-      }}
+      className={`heart-hunt-heart person-role-${person}${pop && !trailEnd ? ' is-found' : ''}${trailEnd ? ' is-trail-end' : ''}`}
+      style={
+        {
+          // Kept clear of the frame edges so the heart is never clipped.
+          left: `clamp(var(--heart-hunt-heart-edge), ${(point.x / FRAME_SCALE) * 100}%, calc(100% - var(--heart-hunt-heart-edge)))`,
+          top: `clamp(var(--heart-hunt-heart-edge), ${(point.y / FRAME_SCALE) * 100}%, calc(100% - var(--heart-hunt-heart-edge)))`,
+          ...(trailEnd
+            ? {
+                '--heart-hunt-trail-delay': `${trailEndMs}ms`,
+                '--heart-hunt-beat-delay': `${beatDelay}ms`,
+              }
+            : null),
+        } as CSSProperties
+      }
       viewBox="0 0 24 24"
       aria-hidden="true"
       focusable="false"
     >
       <path d="M12 21s-8.5-5-8.5-11A4.6 4.6 0 0 1 12 7.5 4.6 4.6 0 0 1 20.5 10c0 6-8.5 11-8.5 11Z" />
+    </svg>
+  );
+}
+
+/**
+ * The search as one line drawn through the taps in order (#2485), in the
+ * colour of the person who searched: the partner for the hider, oneself for
+ * the seeker. The line is drawn once, eased, from the first tap to the heart;
+ * each soft tap point appears only when the line reaches it, so a frame never
+ * shows where the line goes next. The heart pops in and beats when the line
+ * arrives, and once it rests the line fades out, leaving photo and heart. With
+ * reduced motion the whole line is there at once and stays. The frame names the
+ * trail and the card says it in words, so the drawing is decoration.
+ */
+function SearchTrail({
+  taps,
+  end,
+  drawMs,
+  searcher,
+}: {
+  taps: readonly FramePoint[];
+  /** The found heart, where the line ends. */
+  end: FramePoint | null;
+  drawMs: number;
+  searcher: PersonRole;
+}) {
+  const points = taps.map(trailPoint);
+  const line = end ? [...points, trailPoint(end)] : points;
+  const path = trailPath(line);
+  const reach = trailReach(line);
+  const travel = easing('travel');
+  // The line holds while the heart pops and beats, then fades out.
+  const fadeDelay = drawMs > 0 ? drawMs + durationMs('gesture-sequence') : 0;
+  return (
+    <svg
+      className={`heart-hunt-trail person-role-${searcher}`}
+      viewBox={`0 0 ${TRAIL_VIEW_WIDTH} ${TRAIL_VIEW_HEIGHT}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+      style={
+        {
+          '--heart-hunt-trail-draw': `${drawMs}ms`,
+          '--heart-hunt-trail-fade-delay': `${fadeDelay}ms`,
+        } as CSSProperties
+      }
+    >
+      {points.map((point, index) => (
+        <circle
+          // biome-ignore lint/suspicious/noArrayIndexKey: Taps are an append-only, never reordered list; the index is their identity.
+          key={index}
+          className="heart-hunt-trail-point"
+          cx={point.x}
+          cy={point.y}
+          r={11}
+          style={
+            {
+              '--heart-hunt-trail-delay': `${Math.round(drawMs * easingTimeFor(reach[index], travel))}ms`,
+            } as CSSProperties
+          }
+        />
+      ))}
+      <path className="heart-hunt-trail-halo" d={path} pathLength={1} />
+      <path className="heart-hunt-trail-line" d={path} pathLength={1} />
     </svg>
   );
 }
@@ -650,6 +741,20 @@ function FoundPanel({
   };
   const hider = round.role === 'HIDER';
   const hiderRole: PersonRole = hider ? 'own' : 'partner';
+  // After the find both partners see the search trail; the server sends it
+  // only while the photo exists (#2485).
+  const trail = round.state === 'FOUND' && round.attachmentId ? round.taps : [];
+  const searcherRole: PersonRole = hider ? 'partner' : 'own';
+  const [replay, setReplay] = useState(0);
+  const animated = !useReducedMotion();
+  // With reduced motion the line appears only on request, complete and still.
+  const showTrail = trail.length > 0 && (animated || replay > 0);
+  const drawMs = trailDrawMs(
+    trail.length,
+    durationMs('sequence-beat'),
+    durationMs('connection-draw'),
+    durationMs('trail-draw-max'),
+  );
   const place = round.heart
     ? t(`games.heartHunt.places.${placeKey(round.heart)}`)
     : '';
@@ -663,12 +768,47 @@ function FoundPanel({
       aria-labelledby="heart-hunt-found-title"
     >
       <div ref={wrapper}>
-        <PhotoFrame url={url} label={t('games.heartHunt.found.photoLabel')}>
+        <PhotoFrame
+          url={url}
+          label={
+            trail.length
+              ? hider
+                ? t('games.heartHunt.trail.photoLabel', {
+                    name: people.partner.displayName,
+                  })
+                : t('games.heartHunt.trail.photoLabelOwn')
+              : t('games.heartHunt.found.photoLabel')
+          }
+        >
+          {showTrail ? (
+            <SearchTrail
+              key={`trail-${replay}`}
+              taps={trail}
+              end={round.heart ?? null}
+              drawMs={drawMs}
+              searcher={searcherRole}
+            />
+          ) : null}
           {round.heart ? (
-            <FrameOverlayHeart point={round.heart} person={hiderRole} pop />
+            <FrameOverlayHeart
+              key={`heart-${replay}`}
+              point={round.heart}
+              person={hiderRole}
+              pop
+              trailEndMs={showTrail ? drawMs : undefined}
+            />
           ) : null}
         </PhotoFrame>
       </div>
+      {trail.length ? (
+        <button
+          type="button"
+          className="heart-hunt-replay"
+          onClick={() => setReplay((count) => count + 1)}
+        >
+          {t('games.heartHunt.trail.replay')}
+        </button>
+      ) : null}
       <div className="heart-hunt-card">
         <h2 id="heart-hunt-found-title">{t('games.heartHunt.found.title')}</h2>
         <p>
@@ -682,6 +822,21 @@ function FoundPanel({
                 place,
               })}
         </p>
+        {trail.length ? (
+          <p className="heart-hunt-trail-summary">
+            {hider
+              ? t('games.heartHunt.trail.summary', {
+                  name: people.partner.displayName,
+                  count: round.tapCount,
+                })
+              : t('games.heartHunt.trail.summaryOwn', {
+                  count: round.tapCount,
+                })}
+            {round.tapCount > trail.length
+              ? ` ${t('games.heartHunt.trail.partial', { count: trail.length - 1 })}`
+              : null}
+          </p>
+        ) : null}
         <p className="heart-hunt-quiet">
           {round.kept
             ? t('games.heartHunt.found.keptNote')
@@ -733,7 +888,7 @@ function FoundPanel({
               disabled={keeping || !url}
             >
               {keeping
-                ? t('games.heartHunt.found.keeping')
+                ? t('common.saving')
                 : t('games.heartHunt.found.keepConfirm')}
             </button>
           </form>
@@ -1209,7 +1364,6 @@ export function HeartHuntGamePage({
         eyebrow={t('games.entries.heartHunt.role')}
         title={t('games.entries.heartHunt.title')}
         description={t('games.heartHunt.intro')}
-        className="heart-hunt-heading"
       />
       {peopleQuery.isPending || stateQuery.isPending ? (
         <UiState

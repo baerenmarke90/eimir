@@ -1,7 +1,7 @@
 const relationshipComponents = {
   partnerAvatarConnected: '{{user}} und {{partner}}',
   partnerAvatarWaiting: '{{user}} (Wartet auf Partner)',
-  partnerAvatarInvite: 'Partner einladen',
+  partnerAvatarInvite: 'Lieblingsmenschen einladen',
 
   couplePresenceActive: 'Gerade hier',
   couplePresenceRecent: 'Vor Kurzem hier',
@@ -16,13 +16,9 @@ const relationshipComponents = {
   partnerQuickActions: {
     trigger: 'Aktionen für {{partner}} öffnen',
     title: 'Für {{partner}}',
-    intro: 'Kleine Gesten direkt an deinen Partner.',
     thinking: 'Ich denke an dich',
-    thinkingHint: 'Ein kurzer lieber Gruß.',
     kiss: 'Kuss schicken',
-    kissHint: 'Eine kleine liebevolle Geste.',
     checkIn: 'Wie geht’s dir?',
-    checkInHint: 'Ein sanfter Check-in – ohne Vibe oder Status offenzulegen.',
     pro: 'Pro',
     premiumHint: 'Mit eimir. Pro verfügbar.',
     premiumAction: 'eimir. Pro ansehen',
@@ -31,12 +27,12 @@ const relationshipComponents = {
     retryPremium: 'Erneut prüfen',
     sendingThinking: 'Dein Gruß wird gesendet …',
     sendingKiss: 'Dein Kuss wird gesendet …',
-    sendingCheckIn: 'Dein Check-in wird gesendet …',
+    sendingCheckIn: 'Deine Frage wird gesendet …',
     offline:
       'Keine Verbindung. Bitte versuche es noch einmal. Wir senden später nicht automatisch.',
     sentThinking: 'Dein Gruß ist unterwegs.',
     sentKiss: 'Dein Kuss ist unterwegs.',
-    sentCheckIn: 'Dein Check-in ist unterwegs.',
+    sentCheckIn: 'Deine Frage ist unterwegs.',
     cooldown: 'Später wieder möglich.',
     sendError:
       'Das Senden konnte nicht bestätigt werden. Bitte versuche es noch einmal.',
@@ -45,7 +41,6 @@ const relationshipComponents = {
   partnerGestureReceipt: {
     label: 'Geste von {{name}}',
     labelAnon: 'Geste von deinem Partner',
-    close: 'Schließen',
     thinking: {
       title: '{{name}} denkt gerade an dich',
       titleAnon: 'Jemand denkt gerade an dich',
@@ -67,6 +62,7 @@ const relationshipComponents = {
   },
 
   visibilityShared: 'Mit Partner geteilt',
+  visibilitySharedNamed: 'Mit {{partner}} geteilt',
   visibilityPrivate: 'Nur für mich',
   visibilityTemporary: 'Zeitlich geteilt',
 } as const;

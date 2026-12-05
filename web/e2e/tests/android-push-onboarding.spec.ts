@@ -649,26 +649,31 @@ test('the device switch confirms registration and revokes push from Settings', a
     page.locator('.notification-settings .settings-section-intro'),
   ).toHaveCount(0);
 
-  const toggle = page.getByRole('switch', { name: copy.deviceToggle });
-  await expect(
-    page.getByRole('switch', { name: copy.browserToggle }),
-  ).toHaveCount(0);
+  const answer = page.locator('.notification-push-answer');
+  const turnOn = page.getByRole('button', { name: copy.pushTurnOn });
+  const turnOff = page.getByRole('button', { name: copy.pushTurnOff });
   const prompts = page.getByRole('switch', { name: gentlePrompts.label });
-  await expect(toggle).toHaveClass('preference-switch-control');
   await expect(prompts).toHaveClass('preference-switch-control');
-  await expect(toggle).toBeEnabled();
-  await expect(toggle).not.toBeChecked();
-  await expect(page.getByText(copy.deviceOff)).toHaveCount(0);
-  await toggle.focus();
+  await expect(answer).toContainText(copy.pushOff);
+  // What a notice shows stays reachable, word for word.
+  await page.getByRole('button', { name: copy.pushContents }).click();
+  await expect(page.getByText(copy.deviceIntro)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(registrations).toBe(0);
+  await captureScreenshot(
+    page,
+    info,
+    'notification-settings-device-push-off-390-dark.png',
+    { fullPage: true },
+  );
+  await turnOn.focus();
   await page.keyboard.press('Space');
   await expect.poll(() => registrations).toBe(1);
-  await expect(toggle).not.toBeChecked();
-  await expect(toggle).toBeDisabled();
-  await expect(page.getByText(copy.deviceConnecting)).toBeVisible();
+  await expect(answer).toHaveText(copy.deviceConnecting);
+  await expect(turnOff).toHaveCount(0);
   confirmRegistration();
-  await expect(toggle).toBeChecked();
-  await expect(toggle).toBeEnabled();
-  await expect(page.getByText(copy.deviceOn, { exact: true })).toBeVisible();
+  await expect(answer).toHaveText(copy.pushOn);
   await expect(prompts).not.toBeChecked();
   await expect(page.getByText(gentlePrompts.permissionHint)).toHaveCount(0);
   expect(
@@ -684,10 +689,10 @@ test('the device switch confirms registration and revokes push from Settings', a
     'notification-settings-device-push-390-dark.png',
   );
 
-  await toggle.click();
+  await turnOff.click();
   await expect.poll(() => revocations).toBe(1);
-  await expect(toggle).not.toBeChecked();
-  await expect(toggle).toBeEnabled();
+  await expect(answer).toContainText(copy.pushOff);
+  await expect(turnOn).toBeEnabled();
   await expect(prompts).not.toBeChecked();
   expect(preferenceWrites).toBe(0);
 });

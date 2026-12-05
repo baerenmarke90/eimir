@@ -1,0 +1,59 @@
+@import "../design/note-colors.css";
+
+/* ---------- picker ---------- */
+/* The doubled class holds its spacing whatever order the stylesheets load in. */
+.note-colors.note-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+.note-color.note-color {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: var(--touch-target-web);
+  block-size: var(--touch-target-web);
+  margin: 0;
+  cursor: pointer;
+}
+.note-color-dot {
+  inline-size: min(1.875rem, 36px);
+  block-size: min(1.875rem, 36px);
+  border: 2px solid color-mix(in srgb, var(--color-text) 26%, transparent);
+  border-radius: 50%;
+  background: var(--note-paper, var(--color-surface-raised));
+}
+.note-color:has(input:checked) .note-color-dot {
+  border: 3px solid var(--color-action-primary);
+}
+.note-color:has(input:focus-visible) .note-color-dot {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .note-color-dot {
+    forced-color-adjust: none;
+  }
+  .note-color:has(input:checked) .note-color-dot {
+    border-color: Highlight;
+  }
+}
+
+/* ---------- progress ---------- */
+.note-progress {
+  display: block;
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text) 14%, transparent);
+}
+.note-progress > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-action-primary);
+}

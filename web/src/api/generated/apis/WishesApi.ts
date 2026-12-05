@@ -120,6 +120,7 @@ export interface DeleteWishRequest {
     wishId: string;
     spaceId: string;
     ifMatch: string;
+    restingPlanVersion?: number;
 }
 
 export interface GetPersonalWishReminderRequest {
@@ -631,6 +632,10 @@ export class WishesApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['restingPlanVersion'] != null) {
+            queryParameters['restingPlanVersion'] = requestParameters['restingPlanVersion'];
+        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 

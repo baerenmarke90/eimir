@@ -30,13 +30,15 @@
   .planning-page:has(#place-relations-heading),
   .planning-page:has(.back-link[href="/plan"]):not(:has(> .planning-facts))
 ) {
-  gap: clamp(var(--space-8), 5vw, var(--space-12));
+  --page-stack-gap: clamp(var(--space-8), 5vw, var(--space-12));
+  gap: var(--page-stack-gap);
+
+  & .page-heading:not(.page-heading-root, .page-heading-secondary) {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
 
   & .page-heading:not(.page-heading-root) {
-    margin-bottom: 0;
-    border-bottom: 0;
-    padding-bottom: 0;
-
     & .eyebrow {
       color: var(--color-shared);
     }
@@ -78,11 +80,13 @@
       background var(--duration-feedback) var(--easing-standard),
       border-color var(--duration-feedback) var(--easing-standard);
 
-    &:hover {
-      transform: none;
-      border-color: var(--color-shared-border);
-      background: var(--color-surface-panel-tint);
-      box-shadow: none;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        transform: none;
+        border-color: var(--color-shared-border);
+        background: var(--color-surface-panel-tint);
+        box-shadow: none;
+      }
     }
 
     &:focus-visible {
@@ -151,10 +155,12 @@
     color: var(--color-on-accent);
     box-shadow: var(--shadow-soft);
 
-    &:hover {
-      border-color: var(--color-brand-strong);
-      background: var(--color-brand-strong);
-      box-shadow: var(--shadow-soft);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        border-color: var(--color-brand-strong);
+        background: var(--color-brand-strong);
+        box-shadow: var(--shadow-soft);
+      }
     }
   }
 
@@ -276,27 +282,33 @@
     transition: none;
   }
 
-  :where(
-      .planning-page.planning-sanctuary,
-      .planning-page:has(> .planning-facts),
-      .planning-page:has(> .page-heading-collection):not(
-        .private-collection-page
-      ),
-      .planning-page:has(#place-relations-heading),
-      .planning-page:has(.back-link[href="/plan"]):not(:has(> .planning-facts))
-    )
-    .planning-card:hover,
-  :where(
-      .planning-page.planning-sanctuary,
-      .planning-page:has(> .planning-facts),
-      .planning-page:has(> .page-heading-collection):not(
-        .private-collection-page
-      ),
-      .planning-page:has(#place-relations-heading),
-      .planning-page:has(.back-link[href="/plan"]):not(:has(> .planning-facts))
-    )
-    .planning-create
-    > summary:hover {
-    transform: none;
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+        .planning-page.planning-sanctuary,
+        .planning-page:has(> .planning-facts),
+        .planning-page:has(> .page-heading-collection):not(
+          .private-collection-page
+        ),
+        .planning-page:has(#place-relations-heading),
+        .planning-page:has(.back-link[href="/plan"]):not(
+          :has(> .planning-facts)
+        )
+      )
+      .planning-card:hover,
+    :where(
+        .planning-page.planning-sanctuary,
+        .planning-page:has(> .planning-facts),
+        .planning-page:has(> .page-heading-collection):not(
+          .private-collection-page
+        ),
+        .planning-page:has(#place-relations-heading),
+        .planning-page:has(.back-link[href="/plan"]):not(
+          :has(> .planning-facts)
+        )
+      )
+      .planning-create
+      > summary:hover {
+      transform: none;
+    }
   }
 }

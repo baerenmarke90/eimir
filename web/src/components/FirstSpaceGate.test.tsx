@@ -29,6 +29,7 @@ describe('FirstSpaceGate', () => {
       <FirstSpaceGate
         apiBaseUrl={apiBaseUrl}
         accessToken={accessToken}
+        onInvitation={vi.fn()}
         onSpaceReady={vi.fn()}
       />,
     );
@@ -65,6 +66,7 @@ describe('FirstSpaceGate', () => {
       <FirstSpaceGate
         apiBaseUrl={apiBaseUrl}
         accessToken={accessToken}
+        onInvitation={vi.fn()}
         onSpaceReady={onSpaceReady}
       />,
     );
@@ -101,6 +103,7 @@ describe('FirstSpaceGate', () => {
       <FirstSpaceGate
         apiBaseUrl={apiBaseUrl}
         accessToken={accessToken}
+        onInvitation={vi.fn()}
         onSpaceReady={onSpaceReady}
       />,
     );
@@ -136,6 +139,7 @@ describe('FirstSpaceGate', () => {
       <FirstSpaceGate
         apiBaseUrl={apiBaseUrl}
         accessToken={accessToken}
+        onInvitation={vi.fn()}
         onSpaceReady={onSpaceReady}
       />,
     );
@@ -177,6 +181,7 @@ describe('FirstSpaceGate', () => {
       <FirstSpaceGate
         apiBaseUrl={apiBaseUrl}
         accessToken={accessToken}
+        onInvitation={vi.fn()}
         onSpaceReady={onSpaceReady}
       />,
     );

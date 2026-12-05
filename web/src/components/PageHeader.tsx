@@ -14,6 +14,7 @@ export function PageHeader({
   action,
   before,
   itemLabel,
+  leadsTo = 'content',
   className = '',
   variant = 'default',
 }: {
@@ -33,6 +34,13 @@ export function PageHeader({
    * as the item's heading (COMPONENT-CONTRACTS 5.4).
    */
   itemLabel?: ReactNode;
+  /**
+   * What a secondary page shows right below its heading, which sets the gap
+   * (COMPONENT-CONTRACTS 5.4): a `control` the description refers to, normal
+   * `content`, or a `section` with its own heading outside a card. A heading
+   * without a description always keeps the content gap.
+   */
+  leadsTo?: 'control' | 'content' | 'section';
   className?: string;
   variant?: 'default' | 'root' | 'composer';
 }) {
@@ -61,6 +69,7 @@ export function PageHeader({
         {before}
         <header
           data-title-only={titleOnly || undefined}
+          data-leads-to={description ? leadsTo : 'content'}
           className={`page-heading page-heading-secondary ${item ? 'page-heading-item' : ''} ${titleAction && !item ? 'page-heading-has-title-action' : ''} ${className}`.trim()}
         >
           {item ? (

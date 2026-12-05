@@ -309,7 +309,12 @@ def _media_rows(
     )
     attachment_ids.update(
         row["attachment_id"]
-        for table_name in ("plan_attachments", "plan_file_attachments", "heart_moment_attachments")
+        for table_name in (
+            "plan_attachments",
+            "plan_file_attachments",
+            "heart_moment_attachments",
+            "milestone_attachments",
+        )
         for row in rows.get(table_name, [])
         if isinstance(row.get("attachment_id"), UUID)
     )
@@ -617,6 +622,18 @@ def _write_export_archive(
                 account_document["personalAppearance"]["personColours"] = preference.person_colours
             if preference is not None and (palette := preference.effective_palette) is not None:
                 account_document["personalAppearance"]["designPalette"] = palette.value
+            if preference is not None and preference.own_memory_world is not None:
+                account_document["personalAppearance"]["memoryWorld"] = (
+                    preference.own_memory_world.value
+                )
+            if preference is not None and preference.own_wir_reel_style is not None:
+                account_document["personalAppearance"]["wirReelStyle"] = (
+                    preference.own_wir_reel_style.value
+                )
+            if preference is not None and preference.own_diary_background is not None:
+                account_document["personalAppearance"]["diaryBackground"] = (
+                    preference.own_diary_background.value
+                )
             account_document["personalSettings"] = _personal_settings_snapshot(
                 session, authorization.account_id, authorization.space_id
             )

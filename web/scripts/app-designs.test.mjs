@@ -2,10 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AppDesignError,
+  actionColours,
   buildAppDesigns,
   contrastRatio,
   validateDesign,
 } from './app-designs.mjs';
+import { segmentColours } from './identity-palette.mjs';
 
 const tokens = JSON.parse(
   readFileSync(new URL('../../design/tokens.json', import.meta.url), 'utf8'),
@@ -96,7 +98,31 @@ describe('app design token sets', () => {
     expect(block(':root[data-app-palette="shared_album"],')).toContain(
       '--color-action-primary: #143C34;',
     );
+    // A chosen colour palette recolours the add action; only Verbunden is blue.
+    expect(block(':root[data-app-palette="home_rooms"],')).toContain(
+      '--color-action-primary: #754435;',
+    );
+    expect(block(':root[data-app-palette="shared_rhythm"],')).toContain(
+      '--color-action-primary: #7D315D;',
+    );
+    // Emphasised controls (checked list marks, composer save) follow the palette too.
+    expect(block(':root[data-app-palette="shared_rhythm"],')).toContain(
+      '--color-action-emphasis: #7D315D;',
+    );
+    expect(block('[data-design-preview="connected"]')).not.toContain(
+      '--color-action-emphasis',
+    );
     expect(css).not.toContain('--person-');
+  });
+
+  it('never pins the canonical blue as the action colour of another palette', () => {
+    const canonical = new Set(['#3055B8', '#B7C8FF']);
+    for (const [id, design] of Object.entries(designs))
+      for (const scheme of ['light', 'dark'])
+        expect(
+          canonical.has(design.color[scheme]?.actionPrimary?.toUpperCase()),
+          `${id} ${scheme} actionPrimary`,
+        ).toBe(false);
   });
 
   it('lets an explicit action colour override the derived one and checks it', () => {
@@ -189,6 +215,60 @@ describe('app design token sets', () => {
         tokens,
       ),
     ).toThrowError(/light onDecoration on decoration/);
+  });
+
+  it('gives every palette a neutral selected segment with a readable label', () => {
+    for (const source of Object.values(designs)) {
+      const { palette } = validateDesign(source, tokens);
+      for (const scheme of ['light', 'dark']) {
+        const colours = palette[scheme];
+        const segment = segmentColours(colours);
+        // Product Owner decision 2026-12-03: never the filled action colour.
+        expect(segment.fill.toLowerCase()).not.toBe(
+          actionColours(colours, scheme).fill.toLowerCase(),
+        );
+        expect(segment.text).toBe(colours.text);
+        expect(
+          contrastRatio(segment.text, segment.fill),
+        ).toBeGreaterThanOrEqual(4.5);
+        // The capsule and its ring stay apart from the track they sit on.
+        const track = colours.surfaceSubtle ?? colours.softBlue;
+        expect(segment.fill.toLowerCase()).not.toBe(track.toLowerCase());
+        expect(contrastRatio(segment.edge, track)).toBeGreaterThan(1.3);
+      }
+    }
+  });
+
+  it('keeps the approved Verbunden segment and lets a palette set its own', () => {
+    const { css } = buildAppDesigns(tokens, designs);
+    const { original } = tokens.identity.colorWorlds;
+    expect(segmentColours(original.light)).toEqual({
+      fill: '#FFFFFF',
+      text: '#19233E',
+      edge: '#AEBBDF',
+    });
+    expect(segmentColours(original.dark)).toEqual({
+      fill: '#4A5680',
+      text: '#F6F7FF',
+      edge: '#66739E',
+    });
+    const rooms = css.slice(
+      css.indexOf(':root[data-app-palette="home_rooms"],'),
+    );
+    const block = rooms.slice(0, rooms.indexOf('}'));
+    expect(block).toContain('--color-segment-selected: #FFFDF9;');
+    expect(block).toContain('--color-segment-selected-text: #2D2827;');
+    expect(block).toContain('--color-segment-selected-edge: #D3C4B8;');
+    expect(block).toContain('--shadow-segment-selected:');
+    const { light, dark } = designs.home_rooms.color;
+    expect(() =>
+      validateDesign(
+        design({
+          color: { light: { ...light, segmentSelected: '#645754' }, dark },
+        }),
+        tokens,
+      ),
+    ).toThrowError(/light segmentSelectedText on segmentSelected/);
   });
 
   it('lets a design adjust single roles of a colour world', () => {

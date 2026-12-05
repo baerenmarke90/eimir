@@ -18,6 +18,12 @@ On top of the path scopes, pull requests run in one of two tiers (#2096):
   Compose, Self-Hosted and release tooling, CI/workflow files, or an unknown
   path). Draft pull requests stay ``cheap``, except from ``release/`` branches,
   which publish from their own checks and always run ``full``.
+
+The tier follows the pull-request state at each event. A push to a ready pull
+request that carries ``ci:full`` or touches a risk path therefore runs the full
+tier for the new head directly; no draft/ready toggle is needed. Pull requests
+should stay in draft until they are complete, so the full tier runs only for
+finished heads.
 """
 
 from __future__ import annotations
@@ -49,6 +55,8 @@ SAFE_DOC_EXACT = (
     "PROVENANCE.md",
     "TRADEMARKS.md",
     ".gitleaksignore",
+    # Secret Scan configuration; the Secret Scan job runs on every pull request.
+    ".gitleaks.toml",
     ".gitignore",
 )
 CANONICAL_COMPOSE_FILE = "compose.yaml"
@@ -64,7 +72,6 @@ SELF_VALIDATING_LEAF_WORKFLOW_EXACT = (
     ".github/workflows/codeql.yml",
     ".github/workflows/g2-e2e.yml",
     ".github/workflows/incident-runbooks.yml",
-    ".github/workflows/product-design-review.yml",
     ".github/workflows/reuse-review.yml",
     ".github/workflows/web-browser-qa.yml",
 )
@@ -86,6 +93,9 @@ SELF_VALIDATING_TOOLING_OWNERS = {
     RELEASE_PUBLISH_WORKFLOW: RELEASE_PUBLISH_WORKFLOW,
     "scripts/image_archive_config.py": RELEASE_PUBLISH_WORKFLOW,
     "scripts/test_deployment_channel.py": RELEASE_PUBLISH_WORKFLOW,
+    # Core Advance (Decision 0019, D2) drives the same publisher; its contract
+    # tests live in tools/ci/test_release_publish_workflow.py.
+    ".github/workflows/core-advance.yml": RELEASE_PUBLISH_WORKFLOW,
     "scripts/verify_release_asset_set.py": RELEASE_PUBLISH_WORKFLOW,
     "tools/ci/test_image_archive_config.py": RELEASE_PUBLISH_WORKFLOW,
     "tools/ci/test_release_publish_workflow.py": RELEASE_PUBLISH_WORKFLOW,
@@ -242,6 +252,10 @@ def classify_paths(paths: Iterable[str]) -> dict[str, bool]:
                 "backend/pro/",
                 # The operator plugin distribution (#2189).
                 "backend/admin/",
+                # The Core export (Decision 0019, #2183): its backend gates and
+                # the Pro extraction dry run build on the exported tree. The
+                # cheap Core Export Dry Run job runs on every pull request.
+                "tools/cutover/",
             ),
             exact=(
                 "backend/alembic.ini",
@@ -392,6 +406,33 @@ HEAVY_SCOPES = (
     "recovery",
 )
 
+# The complete suite without the Pro plugin repeats most of Backend Integration.
+# The nightly regression and release branches always run it; other full-tier pull
+# requests run it when they change the plugin seam, the schema, the Core-only
+# tests or the definition of the lane itself. Core Export Backend still proves
+# the Core-only install, start, unit tests and migrations for every full-tier
+# backend pull request.
+CORE_ONLY_PREFIXES = (
+    "backend/src/eimir/plugins/",
+    "backend/alembic/",
+    "backend/tests/integration/test_core_only_",
+    "tools/cutover/",
+)
+CORE_ONLY_EXACT = (
+    ".github/workflows/ci.yml",
+    "backend/pyproject.toml",
+    "backend/uv.lock",
+    "backend/scripts/schema_fingerprint.py",
+    "backend/tests/conftest.py",
+    "backend/tests/integration/test_pro_routes.py",
+    "backend/tests/integration/test_dormant_plugin_data.py",
+    "backend/tests/integration/test_plugin_lifecycle.py",
+    "backend/tests/support/app.py",
+    "backend/tests/support/plugins.py",
+    "tools/ci/change_scope.py",
+    "tools/ci/pytest_shard.py",
+)
+
 # Risk paths put a ready pull request into the full tier automatically. They
 # cover migrations, authentication/authorization, deployment and Compose,
 # Self-Hosted/release tooling, and the CI definitions themselves.
@@ -405,6 +446,8 @@ RISK_PREFIXES = (
     "deploy/",
     ".github/",
     "tools/ci/",
+    # The allow-list decides what the public eimir-core repository receives.
+    "tools/cutover/",
     "scripts/self_hosted",
     "scripts/release",
 )
@@ -432,6 +475,7 @@ RISK_EXACT = (
 LABEL_GATED_WORKFLOW_PREFIXES = (".github/actions/",)
 LABEL_GATED_WORKFLOW_EXACT = (
     ".github/workflows/android-launcher-icons.yml",
+    ".github/workflows/ios-native.yml",
     ".github/workflows/backend-encrypted.yml",
     ".github/workflows/codeql.yml",
     ".github/workflows/media-video.yml",
@@ -501,6 +545,13 @@ def tiered_outputs(
         for scope in HEAVY_SCOPES:
             scopes[scope] = False
 
+    core_only = scopes["backend_integration"] and (
+        not pull_request
+        or release_branch
+        or classify_paths(changed) == _all_enabled()
+        or any(_matches(path, prefixes=CORE_ONLY_PREFIXES, exact=CORE_ONLY_EXACT) for path in changed)
+    )
+
     label_required = (
         pull_request
         and not release_branch
@@ -510,6 +561,7 @@ def tiered_outputs(
     )
 
     outputs = {scope: "true" if enabled else "false" for scope, enabled in scopes.items()}
+    outputs["backend_core_only"] = "true" if core_only else "false"
     # Supply Chain stays a cheap required check; only its container and wheel
     # builds belong to the heavy tier.
     outputs["supply_chain_backend_build"] = "true" if full and scopes["supply_chain_backend"] else "false"

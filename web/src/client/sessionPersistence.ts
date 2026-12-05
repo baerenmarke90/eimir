@@ -1,6 +1,7 @@
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { TokenView } from '../api/generated/models/TokenView';
 import { SESSION_LANGUAGE_EVENT, SESSION_LANGUAGE_KEY } from '../i18n/locale';
+import { clearAppearanceDrafts } from './appearanceDraft';
 import { clearAuthorizedMediaCache } from './authorizedMediaCache';
 import {
   clearBackgroundVideoTransfers,
@@ -8,8 +9,10 @@ import {
   observeNativeVideoTransfers,
 } from './backgroundVideoUploads';
 import { loadReferenceClientConfig } from './config';
+import { clearDiaryBackgroundPreferences } from './diaryBackground';
 import { clearFailureReference } from './failureReference';
 import { clearMemoryDiaryDrafts } from './memoryDiaryDraft';
+import { clearMemoryWorldPreferences } from './memoryWorld';
 import {
   isNativeSessionStorageAvailable,
   readNativeSessionSnapshot,
@@ -23,6 +26,7 @@ import { clearSupportReportDrafts } from './supportReportDraftCleanup';
 import { clearRetrospectiveDismissal } from './todayRetrospectiveDismissal';
 import { clearWirDesignPreferences } from './wirDesignPreferenceStore';
 import { clearWirDistanceSeen } from './wirDistanceSeen';
+import { clearWirReelStylePreferences } from './wirReelStyle';
 
 export const SESSION_STORAGE_KEY = SESSION_LANGUAGE_KEY;
 export const LEGACY_SESSION_STORAGE_KEY = 'sidebyside-session-v1';
@@ -330,6 +334,10 @@ export function clearStoredSession(): Promise<void> {
   clearWirDesignPreferences();
   clearWirDistanceSeen();
   clearPersonColourPreferences();
+  clearMemoryWorldPreferences();
+  clearWirReelStylePreferences();
+  clearDiaryBackgroundPreferences();
+  clearAppearanceDrafts();
   clearPersonalSettingsSyncState();
   clearMemoryDiaryDrafts();
   clearSupportReportDrafts();

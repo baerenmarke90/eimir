@@ -13,12 +13,38 @@
  */
 
 import { mapValues } from '../runtime';
+import type { AttachmentEntry } from './AttachmentEntry';
+import {
+    AttachmentEntryFromJSON,
+    AttachmentEntryFromJSONTyped,
+    AttachmentEntryToJSON,
+    AttachmentEntryToJSONTyped,
+} from './AttachmentEntry';
+
 /**
  * 
  * @export
  * @interface MilestoneCreate
  */
 export interface MilestoneCreate {
+    /**
+     * 
+     * @type {Array<AttachmentEntry>}
+     * @memberof MilestoneCreate
+     */
+    attachments?: Array<AttachmentEntry>;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneCreate
+     */
+    audioSpeakerName?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneCreate
+     */
+    audioTitle?: string;
     /**
      * 
      * @type {string}
@@ -33,10 +59,46 @@ export interface MilestoneCreate {
     happenedOn: Date;
     /**
      * 
+     * @type {Date}
+     * @memberof MilestoneCreate
+     */
+    happenedUntil?: Date | null;
+    /**
+     * Names of people who do not exist yet; created together with the moment.
+     * @type {Array<string>}
+     * @memberof MilestoneCreate
+     */
+    newPeople?: Array<string> | null;
+    /**
+     * Who was there.
+     * @type {Array<string>}
+     * @memberof MilestoneCreate
+     */
+    personIds?: Array<string> | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneCreate
+     */
+    placeIds?: Array<string>;
+    /**
+     * 
      * @type {string}
      * @memberof MilestoneCreate
      */
-    title: string;
+    selectedCoverAttachmentId?: string | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneCreate
+     */
+    tags?: Array<string>;
+    /**
+     * May be empty when the milestone has a text, a photo or a voice note.
+     * @type {string}
+     * @memberof MilestoneCreate
+     */
+    title?: string;
 }
 
 /**
@@ -44,7 +106,6 @@ export interface MilestoneCreate {
  */
 export function instanceOfMilestoneCreate(value: object): value is MilestoneCreate {
     if (!('happenedOn' in value) || value['happenedOn'] === undefined) return false;
-    if (!('title' in value) || value['title'] === undefined) return false;
     return true;
 }
 
@@ -58,9 +119,18 @@ export function MilestoneCreateFromJSONTyped(json: any, ignoreDiscriminator: boo
     }
     return {
         
+        'attachments': json['attachments'] == null ? undefined : ((json['attachments'] as Array<any>).map(AttachmentEntryFromJSON)),
+        'audioSpeakerName': json['audioSpeakerName'] == null ? undefined : json['audioSpeakerName'],
+        'audioTitle': json['audioTitle'] == null ? undefined : json['audioTitle'],
         'body': json['body'] == null ? undefined : json['body'],
         'happenedOn': (new Date(json['happenedOn'])),
-        'title': json['title'],
+        'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
+        'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
+        'placeIds': json['placeIds'] == null ? undefined : json['placeIds'],
+        'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
+        'tags': json['tags'] == null ? undefined : json['tags'],
+        'title': json['title'] == null ? undefined : json['title'],
     };
 }
 
@@ -75,8 +145,17 @@ export function MilestoneCreateToJSONTyped(value?: MilestoneCreate | null, ignor
 
     return {
         
+        'attachments': value['attachments'] == null ? undefined : ((value['attachments'] as Array<any>).map(AttachmentEntryToJSON)),
+        'audioSpeakerName': value['audioSpeakerName'],
+        'audioTitle': value['audioTitle'],
         'body': value['body'],
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
+        'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'newPeople': value['newPeople'],
+        'personIds': value['personIds'],
+        'placeIds': value['placeIds'],
+        'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
+        'tags': value['tags'],
         'title': value['title'],
     };
 }

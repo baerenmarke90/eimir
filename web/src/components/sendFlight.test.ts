@@ -108,20 +108,22 @@ describe('startSendFlight', () => {
   });
 
   it('is not started without items, motion roles or top-layer support', () => {
-    expect(startSendFlight([])).toBeNull();
+    expect(startSendFlight([], document.body)).toBeNull();
     document.documentElement.style.removeProperty('--duration-send-flight');
     expect(
-      startSendFlight([
-        { kind: 'vibe', source: source('face'), target: () => null },
-      ]),
+      startSendFlight(
+        [{ kind: 'vibe', source: source('face'), target: () => null }],
+        document.body,
+      ),
     ).toBeNull();
     setRoles(roles);
     delete (HTMLElement.prototype as unknown as Record<string, unknown>)
       .showPopover;
     expect(
-      startSendFlight([
-        { kind: 'vibe', source: source('face'), target: () => null },
-      ]),
+      startSendFlight(
+        [{ kind: 'vibe', source: source('face'), target: () => null }],
+        document.body,
+      ),
     ).toBeNull();
   });
 
@@ -132,9 +134,10 @@ describe('startSendFlight', () => {
       value: () => ({ matches: true }),
     });
     expect(
-      startSendFlight([
-        { kind: 'vibe', source: source('face'), target: () => null },
-      ]),
+      startSendFlight(
+        [{ kind: 'vibe', source: source('face'), target: () => null }],
+        document.body,
+      ),
     ).toBeNull();
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
@@ -143,19 +146,23 @@ describe('startSendFlight', () => {
     });
     setRoles({ '--duration-send-flight': '0ms' });
     expect(
-      startSendFlight([
-        { kind: 'vibe', source: source('face'), target: () => null },
-      ]),
+      startSendFlight(
+        [{ kind: 'vibe', source: source('face'), target: () => null }],
+        document.body,
+      ),
     ).toBeNull();
   });
 
   it('lifts into a top-layer, hidden, non-interactive layer and cleans up', async () => {
     const slot = document.createElement('span');
     document.body.append(slot);
-    const flight = startSendFlight([
-      { kind: 'vibe', source: source('face'), target: () => slot },
-      { kind: 'note', source: source('note'), target: () => slot },
-    ]);
+    const flight = startSendFlight(
+      [
+        { kind: 'vibe', source: source('face'), target: () => slot },
+        { kind: 'note', source: source('note'), target: () => slot },
+      ],
+      document.body,
+    );
     expect(flight).not.toBeNull();
     const layer = document.querySelector('[popover="manual"]');
     expect(layer?.getAttribute('aria-hidden')).toBe('true');
@@ -176,9 +183,10 @@ describe('startSendFlight', () => {
   it('reads every duration and easing from the motion roles', () => {
     const slot = document.createElement('span');
     document.body.append(slot);
-    startSendFlight([
-      { kind: 'vibe', source: source('face'), target: () => slot },
-    ]);
+    startSendFlight(
+      [{ kind: 'vibe', source: source('face'), target: () => slot }],
+      document.body,
+    );
     const lift = animate.mock.calls[0] as unknown as [
       unknown,
       KeyframeAnimationOptions,
@@ -188,9 +196,10 @@ describe('startSendFlight', () => {
   });
 
   it('drops everything when cancelled', () => {
-    const flight = startSendFlight([
-      { kind: 'vibe', source: source('face'), target: () => null },
-    ]);
+    const flight = startSendFlight(
+      [{ kind: 'vibe', source: source('face'), target: () => null }],
+      document.body,
+    );
     flight?.cancel();
     expect(document.querySelector('[popover]')).toBeNull();
     expect(document.querySelector('[data-flight-source]')).toBeNull();

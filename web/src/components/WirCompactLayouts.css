@@ -79,8 +79,10 @@
   padding-inline: var(--space-3);
   background: var(--color-surface-subtle);
 }
-.wir-compact-hero button.partner-avatar-slot:hover {
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  .wir-compact-hero button.partner-avatar-slot:hover {
+    background: var(--color-brand-surface);
+  }
 }
 .wir-compact-hero .partner-avatar-pair .partner-avatar {
   margin: 0;
@@ -109,29 +111,27 @@
 .wir-compact-person strong {
   font-weight: 660;
 }
-.wir-compact-hero .wir-checkin-badge {
-  position: static;
-  min-block-size: 1rem;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  translate: none;
-  white-space: normal;
-  font-size: 0.72rem;
+/* With the daily check-in the two controls are the two halves of the day
+   band: one raised surface, the own day first, a fine line between them. */
+.wir-compact-hero .partner-avatar-stack:has(.wir-checkin-badge) {
+  column-gap: 0;
+  border-radius: var(--radius-large);
+  background: var(--color-surface-raised);
 }
-.wir-compact-hero .wir-checkin-badge .wir-checkin-glyph {
-  inline-size: 1.17rem;
-  block-size: 1.17rem;
+.wir-compact-hero
+  .partner-avatar-stack:has(.wir-checkin-badge)
+  .partner-avatar-slot {
+  justify-content: center;
+  min-block-size: var(--touch-target-web);
+  border-radius: var(--radius-large);
+  background: transparent;
 }
-.wir-compact-hero .wir-checkin-note-dot {
-  inset-block-start: var(--space-1);
-  inset-inline-end: var(--space-1);
-  inline-size: 1.1rem;
-  block-size: 1.1rem;
-}
-.wir-compact-hero .wir-checkin-note-dot .eimir-icon {
-  inline-size: 0.73rem;
-  block-size: 0.73rem;
+.wir-compact-hero
+  .partner-avatar-stack:has(.wir-checkin-badge)
+  .partner-avatar-slot-secondary {
+  background:
+    linear-gradient(var(--color-border-subtle), var(--color-border-subtle)) left
+    center / var(--border-divider-width) 1.75rem no-repeat;
 }
 .today-page
   .wir-compact-hero
@@ -159,9 +159,6 @@
 .today-page[data-wir-layout="names"] .today-section-moment .add-action {
   min-block-size: 44px;
   font-size: 0.8rem;
-}
-.today-page[data-wir-layout="names"] .today-section-moment {
-  margin-block-end: var(--space-10);
 }
 .today-page[data-wir-layout="names"] .today-moment-figure {
   display: grid;

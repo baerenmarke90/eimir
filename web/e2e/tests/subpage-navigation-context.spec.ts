@@ -1,18 +1,16 @@
 import { readFileSync } from 'node:fs';
-import AxeBuilder from '../support/axe';
 import { expect, test } from '@playwright/test';
 import copy from '../../src/i18n/locales/coupleExperiences';
 import de from '../../src/i18n/locales/de';
-import experiences from '../../src/i18n/locales/experiences';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import navigation from '../../src/i18n/locales/navigation';
 import placeCopy from '../../src/i18n/locales/photoPlaces';
 import storyProducts from '../../src/i18n/locales/storyProducts';
-import taskCopy from '../../src/i18n/locales/taskBoundary';
 import fixtureCopy from '../fixtures/locales/de';
+import AxeBuilder from '../support/axe';
+import { editViaMenu } from '../support/itemMenu';
 import { mockMapTiles } from '../support/mapTiles';
-import { expectTitleOnlyContentGap } from '../support/pageHeader';
 import { openComposerPlace } from '../support/memoryDiary';
+import { expectDescriptionGap, expectHeadingGap } from '../support/pageHeader';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -23,25 +21,48 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
-import { editViaMenu } from '../support/itemMenu';
 
 const fixture = fixtureCopy.subpageNavigation;
 const base = `/api/v1/spaces/${SPACE_ID}`;
 
-for (const width of [320, 390, 720, 1280]) {
-  test(`title-only pages share one gap at ${width}px`, async ({ page }) => {
-    test.slow();
+// First visible element below the heading, and what the contract asks for.
+const headingGaps: readonly (readonly [string, string, 16 | 24 | 32])[] = [
+  // Something the description refers to.
+  ['/search', '.m4-toolbar', 16],
+  ['/story/photos', '.media-overview-visibility', 16],
+  // Normal content, and every state.
+  ['/plan/ideas', '.date-ideas-locked', 24],
+  ['/more/settings/account', '.settings-category-content', 24],
+  ['/more/settings/data', '.storage-section', 24],
+  ['/games/our-moments', '.our-moments-page > .ui-state', 24],
+  // A section with its own heading outside a card.
+  ['/more/settings', '.settings-group-title', 32],
+  ['/more/settings/media', '.settings-functional-panel h2', 32],
+  ['/games/wish-detective', '.play-mode-legend', 32],
+  // Title only.
+  ['/story/years', '.story-years-empty', 24],
+  ['/story/chapters', '.chapter-empty .eimir-icon', 24],
+  ['/more/settings/appearance/wir', '.wir-arrangement-columns', 24],
+  ['/more/profile', '.profile-couple', 24],
+  ['/more/people/new', '.people-editor-form', 24],
+  ['/more/private/notes', '.private-area-page > .ui-state', 24],
+  ['/more/people', '.people-overview > .ui-state', 24],
+  ['/more/places', '.planning-subsection', 24],
+  ['/games', '.games-pro-hint', 24],
+  // Composers keep measuring from their whole row.
+  ['/plan/wishes/new', '.planning-intention-form', 24],
+  ['/plan/choose', '.wish-selection-form', 24],
+  ['/more/notes/new', '.shared-note-editor > .visibility-badge', 24],
+];
+
+for (const width of [320, 360, 390, 430, 720, 1280]) {
+  test(`page headings keep their gaps at ${width}px`, async ({ page }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await installMocks(page);
     await signIn(page);
-    for (const [path, firstContent] of [
-      ['/story/years', '.story-years-recaps-entry'],
-      ['/more/settings/today', '.settings-category-content'],
-      ['/plan/wishes/new', '.planning-intention-form'],
-      ['/plan/choose', '.wish-selection-form'],
-      ['/more/notes/new', '.shared-note-audience'],
-    ]) {
+    for (const [path, firstContent, gap] of headingGaps) {
       await test.step(path, async () => {
         await page.goto(path, { waitUntil: 'domcontentloaded' });
         if (width === 320) {
@@ -49,16 +70,22 @@ for (const width of [320, 390, 720, 1280]) {
             document.documentElement.style.fontSize = '200%';
           });
         }
-        await expectTitleOnlyContentGap(page.locator(firstContent));
+        await expectHeadingGap(page.locator(firstContent).first(), gap);
+        const described = page.locator(
+          '.page-heading-secondary:not([data-title-only])',
+        );
+        if (await described.count()) await expectDescriptionGap(described);
+        // At 200 % text the heading may not widen the page.
+        const root = width === 320 ? '.page-heading-secondary' : 'html';
+        if (!(await page.locator(root).count())) return;
+        expect(
+          await page
+            .locator(root)
+            .first()
+            .evaluate((element) => element.scrollWidth <= element.clientWidth),
+        ).toBe(true);
       });
     }
-    await page.goto('/story/chapters', { waitUntil: 'domcontentloaded' });
-    const headerWithIntro = page.locator('.page-heading');
-    await expect(headerWithIntro.locator('p').last()).toBeVisible();
-    await expect(headerWithIntro).not.toHaveAttribute(
-      'data-title-only',
-      'true',
-    );
   });
 }
 
@@ -104,7 +131,10 @@ for (const width of [390, 1280]) {
     await page
       .getByRole('link', { name: navigation.more, exact: true })
       .click();
-    const back = page.getByRole('button', { name: taskCopy.back, exact: true });
+    const back = page.getByRole('button', {
+      name: de.common.back,
+      exact: true,
+    });
     for (const name of [
       de.more.destinations.media,
       de.more.destinations.chapters,
@@ -247,10 +277,10 @@ for (const [width, theme, large] of [
       });
     const back = page
       .locator('.composer-header')
-      .getByRole('button', { name: taskCopy.back, exact: true });
+      .getByRole('button', { name: de.common.back, exact: true });
     await expect(back).toHaveCount(1);
     await expect(back).toBeVisible();
-    await expect(back).toHaveAccessibleName(taskCopy.back);
+    await expect(back).toHaveAccessibleName(de.common.back);
     const backBox = await back.boundingBox();
     expect(backBox?.width).toBeGreaterThanOrEqual(44);
     expect(backBox?.height).toBeGreaterThanOrEqual(44);
@@ -326,11 +356,11 @@ for (const [width, theme, large] of [
       page.getByRole('link', { name: 'OpenStreetMap', exact: true }),
     ).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
     await page
-      .getByRole('button', { name: taskCopy.back, exact: true })
+      .getByRole('button', { name: de.common.back, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     await expect(place).toBeFocused();
-    await editViaMenu(page, memoryProduct.edit);
+    await editViaMenu(page, de.common.edit);
     await openComposerPlace(page);
     const picker = page.getByRole('dialog', {
       name: placeCopy.add,
@@ -342,12 +372,13 @@ for (const [width, theme, large] of [
         .getByText(fixture.address, { exact: true }),
     ).toBeVisible();
     await picker
-      .getByRole('button', { name: experiences.finish, exact: true })
+      .getByRole('button', { name: de.common.done, exact: true })
       .click();
     await expect(picker).toHaveCount(0);
+    // Nothing changed, so the moment editor closes without asking.
     await page
       .locator('.composer-header')
-      .getByRole('link', { name: taskCopy.back, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     await back.click();
@@ -494,7 +525,7 @@ for (const [width, theme] of [
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
       await page
         .locator('.composer-header')
-        .getByRole('button', { name: taskCopy.back, exact: true })
+        .getByRole('button', { name: de.common.back, exact: true })
         .click();
       await expect(page).toHaveURL(/\/today$/);
       await expect(page.locator('.shared-experience-section')).toHaveCount(0);
@@ -578,11 +609,11 @@ for (const shared of [true, false]) {
     await expect(
       page
         .locator('.composer-header')
-        .getByRole('button', { name: taskCopy.back, exact: true }),
+        .getByRole('button', { name: de.common.back, exact: true }),
     ).toHaveCount(1);
     await page
       .locator('.composer-header')
-      .getByRole('button', { name: taskCopy.back, exact: true })
+      .getByRole('button', { name: de.common.back, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story$/);
   });
@@ -611,7 +642,10 @@ for (const [width, theme, large] of [
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%';
       });
-    const back = page.getByRole('button', { name: taskCopy.back, exact: true });
+    const back = page.getByRole('button', {
+      name: de.common.back,
+      exact: true,
+    });
     const title = page.getByRole('heading', { level: 1 });
     await expect(back).toHaveCount(1);
     await expect(title).toHaveCount(1);
@@ -653,7 +687,7 @@ for (const [width, theme, large] of [
     await expect(back).toHaveCount(1);
     await expect(
       page.locator('.page-heading-title-row').getByRole('button', {
-        name: taskCopy.back,
+        name: de.common.back,
         exact: true,
       }),
     ).toHaveCount(1);

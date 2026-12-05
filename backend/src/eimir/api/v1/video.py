@@ -37,7 +37,7 @@ class AttachmentUploadPolicy(ApiModel):
 
 
 class VideoPlaybackRequest(ApiModel):
-    parent_type: Literal["MEMORY", "HEART_MOMENT"]
+    parent_type: Literal["MEMORY", "HEART_MOMENT", "MILESTONE"]
     parent_id: UUID
 
 

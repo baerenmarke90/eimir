@@ -43,7 +43,6 @@ import { AuthoredText } from './AuthoredText';
 import { AutoLoadMore } from './AutoLoadMore';
 import { CommentEditor } from './CommentEditor';
 import { ProblemState } from './ProblemState';
-import { UiState } from './UiState';
 
 interface CommentCreateSnapshot {
   readonly spaceId: string;
@@ -145,6 +144,8 @@ interface CommentsPanelProps {
   parentId: string;
   currentAccountId: string;
   canComment: boolean;
+  /** The parent is only shown: comments can be read, not written or changed. */
+  readOnly?: boolean;
   offline: boolean;
   triggerContainer?: HTMLElement | null;
   labelledComposer?: boolean;
@@ -173,6 +174,7 @@ function CommentsPanelContent({
   parentId,
   currentAccountId,
   canComment,
+  readOnly = false,
   offline,
   triggerContainer,
   labelledComposer = false,
@@ -447,7 +449,12 @@ function CommentsPanelContent({
           {t('comments.offline')}
         </p>
       ) : commentsQuery.isLoading ? (
-        <UiState kind="loading" title={t('comments.loading')} />
+        // One quiet line, the height of the empty line it usually becomes:
+        // a large loading state collapsed when the comments arrived and
+        // pulled the composer below it up while it could be tapped.
+        <p className="muted" role="status">
+          {t('comments.loading')}
+        </p>
       ) : commentsQuery.error && !canReadComments ? (
         <ProblemState
           error={commentsQuery.error}
@@ -462,7 +469,7 @@ function CommentsPanelContent({
           {comments.map((comment) => {
             const edited =
               comment.updatedAt.getTime() !== comment.createdAt.getTime();
-            const own = comment.authorId === currentAccountId;
+            const own = !readOnly && comment.authorId === currentAccountId;
             return (
               <li key={comment.id} className="comment-card">
                 <div className="comment-head">
@@ -544,7 +551,7 @@ function CommentsPanelContent({
                             setEditingId(comment.id);
                           }}
                         >
-                          {t('comments.edit')}
+                          {t('common.edit')}
                         </button>
                         <button
                           type="button"
@@ -559,7 +566,7 @@ function CommentsPanelContent({
                           }}
                           disabled={deleting}
                         >
-                          {t('comments.delete')}
+                          {t('common.delete')}
                         </button>
                       </div>
                     </details>
@@ -662,7 +669,7 @@ function CommentsPanelContent({
               }}
               disabled={creating}
             >
-              {t('comments.cancel')}
+              {t('common.cancel')}
             </button>
           </div>
         </form>

@@ -16,14 +16,23 @@
  * - `layout-transition`: a layout property (or `all`) in a CSS `transition`
  *   or `transition-property` declaration;
  * - `pointer-tracking`: a `pointermove`, `touchmove` or `mousemove` listener
- *   (`addEventListener` or a React `on…Move` handler).
+ *   (`addEventListener` or a React `on…Move` handler);
+ * - `reduced-motion-query`: the text `prefers-reduced-motion` in TypeScript;
+ *   read `prefersReducedMotion()` / `useReducedMotion()` from
+ *   `src/motion/reducedMotion.ts` instead (M9);
+ * - `duration-multiplier`: a factor on a duration role
+ *   (`calc(var(--duration-…) * N)` in CSS, `roles.… * N` or
+ *   `durationMs(…) * N` in TypeScript) instead of a named role (M1). Stagger
+ *   index steps (`--duration-stagger-item`) and `* 0` are allowed.
  *
- * Three rules have reviewed registrations with an exact count per file:
+ * Four rules have reviewed registrations with an exact count per file:
  * `infinite` (`REGISTERED_LOOPS`, the bounded domains' loops),
  * `layout-transition` (`REGISTERED_LAYOUT_TRANSITIONS`, the sanctioned
- * `disclose` uses of Motion Contract 4.2) and `pointer-tracking`
+ * `disclose` uses of Motion Contract 4.2), `pointer-tracking`
  * (`REGISTERED_POINTER_TRACKING`, the gesture owners of 4.6 and pointer
- * input that moves nothing). A registered file must have exactly its count,
+ * input that moves nothing) and `duration-multiplier`
+ * (`REGISTERED_DURATION_MULTIPLIERS`, the Playback scene clock's pace
+ * ratios of 4.8). A registered file must have exactly its count,
  * so a new use needs a reviewed registration and a removed one must be
  * unregistered.
  *
@@ -48,6 +57,8 @@ export const RULES = Object.freeze([
   'animation-literal',
   'layout-transition',
   'pointer-tracking',
+  'reduced-motion-query',
+  'duration-multiplier',
 ]);
 
 /** The motion layer itself, relative to `web/`. */
@@ -62,12 +73,9 @@ export const LAYER_DIR = 'src/motion/';
  * the layer (`src/motion/utilities.css`) and needs no entry.
  */
 export const REGISTERED_LOOPS = Object.freeze({
-  'src/components/GardenAmbience.css': { use: 'scenes', count: 4 },
-  'src/components/GardenGamePage.css': { use: 'scenes', count: 7 },
-  'src/components/GardenGrowth.css': { use: 'scenes', count: 11 },
-  'src/components/GardenRareVisitors.css': { use: 'scenes', count: 2 },
-  'src/components/GardenSeasonArt.css': { use: 'scenes', count: 1 },
   'src/components/RemoteCoupleGames.css': { use: 'scenes', count: 1 },
+  // The lit lanterns of the painted garden glow while the scene is seen.
+  'src/garden-world/GardenCozy.css': { use: 'scenes', count: 1 },
 });
 
 /**
@@ -76,6 +84,9 @@ export const REGISTERED_LOOPS = Object.freeze({
  * transition of a layout property.
  */
 export const REGISTERED_LAYOUT_TRANSITIONS = Object.freeze({
+  // The Wir plus menu sheet follows its height when it swaps to the game
+  // choice and back (Product Owner mock-up, 2026-12-03).
+  'src/components/ContextualCreateMenu.css': { use: 'disclose', count: 1 },
   // The monthly recap lead closes as one row (#2079).
   'src/components/CoupleExperiences.css': { use: 'disclose', count: 1 },
   // The search row makes room above the status row (#2077, #2080).
@@ -99,7 +110,65 @@ export const REGISTERED_POINTER_TRACKING = Object.freeze({
   'src/client/useControlPressFeedback.ts': { use: 'input', count: 1 },
   'src/client/useFloatingCreateScrollTuck.ts': { use: 'input', count: 1 },
   'src/components/ListEntryActions.tsx': { use: 'gesture', count: 1 },
+  // The photo viewer's swipe down to close (Motion Contract 4.6 into Exit
+  // `surface-exit`, on the building block's ownership, rubber-band, release
+  // and settle spring).
+  'src/components/lightboxSwipeClose.ts': { use: 'gesture', count: 1 },
   'src/components/MediaGallery.tsx': { use: 'input', count: 2 },
+  // The memory worlds (#2283): the Stapel's sideways swipe of the top print,
+  // the Plattenkiste's crate flip, record scratch, tonearm and lyric scrub,
+  // the Momentwolke's cloud pan / bubble fling and card swipe-to-close, the
+  // Fotoautomat's coin drag and the waving of the wet strip, the
+  // Kühlschranktür's note and letter drag with its touch scroll-or-drag
+  // decision, the Fotobuch's page that follows the finger around the
+  // spine and the Rubbellos' won ticket torn off sideways (gesture, not yet
+  // on the building block; Motion Contract 4.6), the Mochis' push, pinch,
+  // tickle and long press on the meadow (gesture), the Sternbild's swipe
+  // that a shooting star's streak follows, its thread traced from star to
+  // star and its telescope aimed by the finger (gesture), the Post's
+  // mailbox door pulled down, envelope flap lifted and postcard turned or
+  // carried into the shoebox by the finger (gesture), the Glas' jar that
+  // follows the finger sideways and its drawn slip that follows the finger
+  // up into the jar (gesture; with the touch isolation that keeps the
+  // jar's and the tag's touches from the page swipes), and the Rubbellos'
+  // scratch strokes on its foils (input: a drawn stroke that moves
+  // nothing).
+  'src/components/memoryWorlds/ConstellationWorld.tsx': {
+    use: 'gesture',
+    count: 1,
+  },
+  'src/components/memoryWorlds/FridgeDoorWorld.tsx': {
+    use: 'gesture',
+    count: 2,
+  },
+  'src/components/memoryWorlds/MemoryJarWorld.tsx': {
+    use: 'gesture',
+    count: 3,
+  },
+  'src/components/memoryWorlds/MochiWorld.tsx': { use: 'gesture', count: 1 },
+  'src/components/memoryWorlds/MomentCloudWorld.tsx': {
+    use: 'gesture',
+    count: 2,
+  },
+  'src/components/memoryWorlds/PhotoAlbumWorld.tsx': {
+    use: 'gesture',
+    count: 1,
+  },
+  'src/components/memoryWorlds/PhotoBoothWorld.tsx': {
+    use: 'gesture',
+    count: 2,
+  },
+  'src/components/memoryWorlds/PostWorld.tsx': { use: 'gesture', count: 3 },
+  'src/components/memoryWorlds/RecordCrateWorld.tsx': {
+    use: 'gesture',
+    count: 4,
+  },
+  'src/components/memoryWorlds/ScratchCardWorld.tsx': {
+    use: 'gesture',
+    count: 1,
+  },
+  'src/components/memoryWorlds/ScratchFoil.tsx': { use: 'input', count: 1 },
+  'src/components/memoryWorlds/StackWorld.tsx': { use: 'gesture', count: 1 },
   'src/components/PhotoEditTask.tsx': { use: 'input', count: 4 },
   'src/components/PicturePingPongPage.tsx': { use: 'input', count: 1 },
   // The Momente timeline scrub (input) and the lifeline preview card swipe
@@ -109,6 +178,21 @@ export const REGISTERED_POINTER_TRACKING = Object.freeze({
   'src/components/useNavigationMotion.ts': { use: 'gesture', count: 1 },
   'src/components/usePullToRefresh.ts': { use: 'gesture', count: 1 },
   'src/components/ZoomablePhoto.tsx': { use: 'gesture', count: 1 },
+  // The painted garden pans sideways under a dragging finger (gesture).
+  'src/garden-world/engine.ts': { use: 'gesture', count: 1 },
+});
+
+/**
+ * Durations derived as a factor of another role (Motion Contract M1, #2548).
+ * Every other duration is a named role in `design/tokens.json`. The recap
+ * film runs on its own scene clock (Playback, 4.8), and its pace variants
+ * are deliberate ratios of one base beat.
+ */
+export const REGISTERED_DURATION_MULTIPLIERS = Object.freeze({
+  'src/components/RecapFilmScene.css': {
+    use: 'Playback scene clock pace ratios (4.8)',
+    count: 5,
+  },
 });
 
 /** The registrations by rule. */
@@ -116,6 +200,7 @@ export const REGISTRATIONS = Object.freeze({
   infinite: REGISTERED_LOOPS,
   'layout-transition': REGISTERED_LAYOUT_TRANSITIONS,
   'pointer-tracking': REGISTERED_POINTER_TRACKING,
+  'duration-multiplier': REGISTERED_DURATION_MULTIPLIERS,
 });
 
 /**
@@ -244,6 +329,16 @@ const TRANSITION_DECLARATION =
   /(^|[;{\s])(transition(?:-property)?)\s*:\s*([^;{}]+)/g;
 
 /**
+ * A factor on a duration role, e.g. `calc(var(--duration-context) * 2)`. A
+ * stagger index step (`--duration-stagger-item`) and `* 0` are not.
+ */
+const CSS_DURATION_MULTIPLIER =
+  /calc\(var\(--duration-(?!stagger-item\))[a-z-]+\)\s*\*\s*(?!0\))[0-9.]+\)/g;
+/** A factor on a role, e.g. `roles.context * 2` or `durationMs('…') * 2`. */
+const TS_DURATION_MULTIPLIER =
+  /\broles\.\w+\s*\*\s*[0-9.]+|durationMs\([^)]*\)\s*\*\s*[0-9.]+/g;
+
+/**
  * Whether a transition declaration moves a layout property (or `all`). One
  * declaration counts once, however many layout properties it lists: a
  * sanctioned `disclose` is one transition on one container.
@@ -278,6 +373,9 @@ export function scanCss(text) {
   }
   for (const match of source.matchAll(TRANSITION_DECLARATION))
     if (transitionsLayout(match[3])) counts['layout-transition'] += 1;
+  counts['duration-multiplier'] = (
+    source.match(CSS_DURATION_MULTIPLIER) ?? []
+  ).length;
   return counts;
 }
 
@@ -298,6 +396,12 @@ export function scanTs(text) {
   counts['pointer-tracking'] =
     (source.match(POINTER_LISTENER) ?? []).length +
     (source.match(POINTER_HANDLER) ?? []).length;
+  counts['reduced-motion-query'] = (
+    source.match(/prefers-reduced-motion/g) ?? []
+  ).length;
+  counts['duration-multiplier'] = (
+    source.match(TS_DURATION_MULTIPLIER) ?? []
+  ).length;
   return counts;
 }
 
@@ -324,6 +428,8 @@ const RULE_HELP = Object.freeze({
     'Update REGISTERED_LAYOUT_TRANSITIONS only with a reviewed `disclose` use listed in Motion Contract 4.2.',
   'pointer-tracking':
     'Update REGISTERED_POINTER_TRACKING only with a reviewed gesture owner or pointer input (Motion Contract 4.6, M14).',
+  'duration-multiplier':
+    'Add a named duration role to design/tokens.json instead (Motion Contract M1); update REGISTERED_DURATION_MULTIPLIERS only for a reviewed Playback scene clock (4.8).',
 });
 
 /**

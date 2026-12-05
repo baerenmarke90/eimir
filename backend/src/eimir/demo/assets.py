@@ -1,4 +1,7 @@
-"""Curated local stock-photo assets for the canonical demo Space.
+"""Curated local media assets for the canonical demo Space.
+
+The set is licensed stock photos plus images supplied by the project owner
+(the persona portraits of fictional people), recorded with provider ``eimir``.
 
 This module validates the complete manifest before demo mutation and imports
 bytes only through the normal attachment/media pipeline. It intentionally has
@@ -24,8 +27,15 @@ from eimir.authorization import AuthorizationContext
 
 SCHEMA_VERSION = 1
 MIN_CURATED_ASSETS = 12
-MAX_CURATED_ASSETS = 20
-ALLOWED_PROVIDERS = frozenset({"pexels", "pixabay"})
+MAX_CURATED_ASSETS = 32
+# ``eimir`` marks an image supplied by the project owner, not a stock photo.
+ORIGINAL_PROVIDER = "eimir"
+COMMONS_PROVIDER = "wikimedia-commons"
+ALLOWED_PROVIDERS = frozenset({"pexels", "pixabay", COMMONS_PROVIDER, ORIGINAL_PROVIDER})
+# Wikimedia Commons files are accepted only when their author waived every
+# right: no attribution or share-alike duty may travel with a demo fixture.
+COMMONS_LICENSES = frozenset({"CC0 1.0 Universal", "Public domain"})
+ORIGINAL_SOURCE_PATH_PREFIX = "/baerenmarke90/eimir/"
 PIXABAY_CC0_CUTOFF = date(2019, 1, 9)
 PIXABAY_TERMS_URL = "https://pixabay.com/service/terms/"
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -38,6 +48,8 @@ MIME_BY_FORMAT = {
 SOURCE_HOSTS = {
     "pexels": frozenset({"pexels.com", "www.pexels.com"}),
     "pixabay": frozenset({"pixabay.com", "www.pixabay.com"}),
+    COMMONS_PROVIDER: frozenset({"commons.wikimedia.org"}),
+    ORIGINAL_PROVIDER: frozenset({"github.com"}),
 }
 
 
@@ -128,6 +140,10 @@ def _source_url(provider: str, value: str, *, asset_id: str) -> str:
         )
     if not parsed.path or parsed.path == "/":
         raise DemoAssetError(f"Demo asset {asset_id!r} source page URL has no asset path.")
+    if provider == ORIGINAL_PROVIDER and not parsed.path.startswith(ORIGINAL_SOURCE_PATH_PREFIX):
+        raise DemoAssetError(
+            f"Demo asset {asset_id!r} must point to its source inside the eimir. repository."
+        )
     return value
 
 
@@ -236,6 +252,14 @@ def _parse_asset(record: object, *, images_dir: Path) -> DemoAsset:
             raise DemoAssetError(
                 f"Demo asset {asset_id!r} must document the Pixabay terms as its CC0 basis."
             )
+
+    if provider == COMMONS_PROVIDER and (
+        license_name not in COMMONS_LICENSES or attribution_required
+    ):
+        raise DemoAssetError(
+            f"Demo asset {asset_id!r} from Wikimedia Commons must be CC0 or public domain "
+            "without an attribution requirement."
+        )
 
     return DemoAsset(
         id=asset_id,

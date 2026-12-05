@@ -16,6 +16,7 @@ import {
   PARTNER_QUICK_ACTIONS_ENTITLEMENT_REQUIRED,
 } from '../client/partnerQuickActions';
 import { proPaywallPath } from '../client/routes';
+import { postSnackbar } from '../client/snackbar';
 import {
   entitlementLoader,
   useSpaceCapability,
@@ -25,21 +26,20 @@ import { useDismissiblePopover } from '../client/useDismissiblePopover';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useMediaQuery } from '../client/useMediaQuery';
 import { useTranslation } from '../i18n';
+import { haptic } from '../motion/haptics';
+import { usePresentationPresence } from '../motion/presence';
+import { observeViewSettled } from '../motion/visibility';
 import { AvatarPhoto, type AvatarPhotoHandle } from './AvatarPhoto';
 import type { CouplePresenceAvatarAction } from './CouplePresence';
-import { postSnackbar } from '../client/snackbar';
-import { DestinationIcon } from './DestinationIcon';
 import { EimirIcon } from './EimirIcon';
 import { type GestureFlight, startGestureFlight } from './gestureFlight';
 import { ProMark } from './ProMark';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
-import { usePresentationPresence } from '../motion/presence';
 import {
   isGestureCooldown,
   type PartnerAction,
   usePartnerGesture,
 } from './usePartnerGesture';
-import { haptic } from '../motion/haptics';
 import './PartnerQuickActions.css';
 
 const EXPANDED_QUERY = '(min-width: 840px)';
@@ -151,7 +151,10 @@ export function PartnerQuickActions({
     present: expandedPresent,
     presenceState: expandedPresenceState,
     completeExit: completeExpandedExit,
-  } = usePresentationPresence(desiredExpandedOpen);
+  } = usePresentationPresence(
+    desiredExpandedOpen,
+    panelRef as RefObject<Element | null>,
+  );
   const compactOpen = isOpen && !isExpanded && !expandedPresent;
 
   const loadEntitlement = useMemo(
@@ -260,6 +263,17 @@ export function PartnerQuickActions({
     },
     [],
   );
+  // Leaving Wir leaves no sheet behind above the next page: the kept page is
+  // only hidden, and the sheet lives outside it. A running send goes on.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (!isOpen || !trigger) return;
+    return observeViewSettled(trigger, () => {
+      flightRef.current?.cancel();
+      flightRef.current = null;
+      close();
+    });
+  }, [close, isOpen, triggerRef]);
   const submit = (action: PartnerAction, button?: HTMLElement) => {
     const holder: { flight: GestureFlight | null } = { flight: null };
     const accepted = gesture.send(action, (succeeded) => {
@@ -488,7 +502,7 @@ export function PartnerQuickActions({
           }}
         >
           <span className="partner-quick-action-icon" aria-hidden="true">
-            <DestinationIcon icon="private" />
+            <EimirIcon name="nachrichten" />
           </span>
           <span className="partner-quick-action-copy">
             <strong>{t('onceMessages.title')}</strong>
@@ -501,7 +515,9 @@ export function PartnerQuickActions({
       {feedback ? (
         <p
           className={`partner-quick-actions-feedback is-${feedback.tone}${
-            feedback.tone === 'success' ? ' eimir-motion-success' : ''
+            feedback.tone === 'success'
+              ? ' eimir-motion-success eimir-motion-success-card'
+              : ''
           }`}
           role={feedback.tone === 'error' ? 'alert' : 'status'}
           aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'}
@@ -547,7 +563,6 @@ export function PartnerQuickActions({
       ref={panelRef as RefObject<HTMLElement>}
       id={surfaceId}
       className="partner-quick-actions-popover"
-      data-presence={expandedPresenceState}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}

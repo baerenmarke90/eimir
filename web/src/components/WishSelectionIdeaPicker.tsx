@@ -1,17 +1,23 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { DateIdeasApi } from '../api/generated/apis/DateIdeasApi';
+import type { DateIdea } from '../api/generated/models/DateIdea';
 import type { DateIdeaCatalog } from '../api/generated/models/DateIdeaCatalog';
 import {
   type DateIdeasFilterState,
   filterDateIdeas,
+  type GuidedAnswers,
+  guidedDateIdeasFilter,
+  guidedResultWindow,
+  nextGuidedOffset,
 } from '../client/dateIdeas';
 import { proPaywallPath } from '../client/routes';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import { DateIdeaCard } from './DateIdeaCard';
 import { DateIdeaFilters } from './DateIdeaFilters';
+import { DateIdeasGuide, DateIdeasGuidedResult } from './DateIdeasGuide';
 import { EimirIcon } from './EimirIcon';
 import { ProblemState } from './ProblemState';
 import { ProMark } from './ProMark';
@@ -26,6 +32,9 @@ const PAGE_SIZE = 12;
  * and `Filtern` sheet as discovery, one action per card, no intro. The
  * selected IDs stay in the selection task's in-memory draft. Free Spaces see
  * the calm locked hint with the shared Pro paywall; Wishes stay usable.
+ * The guided "what fits today?" entry (#2582, #2589) works as in discovery:
+ * its answers become the filters and the three fitting ideas come first,
+ * each with the same pick action.
  */
 export function WishSelectionIdeaPicker({
   api,
@@ -57,6 +66,13 @@ export function WishSelectionIdeaPicker({
   const { t } = useTranslation();
   const [filter, setFilter] = useState<DateIdeasFilterState>({});
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // The guided result replaces the list until the way back is chosen.
+  const [guided, setGuided] = useState<{
+    offset: number;
+    relaxed: GuidedAnswers;
+  } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const focusFirstOnClose = useRef(false);
   const data = catalog.data;
   const ideas = useMemo(
     () => filterDateIdeas(data?.ideas ?? [], filter),
@@ -110,95 +126,179 @@ export function WishSelectionIdeaPicker({
   const placeLabels = new Map(
     data.placeTypes.map((item) => [item.id, item.label]),
   );
+  const focusIdea = (id: string | undefined) =>
+    window.requestAnimationFrame(() => {
+      if (!id) return;
+      const target = root.current?.querySelector<HTMLElement>(
+        `[data-date-idea-key="${CSS.escape(id)}"]`,
+      );
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
+    });
+  const showAll = (next: DateIdeasFilterState, keepId?: string) => {
+    const index = keepId
+      ? filterDateIdeas(data.ideas, next).findIndex(
+          (item) => item.id === keepId,
+        )
+      : -1;
+    setFilter(next);
+    setGuided(null);
+    setVisibleCount(
+      Math.max(PAGE_SIZE, Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE),
+    );
+    window.scrollTo({ top: 0 });
+    focusIdea(keepId);
+  };
+  const resultIdeas = guided ? guidedResultWindow(ideas, guided) : [];
+  const filters = (chipsOnly: boolean) => (
+    <DateIdeaFilters
+      catalog={data}
+      filter={filter}
+      matchCount={ideas.length}
+      chipsOnly={chipsOnly}
+      onChange={(next) => {
+        setVisibleCount(PAGE_SIZE);
+        setFilter(next);
+        if (guided) setGuided({ offset: 0, relaxed: {} });
+      }}
+    />
+  );
+  const card = (idea: DateIdea) => {
+    const titleId = `wish-selection-pick-${idea.id}`;
+    const chosen = selectedIds.includes(idea.id);
+    return (
+      <li
+        key={idea.id}
+        className="date-idea"
+        data-date-idea-key={idea.id}
+        tabIndex={-1}
+      >
+        <DateIdeaCard
+          api={api}
+          accountId={accountId}
+          spaceId={spaceId}
+          idea={idea}
+          titleId={titleId}
+          categoryLabel={categoryLabels.get(idea.category)}
+          placeLabel={placeLabels.get(idea.placeType)}
+          catalogLocale={data.locale}
+          actions={
+            <AddActionButton
+              icon={chosen ? 'check' : 'hinzufuegen'}
+              className={chosen ? 'is-chosen' : ''}
+              label={t(
+                chosen ? 'wishSelection.ideaAdded' : 'wishSelection.ideaAdd',
+              )}
+              aria-pressed={chosen}
+              aria-describedby={titleId}
+              disabled={!chosen && full}
+              onClick={() => onToggle(idea.id)}
+            />
+          }
+        />
+      </li>
+    );
+  };
+  const fullNotice = full ? (
+    <p className="wish-selection-support" role="status">
+      {t('wishSelection.ideasFull')}
+    </p>
+  ) : null;
+
   return (
-    <div className="wish-selection-ideas">
+    <div ref={root} className="wish-selection-ideas">
       {data.totalCount > 0 ? (
-        <DateIdeaFilters
+        <DateIdeasGuide
           catalog={data}
-          filter={filter}
-          matchCount={ideas.length}
-          onChange={(next) => {
+          showEntry={!guided}
+          onComplete={(answers) => {
+            const result = guidedDateIdeasFilter(data.ideas, answers);
+            setFilter(result.filter);
             setVisibleCount(PAGE_SIZE);
-            setFilter(next);
+            setGuided({ offset: 0, relaxed: result.relaxed });
+            focusFirstOnClose.current = true;
+            window.scrollTo({ top: 0 });
+          }}
+          onClosed={() => {
+            if (!focusFirstOnClose.current) return;
+            focusFirstOnClose.current = false;
+            focusIdea(
+              root.current?.querySelector<HTMLElement>(
+                '.date-ideas-result [data-date-idea-key]',
+              )?.dataset.dateIdeaKey,
+            );
           }}
         />
-      ) : (
-        <UiState
-          kind="empty"
-          title={t('dateIdeas.catalogEmpty.title')}
-          body={t('dateIdeas.catalogEmpty.body')}
-        />
-      )}
-      {data.totalCount > 0 && ideas.length === 0 ? (
-        <UiState
-          kind="empty"
-          title={t('dateIdeas.empty.title')}
-          body={t('dateIdeas.empty.body')}
-          action={
+      ) : null}
+      {guided && resultIdeas.length ? (
+        <DateIdeasGuidedResult
+          catalog={data}
+          relaxed={guided.relaxed}
+          heading
+          matchCount={ideas.length}
+          shownCount={resultIdeas.length}
+          chips={filters(true)}
+          onAnother={() => {
+            const offset = nextGuidedOffset(guided.offset, ideas.length);
+            setGuided({ ...guided, offset });
+            focusIdea(ideas[offset]?.id);
+          }}
+          onAllMatches={() => showAll(filter, resultIdeas[0].id)}
+          onAllIdeas={() => showAll({}, resultIdeas[0].id)}
+        >
+          {fullNotice}
+          <ul key={guided.offset} className="date-ideas-list">
+            {resultIdeas.map(card)}
+          </ul>
+        </DateIdeasGuidedResult>
+      ) : null}
+      {guided && resultIdeas.length ? null : (
+        <>
+          {data.totalCount > 0 ? (
+            filters(false)
+          ) : (
+            <UiState
+              kind="empty"
+              title={t('dateIdeas.catalogEmpty.title')}
+              body={t('dateIdeas.catalogEmpty.body')}
+            />
+          )}
+          {data.totalCount > 0 && ideas.length === 0 ? (
+            <UiState
+              kind="empty"
+              title={t('dateIdeas.empty.title')}
+              body={t('dateIdeas.empty.body')}
+              action={
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setFilter({});
+                    setVisibleCount(PAGE_SIZE);
+                  }}
+                >
+                  {t('dateIdeas.filters.reset')}
+                </button>
+              }
+            />
+          ) : null}
+          {fullNotice}
+          <ul className="date-ideas-list">
+            {ideas.slice(0, visibleCount).map(card)}
+          </ul>
+          {ideas.length > visibleCount ? (
             <button
               type="button"
               className="secondary"
-              onClick={() => {
-                setFilter({});
-                setVisibleCount(PAGE_SIZE);
-              }}
+              onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
             >
-              {t('dateIdeas.filters.reset')}
+              {t('dateIdeas.showMore', {
+                count: Math.min(PAGE_SIZE, ideas.length - visibleCount),
+              })}
             </button>
-          }
-        />
-      ) : null}
-      {full ? (
-        <p className="wish-selection-support" role="status">
-          {t('wishSelection.ideasFull')}
-        </p>
-      ) : null}
-      <ul className="date-ideas-list">
-        {ideas.slice(0, visibleCount).map((idea) => {
-          const titleId = `wish-selection-pick-${idea.id}`;
-          const chosen = selectedIds.includes(idea.id);
-          return (
-            <li key={idea.id} className="date-idea">
-              <DateIdeaCard
-                api={api}
-                accountId={accountId}
-                spaceId={spaceId}
-                idea={idea}
-                titleId={titleId}
-                categoryLabel={categoryLabels.get(idea.category)}
-                placeLabel={placeLabels.get(idea.placeType)}
-                catalogLocale={data.locale}
-                actions={
-                  <AddActionButton
-                    icon={chosen ? 'check' : 'hinzufuegen'}
-                    className={chosen ? 'is-chosen' : ''}
-                    label={t(
-                      chosen
-                        ? 'wishSelection.ideaAdded'
-                        : 'wishSelection.ideaAdd',
-                    )}
-                    aria-pressed={chosen}
-                    aria-describedby={titleId}
-                    disabled={!chosen && full}
-                    onClick={() => onToggle(idea.id)}
-                  />
-                }
-              />
-            </li>
-          );
-        })}
-      </ul>
-      {ideas.length > visibleCount ? (
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-        >
-          {t('dateIdeas.showMore', {
-            count: Math.min(PAGE_SIZE, ideas.length - visibleCount),
-          })}
-        </button>
-      ) : null}
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

@@ -551,7 +551,13 @@ class FreshHistoryTest(ExportTestCase):
         # Decision D7, runbook 6.4 step 3: one more commit, parent = the snapshot of main.
         target = self.temp / "core.git"
         first = self.snapshot(self.export(), "core.git")
-        self.commit({"docs/release-line.md": "updater\n"})
+        # Stage only the release-line file: `git add --all` would also re-stage
+        # run.sh without its index-only executable bit where core.fileMode is on.
+        release_file = self.repo / "docs" / "release-line.md"
+        release_file.parent.mkdir(parents=True, exist_ok=True)
+        release_file.write_bytes(b"updater\n")
+        git(self.repo, "add", "docs/release-line.md")
+        git(self.repo, "commit", "--quiet", "-m", "release line")
         shutil.rmtree(self.out)
         manifest = self.export()
         branch = "release/android-test.14-20261026"

@@ -224,9 +224,7 @@ def test_idea_images_are_protected_like_the_catalog(client, session: Session, co
     listing = _ideas(client, space_id, couple["token_b"], locale="en").json()
     by_id = {idea["id"]: idea for idea in listing["ideas"]}
     assert by_id["eimir-date-001"]["image"]["id"] == "eimir-date-001"
-    # Ideas rewritten by the 2026-12 copy review show their category image until
-    # they get their own again.
-    assert by_id["eimir-date-004"]["image"]["id"] == "category-food_drink"
+    assert by_id["eimir-date-004"]["image"]["id"] == "eimir-date-004"
     assert by_id["eimir-date-001"]["image"]["width"] == 1200
     assert by_id["eimir-date-001"]["image"]["alt"].startswith("Three snacks")
 

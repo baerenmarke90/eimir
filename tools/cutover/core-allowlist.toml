@@ -184,6 +184,11 @@ patterns = [
 decision = "D2"
 
 [[exclude]]
+id = "pro-ci"
+reason = "The pull request checks of the private repository and their operator-runner contract (runbook 6.1); eimir-core never routes a job to the operator runner."
+patterns = [".github/workflows/pro-ci.yml", "tools/ci/test_pro_ci_workflow.py"]
+
+[[exclude]]
 id = "design-reference-media"
 reason = "Generated design reference images and implementation evidence media (about 0.6 GB). The text records next to them stay; the archive keeps the media."
 decision = "D3"
@@ -268,6 +273,11 @@ patterns = [
   ".github/workflows/core-advance.yml",
   ".github/actions/attest-release-artifact/**",
 ]
+
+[[forbidden]]
+id = "pro-ci"
+reason = "The private repository's checks route jobs to the operator runner; they never reach eimir-core."
+patterns = [".github/workflows/pro-ci.yml", "tools/ci/test_pro_ci_workflow.py"]
 
 # --------------------------------------------------------------------------
 # Transforms of included files (each must apply exactly; otherwise the export
@@ -478,6 +488,16 @@ id = "operator-runner-switch"
 text = "EIMIR_PR_RUNNER"
 paths = [".github/**"]
 reason = "The repository variable that selects the operator runner has no meaning in eimir-core."
+[[gates.forbidden_text]]
+id = "pro-runner-label"
+text = "eimir-operator-kvm"
+paths = [".github/**"]
+reason = "The label of the eimir-pro operator runner (runbook 6.1); no eimir-core job may ask for it."
+[[gates.forbidden_text]]
+id = "pro-runner-switch"
+text = "EIMIR_PRO_RUNNER"
+paths = [".github/**"]
+reason = "The repository variable that routes eimir-pro jobs to the operator runner has no meaning in eimir-core."
 
 # Files that must be present, with text they must contain (the licensing
 # decision of the Provenance job in .github/workflows/ci.yml).

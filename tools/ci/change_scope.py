@@ -96,6 +96,9 @@ SELF_VALIDATING_TOOLING_OWNERS = {
     # Core Advance (Decision 0019, D2) drives the same publisher; its contract
     # tests live in tools/ci/test_release_publish_workflow.py.
     ".github/workflows/core-advance.yml": RELEASE_PUBLISH_WORKFLOW,
+    # Pro CI and its operator-runner contract (Decision 0019, runbook 6.1).
+    ".github/workflows/pro-ci.yml": RELEASE_PUBLISH_WORKFLOW,
+    "tools/ci/test_pro_ci_workflow.py": RELEASE_PUBLISH_WORKFLOW,
     "scripts/verify_release_asset_set.py": RELEASE_PUBLISH_WORKFLOW,
     "tools/ci/test_image_archive_config.py": RELEASE_PUBLISH_WORKFLOW,
     "tools/ci/test_release_publish_workflow.py": RELEASE_PUBLISH_WORKFLOW,

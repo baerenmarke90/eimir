@@ -56,6 +56,11 @@ decision = "D2"
 core_exclude = "official-release-pipeline"
 
 [[include]]
+id = "pro-ci"
+reason = "The pull request checks of this repository and their operator-runner contract (runbook 6.1)."
+core_exclude = "pro-ci"
+
+[[include]]
 id = "pro-coupled-core-tests"
 reason = "Core test modules that import eimir_pro at module level (decision D5); they run here against a pinned Core."
 decision = "D5"

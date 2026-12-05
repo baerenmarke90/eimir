@@ -381,6 +381,18 @@ def core_main() -> str:
     )
 
 
+def core_pin() -> str:
+    """The Core revision a Pro pull request is tested against (read only).
+
+    The Core revision the test channel selects, which is what the publisher
+    builds with; before the channel selects one (first days after seeding),
+    Core main.
+    """
+    if core_repository() is None:
+        raise ChannelError(f"A Core pin needs {CORE_REPOSITORY_ENV}")
+    return selected_core_revision(selected_identity()) or core_main()
+
+
 def core_contains(base: str, head: str) -> bool:
     """Whether `head` is `base` or a descendant of it in the Core repository."""
     if base == head:
@@ -1510,8 +1522,18 @@ def main() -> int:
     composition.add_argument("--core", type=Path, required=True)
     composition.add_argument("--core-revision", required=True)
     composition.add_argument("--target", type=Path, required=True)
+    pin = subparsers.add_parser("core-pin")
+    pin.add_argument("--github-output", type=Path, required=True)
     args = parser.parse_args()
     try:
+        if args.command == "core-pin":
+            # Read only, and also for pull requests (Pro CI): no main-branch or
+            # owning-repository restriction, because nothing is published.
+            core = core_pin()
+            with args.github_output.open("a") as stream:
+                stream.write(f"core_revision={core}\n")
+            print(f"Pro tests run against Core {core}")
+            return 0
         if args.command == "compose-source":
             # A local file operation on two checkouts; it publishes nothing.
             if core_repository() is None:

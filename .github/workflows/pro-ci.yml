@@ -1,0 +1,204 @@
+name: Pro CI
+
+# Pull request and main checks of the private eimir-pro repository (Decision
+# 0019, runbook 6.1). This file lives only in eimir-pro; the Core export
+# excludes it (tools/cutover/core-allowlist.toml, group pro-ci).
+#
+# - Without the variable EIMIR_CORE_REPOSITORY (the monorepo, any fork) every
+#   job is skipped at no runner cost.
+# - The test jobs run on the operator runner (label eimir-operator-kvm) only when
+#   the repository variable EIMIR_PRO_RUNNER is 'operator', the repository is
+#   private and the event is not a pull request from a fork. Anything else, and
+#   the fallback for a broken runner (delete the variable), is GitHub-hosted.
+# - Nothing here signs, publishes, attests or writes; those jobs stay in the
+#   release workflows on GitHub-hosted runners (tools/ci/test_pro_ci_workflow.py).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pro-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.15.2"
+  UV_VERSION: "0.12.15"
+
+jobs:
+  pro-tests:
+    name: Pro Tests
+    if: vars.EIMIR_CORE_REPOSITORY != ''
+    runs-on: >-
+      ${{ (vars.EIMIR_PRO_RUNNER == 'operator' &&
+           github.event.repository.private == true &&
+           (github.event_name != 'pull_request' ||
+            github.event.pull_request.head.repo.full_name == github.repository))
+          && fromJSON('["self-hosted", "linux", "x64", "eimir-operator-kvm"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: eimir
+          POSTGRES_PASSWORD: eimir
+          POSTGRES_DB: eimir_test
+        # A dynamic host port: parallel jobs on one operator machine must not
+        # compete for 5432.
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U eimir -d eimir_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      EIMIR_ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test database on the port the runner assigned
+        # The job context is not available in job-level env.
+        run: echo "EIMIR_TEST_DATABASE_URL=postgresql+psycopg://eimir:eimir@localhost:${{ job.services.postgres.ports['5432'] }}/eimir_test" >> "$GITHUB_ENV"
+      - name: Core revision under test
+        id: pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EIMIR_TEST_CHANNEL_REPOSITORY: ${{ vars.EIMIR_TEST_CHANNEL_REPOSITORY }}
+          EIMIR_TEST_CHANNEL_INSTANCE: ${{ vars.EIMIR_TEST_CHANNEL_INSTANCE }}
+          EIMIR_CORE_REPOSITORY: ${{ vars.EIMIR_CORE_REPOSITORY }}
+          EIMIR_CORE_READ_TOKEN: ${{ secrets.EIMIR_CORE_READ_TOKEN }}
+        run: python3 scripts/test_deployment_channel.py core-pin --github-output "$GITHUB_OUTPUT"
+      - name: Checkout the Core revision under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.EIMIR_CORE_REPOSITORY }}
+          ref: ${{ steps.pin.outputs.core_revision }}
+          path: .eimir-core-source
+          persist-credentials: false
+          token: ${{ secrets.EIMIR_CORE_READ_TOKEN || github.token }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Pinned uv
+        if: runner.environment == 'github-hosted'
+        run: python -m pip install "uv==$UV_VERSION"
+      - name: Pinned uv and Python on the operator runner
+        if: runner.environment != 'github-hosted'
+        # The machine's own Python only bootstraps the pinned uv; the tests run
+        # on the pinned Python that uv installs (no system packages change).
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/uv-tool"
+          "$RUNNER_TEMP/uv-tool/bin/python" -m pip install --quiet "uv==$UV_VERSION"
+          echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/uv-tool/bin/uv" python install "$PYTHON_VERSION"
+          echo "PYTHON=$("$RUNNER_TEMP/uv-tool/bin/uv" python find "$PYTHON_VERSION")" >> "$GITHUB_ENV"
+      - name: Pro tests from a clean copy on top of the Core wheel of that revision
+        env:
+          EIMIR_CORE_ROOT: ${{ github.workspace }}/.eimir-core-source
+          CORE_REVISION: ${{ steps.pin.outputs.core_revision }}
+        run: |
+          set -euo pipefail
+          test "$(git -C "$EIMIR_CORE_ROOT" rev-parse HEAD)" = "$CORE_REVISION"
+          bash "$EIMIR_CORE_ROOT/tools/ci/pro_extraction_dry_run.sh" -m ""
+
+  workflow-contracts:
+    name: Pro Workflow Contracts
+    if: vars.EIMIR_CORE_REPOSITORY != ''
+    runs-on: >-
+      ${{ (vars.EIMIR_PRO_RUNNER == 'operator' &&
+           github.event.repository.private == true &&
+           (github.event_name != 'pull_request' ||
+            github.event.pull_request.head.repo.full_name == github.repository))
+          && fromJSON('["self-hosted", "linux", "x64", "eimir-operator-kvm"]') || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Pinned Python on the operator runner
+        if: runner.environment != 'github-hosted'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/uv-tool"
+          "$RUNNER_TEMP/uv-tool/bin/python" -m pip install --quiet "uv==$UV_VERSION"
+          "$RUNNER_TEMP/uv-tool/bin/uv" python install "$PYTHON_VERSION"
+          "$RUNNER_TEMP/uv-tool/bin/uv" venv --python "$PYTHON_VERSION" "$RUNNER_TEMP/python"
+          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+      - name: Release, publisher and runner workflow contracts
+        run: |
+          set -euo pipefail
+          for test in \
+            test_pro_ci_workflow \
+            test_release_evidence \
+            test_release_publish_workflow \
+            test_test_deployment_channel \
+            test_image_archive_config \
+            test_verify_release_asset_set \
+            test_android_firebase_configuration \
+            test_supply_chain_state \
+            test_release_manifest; do
+            python -m unittest "tools/ci/$test.py"
+          done
+
+  secret-scan:
+    name: Pro Secret Scan
+    if: vars.EIMIR_CORE_REPOSITORY != ''
+    runs-on: >-
+      ${{ (vars.EIMIR_PRO_RUNNER == 'operator' &&
+           github.event.repository.private == true &&
+           (github.event_name != 'pull_request' ||
+            github.event.pull_request.head.repo.full_name == github.repository))
+          && fromJSON('["self-hosted", "linux", "x64", "eimir-operator-kvm"]') || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The complete history of the checked-out ref (see ci.yml in eimir-core).
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo \
+            zricethezav/gitleaks:v8.24.3 \
+            detect --source . --log-opts="HEAD" --redact --verbose --exit-code 1
+
+  gate:
+    # The required check of the eimir-pro ruleset, together with Pro Secret
+    # Scan. GitHub-hosted, so it reports even when the operator runner is down.
+    name: Pro PR Gate
+    needs: [pro-tests, workflow-contracts, secret-scan]
+    if: ${{ !cancelled() && vars.EIMIR_CORE_REPOSITORY != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every Pro check passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          set -euo pipefail
+          echo "Results: $RESULTS"
+          python3 -c '
+          import json, os, sys
+          results = json.loads(os.environ["RESULTS"])
+          sys.exit(0 if results and all(result == "success" for result in results) else 1)
+          '

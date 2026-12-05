@@ -7,5 +7,5 @@ eimir. Android 0.2.0-test.121
 - Tapping a plus raises the editor smoothly and lets it sink away on close.
 - The Moment cloud no longer shows a pale box around its stage.
 
-The product changes come from main at 643e500ea18909cb461969e4ea13465fcdbcc762.
+The product changes come from main at 02df8d3c067d7d9f646be62b110df78e7b27618b.
 Install over test.120 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 121.

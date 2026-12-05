@@ -134,7 +134,8 @@
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/MilestoneProductPage.tsx",
-        "web/src/components/PlanProductPage.tsx"
+        "web/src/components/PlanProductPage.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "recap-film-pictures.spec.ts": {
@@ -154,7 +155,8 @@
       "roots": [
         "web/src/components/IdentityEntry.tsx",
         "web/src/components/NativeSessionGate.tsx",
-        "web/src/components/FirstSpaceGate.tsx"
+        "web/src/components/FirstSpaceGate.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ],
       "always": true
     },
@@ -253,7 +255,8 @@
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/PlanningCreatePage.tsx",
-        "web/src/components/PrivateAreaProductPage.tsx"
+        "web/src/components/PrivateAreaProductPage.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ],
       "always": true
     },
@@ -299,7 +302,8 @@
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/client/taskOrigin.tsx",
-        "web/src/components/MomentCreateMenu.tsx"
+        "web/src/components/MomentCreateMenu.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "heart-moment-delete-ownership.spec.ts": {
@@ -441,7 +445,8 @@
         "web/src/deferredModules.tsx",
         "web/src/components/AppShell.tsx",
         "web/src/components/SettingsPage.tsx",
-        "web/src/components/LegalDocumentText.tsx"
+        "web/src/components/LegalDocumentText.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "mobile-header-more.spec.ts": {
@@ -656,7 +661,8 @@
         "web/src/components/TodayPage.tsx",
         "web/src/components/SettingsPage.tsx",
         "web/src/components/Snackbar.tsx",
-        "web/src/motion/gesture/swipeDismiss.ts"
+        "web/src/motion/gesture/swipeDismiss.ts",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "people-moments.spec.ts": {
@@ -870,7 +876,8 @@
         "web/src/components/TodayPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MilestoneProductPage.tsx",
-        "web/src/components/MemoryProductPage.tsx"
+        "web/src/components/MemoryProductPage.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "planning-focused-create.spec.ts": {
@@ -963,7 +970,8 @@
       "roots": [
         "web/src/components/AppShell.tsx",
         "web/src/components/PrivateAreaProductPage.tsx",
-        "web/src/components/M4ProductPages.tsx"
+        "web/src/components/M4ProductPages.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "private-token-contrast.spec.ts": {
@@ -983,7 +991,8 @@
         "web/src/components/ProfilePage.tsx",
         "web/src/components/PrivatePartnerNotesPage.tsx",
         "web/src/components/AddAction.tsx",
-        "web/src/components/MomentCreateMenu.tsx"
+        "web/src/components/MomentCreateMenu.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ],
       "always": true
     },
@@ -1090,7 +1099,8 @@
         "web/src/components/SharedPlanningOverviewPage.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/ProfilePage.tsx",
-        "web/src/components/SettingsPage.tsx"
+        "web/src/components/SettingsPage.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "session-retention.spec.ts": {
@@ -1208,7 +1218,8 @@
         "web/src/components/MilestoneProductPage.tsx",
         "web/src/components/ChaptersOverviewPage.tsx",
         "web/src/components/MediaOverviewPage.tsx",
-        "web/src/components/StoryYearsPage.tsx"
+        "web/src/components/StoryYearsPage.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "story-featured-metadata.spec.ts": {
@@ -1279,7 +1290,8 @@
         "web/src/client/useDailyQuoteSetting.ts",
         "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
-        "web/src/components/SettingsPage.tsx"
+        "web/src/components/SettingsPage.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "today-freshness.spec.ts": {
@@ -1598,7 +1610,8 @@
         "web/src/components/SettingsIndexLive.tsx",
         "web/src/client/useAccountLanguage.ts",
         "web/src/i18n/index.ts",
-        "web/src/client/sessionPersistence.ts"
+        "web/src/client/sessionPersistence.ts",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "heart-voice-notes.spec.ts": {
@@ -2071,7 +2084,8 @@
         "web/src/client/partnerInvitations.ts",
         "web/src/components/SettingsPage.tsx",
         "web/src/components/ProfileIdentityPanel.tsx",
-        "web/src/components/PartnerAvatarPair.tsx"
+        "web/src/components/PartnerAvatarPair.tsx",
+        "web/src/components/MoreOverviewPage.tsx"
       ]
     },
     "shared-features.spec.ts": {

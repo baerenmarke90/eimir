@@ -1845,23 +1845,47 @@ def fresh_history(
     message: str,
     author: str,
     date: str | None,
+    branch: str = "main",
+    parent: str | None = None,
 ) -> str:
     """Create a local bare repository with one commit holding exactly the output tree.
 
     The commit is reproducible: the same tree, message, author and date give
     the same commit id. No remote is configured and nothing is pushed.
+
+    With `parent`, `target` is an existing snapshot repository instead (for
+    example the one `main` was written to) and the commit becomes the new
+    branch `branch` on top of that repository's branch `parent`: the Android
+    release line of decision D7 (runbook 6.4, step 3). The branch must not
+    exist yet; nothing else in the repository changes.
     """
     coverage = gate_coverage(out, manifest, config)
     if coverage.failed:
         raise ExportError("the output tree fails the coverage gate:\n" + "\n".join(coverage.details))
-    if target.exists() and any(target.iterdir()):
-        raise ExportError(f"{target} is not empty")
     match = re.fullmatch(r"\s*(.+?)\s*<([^<>]+)>\s*", author)
     if not match:
         raise ExportError(f"author must look like 'Name <email>', got {author!r}")
     name, email = match.groups()
-    target.mkdir(parents=True, exist_ok=True)
-    git(target, "init", "--quiet", "--bare", "--initial-branch=main")
+    parents: list[str] = []
+    if parent is None:
+        if branch != "main":
+            raise ExportError("a branch other than main needs a parent branch")
+        if target.exists() and any(target.iterdir()):
+            raise ExportError(f"{target} is not empty")
+        target.mkdir(parents=True, exist_ok=True)
+        git(target, "init", "--quiet", "--bare", "--initial-branch=main")
+    else:
+        if branch == parent:
+            raise ExportError("the new branch must differ from its parent branch")
+        for ref in (branch, parent):
+            git(target, "check-ref-format", "--branch", ref)
+        if git(target, "rev-parse", "--is-bare-repository").strip() != b"true":
+            raise ExportError(f"{target} is not a bare snapshot repository")
+        if git(target, "remote").strip():
+            raise ExportError(f"{target} unexpectedly has a remote")
+        if git(target, "for-each-ref", f"refs/heads/{branch}").strip():
+            raise ExportError(f"{target} already has the branch {branch}")
+        parents = ["-p", git(target, "rev-parse", "--verify", f"refs/heads/{parent}^{{commit}}").decode().strip()]
 
     files = sorted(manifest["files"], key=lambda item: item["path"])
     # git opens the paths itself; core.longpaths covers long Windows paths.
@@ -1897,8 +1921,7 @@ def fresh_history(
         GIT_COMMITTER_EMAIL=email,
         GIT_COMMITTER_DATE=when,
     )
-    commit = git(target, "commit-tree", tree, "-m", message, env=env).decode().strip()
-    git(target, "update-ref", "refs/heads/main", commit)
+    commit = git(target, "commit-tree", tree, *parents, "-m", message, env=env).decode().strip()
     if git(target, "remote").strip():
         raise ExportError(f"{target} unexpectedly has a remote")
     # Verify the commit against the manifest: same paths, modes and contents.
@@ -1912,6 +1935,8 @@ def fresh_history(
     expected = {item["path"]: (item["mode"], blob.decode()) for item, blob in zip(files, blobs, strict=True)}
     if actual != expected:
         raise ExportError("the snapshot commit does not match the manifest")
+    # Only a verified commit gets a branch; the empty old value refuses an existing one.
+    git(target, "update-ref", f"refs/heads/{branch}", commit, "")
     return commit
 
 
@@ -2142,6 +2167,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--author", default=SNAPSHOT_AUTHOR, help="default: the neutral identity of decision D6"
     )
     history.add_argument("--date", help="commit date (default: the source commit's date)")
+    history.add_argument(
+        "--parent",
+        help="existing branch of the snapshot repository --target to build on (the Android release line, "
+        "decision D7); without it --target must be empty and the commit is the root of main",
+    )
+    history.add_argument("--branch", default="main", help="branch to create (default: main); needs --parent otherwise")
 
     dry = commands.add_parser("dry-run", help="export, check and create the snapshot in one work directory")
     dry.add_argument("--rev", default="HEAD")
@@ -2188,8 +2219,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 message=args.message,
                 author=args.author,
                 date=args.date,
+                branch=args.branch,
+                parent=args.parent,
             )
-            print(f"Snapshot commit {commit} in {args.target} (bare, no remote, not pushed)")
+            print(f"Snapshot commit {commit} on {args.branch} in {args.target} (bare, no remote, not pushed)")
             return 0
         return dry_run(args, config, repo)
     except ExportError as error:

@@ -4,6 +4,7 @@ import {
   type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -44,9 +45,10 @@ import {
   profileTaskPath,
 } from '../client/routes';
 import { useTaskOrigin } from '../client/taskOrigin';
-import { useLocalCalendarDay } from '../client/useLocalCalendarDay';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
+import { useLocalCalendarDay } from '../client/useLocalCalendarDay';
 import { useTranslation } from '../i18n';
+import { usePresentationPresence } from '../motion/presence';
 import { AddActionButton } from './AddAction';
 import { DestinationIcon } from './DestinationIcon';
 import { DiscreetLock } from './DiscreetPlan';
@@ -139,7 +141,15 @@ function ImportantDateEditorSheet({
   onClose,
   onSubmit,
   onDelete,
+  surfaceRef,
+  exiting,
+  onExited,
 }: {
+  /** Presence writes `data-presence` on the backdrop (Exit `surface-exit`). */
+  surfaceRef: RefObject<HTMLDivElement | null>;
+  /** Closed: the sheet slides away, inert, until its exit ends. */
+  exiting: boolean;
+  onExited: () => void;
   date: ImportantDateView | null;
   people: RelatedPersonView[];
   pending: boolean;
@@ -197,6 +207,7 @@ function ImportantDateEditorSheet({
   );
 
   const closeEditor = useEditorHistoryEntry({
+    isActive: !exiting,
     isDirty,
     isCloseBlocked: pending || deletePending,
     onDiscardRequested: () => setShowDiscardConfirm(true),
@@ -213,9 +224,17 @@ function ImportantDateEditorSheet({
   }, [closeEditor, deletePending, isDirty, pending]);
 
   useModalLifecycle({
-    active: true,
+    active: !exiting,
     initialFocusRef: initialInputRef,
   });
+
+  const setBackdrop = useCallback(
+    (element: HTMLDivElement | null) => {
+      backdropRef.current = element;
+      surfaceRef.current = element;
+    },
+    [surfaceRef],
+  );
 
   useEffect(() => {
     const backdrop = backdropRef.current;
@@ -261,10 +280,10 @@ function ImportantDateEditorSheet({
 
   return (
     <div
-      ref={backdropRef}
+      ref={setBackdrop}
       className="focused-editor-backdrop"
-      data-create-entry={date ? undefined : true}
       role="presentation"
+      inert={exiting}
     >
       <section
         ref={dialogRef}
@@ -273,6 +292,14 @@ function ImportantDateEditorSheet({
         aria-modal="true"
         aria-labelledby="important-date-editor-title"
         onKeyDown={handleDialogKeyDown}
+        onAnimationEnd={(event) => {
+          if (
+            exiting &&
+            event.target === event.currentTarget &&
+            event.animationName === 'eimir-motion-surface-out'
+          )
+            onExited();
+        }}
       >
         <header className="focused-editor-header">
           <div className="focused-editor-heading">
@@ -723,6 +750,7 @@ export function ImportantDatesPanel({
     } | null) ?? {};
   const [editing, setEditing] = useState<ImportantDateView | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const editorSurfaceRef = useRef<HTMLDivElement | null>(null);
   // The month shown on the calendar sheet, as `YYYY-MM`.
   const [calendarMonth, setCalendarMonth] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -946,6 +974,19 @@ export function ImportantDatesPanel({
   });
 
   const editorOpen = isCreating || Boolean(editing);
+  // The editor rises as a sheet and slides away again when it closes
+  // (Enter `surface` / Exit `surface-exit`), showing the day it edited.
+  const {
+    present: editorPresent,
+    presenceState: editorPresence,
+    completeExit: completeEditorExit,
+  } = usePresentationPresence(editorOpen, editorSurfaceRef);
+  const shownEditing = useRef(editing);
+  // A sheet reopened during its exit is a new editor with a fresh draft.
+  const editorSession = useRef({ open: false, count: 0 });
+  if (editorOpen && !editorSession.current.open) editorSession.current.count++;
+  editorSession.current.open = editorOpen;
+  if (editorOpen) shownEditing.current = editing;
 
   useEffect(() => {
     if (!pendingDeleteFocus || editorOpen) return;
@@ -1834,9 +1875,13 @@ export function ImportantDatesPanel({
           </div>
         ) : null}
       </ShortTaskSheet>
-      {editorOpen ? (
+      {editorPresent ? (
         <ImportantDateEditorSheet
-          date={editing}
+          key={editorSession.current.count}
+          surfaceRef={editorSurfaceRef}
+          exiting={editorPresence === 'exiting'}
+          onExited={completeEditorExit}
+          date={editorOpen ? editing : shownEditing.current}
           people={people}
           pending={saveMutation.isPending}
           error={saveMutation.error}

@@ -228,8 +228,8 @@
     },
     "planning-focused-create.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "Focused Plan and Wish creation, draft safety, live route entry, and Back to the active Planning segment."
+      "baselineTests": 9,
+      "reason": "Focused Plan and Wish creation, draft safety, the rising create-task entry and its sinking exit, and Back to the active Planning segment."
     },
     "planning-reference.spec.ts": {
       "disposition": "FULL_REGRESSION",

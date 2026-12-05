@@ -53,7 +53,8 @@ export type EasingRole =
   | 'exit'
   | 'playback'
   | 'travel'
-  | 'settle';
+  | 'settle'
+  | 'sheet';
 
 export type CountRole = 'ambient-repeat' | 'stagger-max-items';
 

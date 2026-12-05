@@ -521,9 +521,6 @@ pattern = 'baerenmarke90/eimir(?![\w-])'
 paths = ["**"]
 reason = "After the cut-over the old name is the private archive; eimir-core must not point at it by accident."
 [[gates.forbidden_text.allow]]
-path = "web/capacitor.config.ts"
-reason = "appendUserAgent is baked into installed APKs; the bridge release keeps the old contact. After the bridge, change it in eimir-core so the next APK built there carries eimir-core (I4)."
-[[gates.forbidden_text.allow]]
 path = "docs/CUTOVER-RUNBOOK.md"
 reason = "The runbook names the old repository it renames and archives."
 [[gates.forbidden_text.allow]]

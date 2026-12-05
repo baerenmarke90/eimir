@@ -56,9 +56,8 @@ holds the tool that produces both trees from one revision and the checks they mu
    `"owner/repo#N"`, for example `"2183" = "baerenmarke90/eimir-core#1"`. The issue re-creation script (C9) is a
    separate piece; it only has to write this table.
 
-   Not rewritten on purpose: the package names `ghcr.io/baerenmarke90/eimir-*`, the dynamic `GITHUB_REPOSITORY` uses,
-   the files of the Android release line (P4 part B), and `appendUserAgent` in `web/capacitor.config.ts` (baked into
-   installed APKs; decision I4).
+   Not rewritten on purpose: the package names `ghcr.io/baerenmarke90/eimir-*`, the dynamic `GITHUB_REPOSITORY` uses
+   and the files of the Android release line (P4 part B).
 6. **Gates** (each fails loudly; a missing tool fails, a skipped gate is reported as skipped):
 
    | Gate | Tree | Checks |
@@ -176,5 +175,5 @@ where the classification was unclear: a file can be published later, but not wit
 | I1 | `gh release verify` and `gh release download` commands in `docs/SELF-HOSTING.md` and `docs/ARCANE.md` | `--repo baerenmarke90/eimir-core` | Assumes that future Self-Hosted releases are published in the public `eimir-core` (as runbook D1 option a assumes for the Android releases). If releases stay in another repository, change the rule `gh-live-repository`. |
 | I2 | The Arcane Git source of the test channel in `docs/PRIVATE-TEST-CHANNEL.md` | `https://github.com/baerenmarke90/eimir-pro.git` | The deployment branch of the test channel moves with the publisher (runbook C14); the rest of that file documents the monorepository default and is left as it is. |
 | I3 | Ruleset link in `README.md` | `https://github.com/baerenmarke90/eimir-core/rules` | The new repository gets a new ruleset id; the link points at the list until the id is known. |
-| I4 | `appendUserAgent` in `web/capacitor.config.ts` | Unchanged (old contact) | The value is baked into installed APKs and the bridge release keeps it. After the bridge, change it to `eimir-core` in `eimir-core` itself, so the next APK built there carries the new contact; then remove its allowance. |
+| I4 | `appendUserAgent` in `web/capacitor.config.ts` | Resolved | #2566 removed the repository URL from the user agent (`eimir/1.0`), so no exception is needed any more. |
 | I5 | Attestation verification commands in `docs/m6/SBOM-ATTESTATIONS.md` and a quoted SBOM `source` value in `docs/m6/G5-EVIDENCE-DELTA-914-2026-09-20.md` | Unchanged | Attestations and SBOMs of published releases record the repository name at signing time; verifying them needs that name. New releases of `eimir-pro` record their absence (runbook D5). |

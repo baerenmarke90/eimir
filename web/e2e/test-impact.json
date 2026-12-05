@@ -1706,6 +1706,7 @@
     "partner-location-settings.spec.ts": {
       "roots": [
         "web/src/components/PartnerLocationSettingsPage.tsx",
+        "web/src/components/MoreOverviewPage.tsx",
         "web/src/components/PartnerLocationSettingsEntry.tsx",
         "web/src/components/PartnerLocationOnboarding.tsx",
         "web/src/components/PartnerLocationSync.tsx",

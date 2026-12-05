@@ -110,7 +110,9 @@ def ensure_core_subset(
             problems.append(f"component schema {name} differs from the contract")
     if problems:
         details = "\n".join(f"- {problem}" for problem in problems)
-        raise ContractMismatchError(f"The Core API is not an unchanged part of {full_name}:\n{details}")
+        raise ContractMismatchError(
+            f"The Core API is not an unchanged part of {full_name}:\n{details}"
+        )
 
 
 def main() -> int:

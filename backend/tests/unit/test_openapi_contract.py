@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.openapi_contract import ContractMismatchError, ensure_contract_matches, ensure_core_subset
+from scripts.openapi_contract import (
+    ContractMismatchError,
+    ensure_contract_matches,
+    ensure_core_subset,
+)
 
 
 def test_manipulated_contract_fails() -> None:
@@ -20,8 +24,12 @@ def _full_contract() -> dict[str, object]:
         "openapi": "3.1.0",
         "info": {"title": "eimir."},
         "paths": {
-            "/api/v1/health": {"get": {"responses": {"200": {"$ref": "#/components/schemas/Health"}}}},
-            "/api/v1/pro/thing": {"get": {"responses": {"200": {"$ref": "#/components/schemas/ProThing"}}}},
+            "/api/v1/health": {
+                "get": {"responses": {"200": {"$ref": "#/components/schemas/Health"}}}
+            },
+            "/api/v1/pro/thing": {
+                "get": {"responses": {"200": {"$ref": "#/components/schemas/ProThing"}}}
+            },
         },
         "components": {"schemas": {"Health": {"type": "object"}, "ProThing": {"type": "object"}}},
     }
@@ -32,7 +40,9 @@ def _core_api() -> dict[str, object]:
         "openapi": "3.1.0",
         "info": {"title": "eimir."},
         "paths": {
-            "/api/v1/health": {"get": {"responses": {"200": {"$ref": "#/components/schemas/Health"}}}},
+            "/api/v1/health": {
+                "get": {"responses": {"200": {"$ref": "#/components/schemas/Health"}}}
+            },
         },
         "components": {"schemas": {"Health": {"type": "object"}}},
     }
